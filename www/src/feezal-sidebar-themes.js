@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
@@ -106,15 +107,15 @@ class FeezalSidebarThemes extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — matches the .ftab view tab bar
            left of the sidebar (same rule in feezal-sidebar-viewer/-inspector). */
-        sl-tab::part(base) { font-size: 14px; padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
         /* height:100% on the panel itself is required — without it the slotted
            sl-tab-panel sizes to its content and part(base) can never scroll. */
         sl-tab-panel { height: 100%; }
         sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: 0; box-sizing: border-box; }
 
-        .section { padding: 14px 12px; }
+        .section { padding: 14px var(--fz-ed-space-3); }
         .section-label {
-            font-size: 11px; font-weight: 600; color: #888;
+            font-size: var(--fz-ed-font-xs); font-weight: 600; color: #888;
             text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;
         }
 
@@ -125,9 +126,9 @@ class FeezalSidebarThemes extends LitElement {
             height: 32px;
             display: flex; align-items: center; gap: 10px;
             width: 100%; box-sizing: border-box;
-            border: 1px solid var(--feezal-border, #d0d0d0); border-radius: 6px;
-            padding: 8px 10px; background: var(--feezal-bg, white);
-            cursor: pointer; font-size: 13px; color: var(--feezal-color, #333);
+            border: 1px solid var(--feezal-border, #d0d0d0); border-radius: var(--fz-ed-radius-md);
+            padding: var(--fz-ed-space-2) 10px; background: var(--feezal-bg, white);
+            cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
             transition: border-color 0.15s, box-shadow 0.15s;
         }
         .trigger:hover  { border-color: rgba(250,120,0,0.6); }
@@ -137,7 +138,7 @@ class FeezalSidebarThemes extends LitElement {
             box-shadow: 0 0 0 3px rgba(250,120,0,0.15);
         }
         .trigger-name { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .trigger-arrow { color: var(--feezal-color, #aaa); opacity: 0.5; font-size: 10px; flex-shrink: 0; margin-left: 2px; }
+        .trigger-arrow { color: var(--feezal-color, #aaa); opacity: 0.5; font-size: 10px; flex-shrink: 0; margin-left: var(--fz-ed-space-0); }
 
         /* Colour swatches */
         .swatches { display: flex; gap: 3px; flex-shrink: 0; }
@@ -149,13 +150,13 @@ class FeezalSidebarThemes extends LitElement {
         /* Dropdown */
         .dropdown {
             position: absolute; top: calc(100% + 5px); left: 0; right: 0;
-            background: var(--feezal-bg, white); border: 1px solid var(--feezal-border, #d0d0d0); border-radius: 8px;
+            background: var(--feezal-bg, white); border: 1px solid var(--feezal-border, #d0d0d0); border-radius: var(--fz-ed-radius-lg);
             box-shadow: 0 6px 20px rgba(0,0,0,0.28); z-index: 200; overflow: hidden;
         }
 
         .option {
             display: flex; align-items: center; gap: 10px;
-            padding: 10px 12px; cursor: pointer; font-size: 13px; color: var(--feezal-color, #333);
+            padding: 10px var(--fz-ed-space-3); cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
             transition: background 0.1s;
         }
         .option + .option { border-top: 1px solid var(--feezal-border, #f0f0f0); }
@@ -163,40 +164,40 @@ class FeezalSidebarThemes extends LitElement {
         .option.active { background: var(--feezal-bg-sub, #fff8f0); }
 
         .option-name   { flex: 1; }
-        .option-check  { color: rgba(250,120,0,0.9); font-size: 14px; flex-shrink: 0; }
+        .option-check  { color: rgba(250,120,0,0.9); font-size: var(--fz-ed-font-lg); flex-shrink: 0; }
 
         /* ── Colour overrides panel ──────────────────────────────────────── */
         .overrides-section { border-top: 1px solid var(--feezal-border, #e8e8e8); }
         .collapsible-hdr {
-            display: flex; align-items: center; gap: 6px; padding: 12px 12px 0;
+            display: flex; align-items: center; gap: 6px; padding: var(--fz-ed-space-3) var(--fz-ed-space-3) 0;
             cursor: pointer; user-select: none;
         }
         .collapsible-hdr .section-label { margin-bottom: 0; }
         .collapsible-hdr:hover .section-label { color: var(--feezal-color, #666); }
         .overrides-badge {
             font-size: 9px; font-weight: 700; color: white;
-            background: rgba(250,120,0,0.85); border-radius: 10px; padding: 1px 5px;
+            background: rgba(250,120,0,0.85); border-radius: var(--fz-ed-radius-lg); padding: 1px 5px;
         }
         .collapsible-arrow { margin-left: auto; font-size: 10px; opacity: 0.4; }
-        .overrides-body { padding: 10px 12px 12px; }
+        .overrides-body { padding: 10px var(--fz-ed-space-3) var(--fz-ed-space-3); }
         .overrides-disabled { opacity: 0.35; pointer-events: none; }
-        .or-row { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 4px; }
+        .or-row { display: flex; align-items: flex-end; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); }
         .or-row sl-input { flex: 1; min-width: 0; }
         .or-row sl-input::part(base) { background: var(--feezal-bg,#fff); border-color: var(--feezal-border,#ccc); }
-        .or-row sl-input::part(input) { background: var(--feezal-bg,#fff); color: var(--sl-input-color,#333); font-size: 11px; }
+        .or-row sl-input::part(input) { background: var(--feezal-bg,#fff); color: var(--sl-input-color,#333); font-size: var(--fz-ed-font-xs); }
         .or-row sl-input::part(form-control-label) { color: var(--sl-input-label-color,inherit); font-size: 10px; }
         .or-color {
             width: 26px; height: 26px; flex-shrink: 0; padding: 1px;
-            border: 1px solid var(--feezal-border,#ccc); border-radius: 3px;
+            border: 1px solid var(--feezal-border,#ccc); border-radius: var(--fz-ed-radius-sm);
             background: var(--feezal-bg, #fff);
             cursor: pointer; align-self: flex-end;
         }
         .or-color::-webkit-color-swatch-wrapper { padding: 0; }
-        .or-color::-webkit-color-swatch { border: none; border-radius: 2px; }
+        .or-color::-webkit-color-swatch { border: none; border-radius: var(--fz-ed-radius-xs); }
         .or-color:disabled { opacity: 0.4; cursor: not-allowed; }
         .or-clear {
             flex-shrink: 0; border: none; background: none; cursor: pointer;
-            font-size: 15px; color: var(--feezal-color,#999); padding: 0 2px;
+            font-size: 15px; color: var(--feezal-color,#999); padding: 0 var(--fz-ed-space-0);
             opacity: 0; transition: opacity 0.1s, color 0.1s;
             align-self: flex-end; height: 26px; line-height: 26px;
         }
@@ -206,7 +207,7 @@ class FeezalSidebarThemes extends LitElement {
         /* ── User theme dropdown row ────────────────────────────────── */
         .option-del {
             flex-shrink: 0; border: none; background: none; cursor: pointer;
-            font-size: 13px; color: var(--feezal-color,#999); padding: 0 2px; line-height: 1;
+            font-size: var(--fz-ed-font-md); color: var(--feezal-color,#999); padding: 0 var(--fz-ed-space-0); line-height: 1;
             opacity: 0; transition: opacity 0.1s, color 0.1s;
         }
         .option:hover .option-del { opacity: 0.5; }
@@ -215,64 +216,64 @@ class FeezalSidebarThemes extends LitElement {
 
         /* ── Save-as-theme panel ─────────────────────────────────── */
         .save-theme-wrap {
-            margin-top: 12px; border-top: 1px solid var(--feezal-border,#e8e8e8); padding-top: 10px;
+            margin-top: var(--fz-ed-space-3); border-top: 1px solid var(--feezal-border,#e8e8e8); padding-top: 10px;
         }
-        .save-theme-row { display: flex; gap: 4px; align-items: flex-end; }
+        .save-theme-row { display: flex; gap: var(--fz-ed-space-1); align-items: flex-end; }
         .save-theme-row sl-input { flex: 1; }
         .save-theme-row sl-input::part(base) { background: var(--feezal-bg,#fff); border-color: var(--feezal-border,#ccc); }
-        .save-theme-row sl-input::part(input) { background: var(--feezal-bg,#fff); color: var(--sl-input-color,#333); font-size: 12px; }
+        .save-theme-row sl-input::part(input) { background: var(--feezal-bg,#fff); color: var(--sl-input-color,#333); font-size: var(--fz-ed-font-sm); }
         .save-theme-btn {
             flex-shrink: 0; border: 1px solid var(--feezal-border,#ccc); background: var(--feezal-bg,#fff);
-            color: var(--feezal-color,#333); cursor: pointer; border-radius: 4px;
-            font-size: 11px; padding: 3px 8px; height: 28px; white-space: nowrap; align-self: flex-end;
+            color: var(--feezal-color,#333); cursor: pointer; border-radius: var(--fz-ed-radius-sm);
+            font-size: var(--fz-ed-font-xs); padding: 3px var(--fz-ed-space-2); height: 28px; white-space: nowrap; align-self: flex-end;
         }
         .save-theme-btn:hover { border-color: rgba(250,120,0,0.6); color: rgba(250,120,0,0.9); }
         .new-class-btn:hover { border-color: rgba(250,120,0,0.6); color: rgba(250,120,0,0.9); }
 
         /* ── Classes editor panel ────────────────────────────── */
-        .classes-body { padding: 12px; }
-        .class-card { margin-bottom: 8px; border: 1px solid var(--feezal-border,#e0e0e0); border-radius: 5px; background: var(--feezal-bg,#fff); }
-        .class-card-hdr { display: flex; align-items: center; gap: 4px; padding: 5px 8px; background: var(--feezal-bg-sub,#f7f7f7); border-bottom: 1px solid var(--feezal-border,#e8e8e8); }
-        .class-card-name { flex: 1; font-size: 11px; font-weight: 600; color: var(--feezal-color,#333); font-family: monospace; cursor: pointer; }
+        .classes-body { padding: var(--fz-ed-space-3); }
+        .class-card { margin-bottom: var(--fz-ed-space-2); border: 1px solid var(--feezal-border,#e0e0e0); border-radius: var(--fz-ed-radius-sm); background: var(--feezal-bg,#fff); }
+        .class-card-hdr { display: flex; align-items: center; gap: var(--fz-ed-space-1); padding: 5px var(--fz-ed-space-2); background: var(--feezal-bg-sub,#f7f7f7); border-bottom: 1px solid var(--feezal-border,#e8e8e8); }
+        .class-card-name { flex: 1; font-size: var(--fz-ed-font-xs); font-weight: 600; color: var(--feezal-color,#333); font-family: monospace; cursor: pointer; }
         .class-card-name:hover { color: rgba(250,120,0,0.9); }
         .class-name-input {
-            flex: 1; min-width: 0; font-size: 11px; font-weight: 600; font-family: monospace;
-            border: 1px solid rgba(250,120,0,0.7); border-radius: 3px;
-            padding: 1px 4px; background: var(--feezal-bg,#fff); color: var(--feezal-color,#333);
+            flex: 1; min-width: 0; font-size: var(--fz-ed-font-xs); font-weight: 600; font-family: monospace;
+            border: 1px solid rgba(250,120,0,0.7); border-radius: var(--fz-ed-radius-sm);
+            padding: 1px var(--fz-ed-space-1); background: var(--feezal-bg,#fff); color: var(--feezal-color,#333);
             outline: none; box-shadow: 0 0 0 2px rgba(250,120,0,0.15);
         }
-        .class-card-del { border: none; background: none; cursor: pointer; font-size: 13px; color: var(--feezal-color,#999); padding: 0 2px; }
+        .class-card-del { border: none; background: none; cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color,#999); padding: 0 var(--fz-ed-space-0); }
         .class-card-del:hover { color: #c00; }
-        .class-props-list { padding: 4px 8px 2px; }
+        .class-props-list { padding: var(--fz-ed-space-1) var(--fz-ed-space-2) var(--fz-ed-space-0); }
         .prop-row { display: flex; gap: 3px; margin-bottom: 3px; align-items: center; }
-        .prop-key, .prop-val { font-size: 11px; padding: 3px 5px; border: 1px solid var(--feezal-border,#ccc); border-radius: 3px; background: var(--feezal-bg,#fff); color: var(--feezal-color,#333); font-family: monospace; box-sizing: border-box; }
+        .prop-key, .prop-val { font-size: var(--fz-ed-font-xs); padding: 3px 5px; border: 1px solid var(--feezal-border,#ccc); border-radius: var(--fz-ed-radius-sm); background: var(--feezal-bg,#fff); color: var(--feezal-color,#333); font-family: monospace; box-sizing: border-box; }
         .prop-key { flex: 0 0 130px; }
         .prop-val { flex: 1; min-width: 0; }
-        .prop-del { flex-shrink: 0; border: none; background: none; cursor: pointer; font-size: 13px; color: var(--feezal-color,#aaa); padding: 0 2px; }
+        .prop-del { flex-shrink: 0; border: none; background: none; cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color,#aaa); padding: 0 var(--fz-ed-space-0); }
         .prop-del:hover { color: #c00; }
         .class-card-toggle {
             flex-shrink: 0; border: none; background: none; cursor: pointer;
-            font-size: 10px; color: var(--feezal-color,#888); padding: 0 2px; line-height: 1;
+            font-size: 10px; color: var(--feezal-color,#888); padding: 0 var(--fz-ed-space-0); line-height: 1;
         }
         .class-card.collapsed .class-card-hdr { border-bottom: none; }
-        .class-props-foot { padding: 2px 8px 6px; }
+        .class-props-foot { padding: var(--fz-ed-space-0) var(--fz-ed-space-2) 6px; }
         .add-prop-input-wrap { position: relative; }
         .class-add-input {
-            width: 100%; box-sizing: border-box; font-size: 11px; font-family: monospace;
-            border: 1px dashed var(--sl-color-primary-300,#7dd3fc); border-radius: 3px;
+            width: 100%; box-sizing: border-box; font-size: var(--fz-ed-font-xs); font-family: monospace;
+            border: 1px dashed var(--sl-color-primary-300,#7dd3fc); border-radius: var(--fz-ed-radius-sm);
             padding: 3px 6px; background: var(--feezal-bg,#fff); color: var(--feezal-color,#333); outline: none;
         }
         .class-add-input:focus { border-style: solid; border-color: rgba(250,120,0,0.6); }
         .class-add-input::placeholder { opacity: 0.5; }
         .class-prop-list {
             position: absolute; top: 100%; left: 0; right: 0; z-index: 9999;
-            list-style: none; margin: 2px 0 0; padding: 4px 0;
+            list-style: none; margin: var(--fz-ed-space-0) 0 0; padding: var(--fz-ed-space-1) 0;
             background: var(--feezal-bg, #fff); border: 1px solid var(--feezal-border, #ccc);
-            border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18);
-            max-height: 160px; overflow-y: auto; font-size: 11px; font-family: monospace;
+            border-radius: var(--fz-ed-radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.18);
+            max-height: 160px; overflow-y: auto; font-size: var(--fz-ed-font-xs); font-family: monospace;
         }
         .class-prop-list li {
-            padding: 3px 8px; cursor: pointer;
+            padding: 3px var(--fz-ed-space-2); cursor: pointer;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             color: var(--feezal-color, #333);
         }
@@ -281,21 +282,21 @@ class FeezalSidebarThemes extends LitElement {
         }
         .class-val-list {
             position: fixed; z-index: 9999;
-            list-style: none; margin: 0; padding: 4px 0;
+            list-style: none; margin: 0; padding: var(--fz-ed-space-1) 0;
             background: var(--feezal-bg, #fff); border: 1px solid var(--feezal-border, #ccc);
-            border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18);
-            max-height: 160px; overflow-y: auto; font-size: 11px; font-family: monospace;
+            border-radius: var(--fz-ed-radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.18);
+            max-height: 160px; overflow-y: auto; font-size: var(--fz-ed-font-xs); font-family: monospace;
         }
         .class-val-list li {
-            padding: 3px 8px; cursor: pointer;
+            padding: 3px var(--fz-ed-space-2); cursor: pointer;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             color: var(--feezal-color, #333);
         }
         .class-val-list li:hover, .class-val-list li.apc-cursor {
             background: var(--sl-color-primary-600, #0284c7); color: #fff;
         }
-        .new-class-wrap { margin-top: 4px; }
-        .new-class-btn { font-size: 11px; padding: 4px 10px; border: 1px dashed var(--feezal-border,#ccc); background: none; cursor: pointer; border-radius: 4px; color: var(--feezal-color,#666); }
+        .new-class-wrap { margin-top: var(--fz-ed-space-1); }
+        .new-class-btn { font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) 10px; border: 1px dashed var(--feezal-border,#ccc); background: none; cursor: pointer; border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color,#666); }
         .new-class-btn:hover { border-color: rgba(250,120,0,0.6); color: rgba(250,120,0,0.9); }
     `;
 

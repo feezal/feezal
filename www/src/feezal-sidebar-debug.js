@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 
@@ -59,21 +60,21 @@ class FeezalSidebarDebug extends LitElement {
         :host { display: block; font-size: 12.5px; }
         .empty { padding: 18px 10px; opacity: 0.6; text-align: center; line-height: 1.5; }
         h4 {
-            margin: 0; padding: 9px 10px 5px; font-size: 11px; font-weight: 700;
+            margin: 0; padding: 9px 10px 5px; font-size: var(--fz-ed-font-xs); font-weight: 700;
             text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6;
         }
         .row {
-            display: flex; align-items: baseline; gap: 8px; padding: 4px 10px;
+            display: flex; align-items: baseline; gap: var(--fz-ed-space-2); padding: var(--fz-ed-space-1) 10px;
             border-top: 1px solid var(--feezal-border, rgba(127, 127, 127, 0.22));
         }
         .topic {
             flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
             font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
         }
-        .count { flex: 0 0 auto; opacity: 0.5; font-size: 11px; font-variant-numeric: tabular-nums; }
+        .count { flex: 0 0 auto; opacity: 0.5; font-size: var(--fz-ed-font-xs); font-variant-numeric: tabular-nums; }
         .value {
             padding: 0 10px 5px; margin: 0;
-            font-family: ui-monospace, Consolas, monospace; font-size: 11px; line-height: 1.45;
+            font-family: ui-monospace, Consolas, monospace; font-size: var(--fz-ed-font-xs); line-height: 1.45;
             white-space: pre-wrap; word-break: break-all; opacity: 0.85;
         }
         .value.waiting { opacity: 0.45; font-style: italic; font-family: inherit; }
@@ -84,14 +85,14 @@ class FeezalSidebarDebug extends LitElement {
         .tail .dir.out { color: var(--sl-color-primary-600, #0284c7); }
         .test { display: flex; gap: 6px; padding: 7px 10px 10px; }
         .test input {
-            flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 7px;
-            border-radius: 4px;
+            flex: 1; min-width: 0; font: inherit; font-size: var(--fz-ed-font-sm); padding: var(--fz-ed-space-1) 7px;
+            border-radius: var(--fz-ed-radius-sm);
             border: 1px solid var(--feezal-border, #ccc);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
         }
         .test button {
-            font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
-            padding: 4px 11px; border-radius: 4px;
+            font: inherit; font-size: var(--fz-ed-font-sm); font-weight: 600; cursor: pointer;
+            padding: var(--fz-ed-space-1) 11px; border-radius: var(--fz-ed-radius-sm);
             border: 1px solid var(--feezal-border, #ccc);
             background: transparent; color: inherit;
         }
@@ -99,7 +100,7 @@ class FeezalSidebarDebug extends LitElement {
             background: var(--feezal-btn-hover, rgba(127, 127, 127, 0.14));
         }
         .test button:disabled { opacity: 0.4; cursor: default; }
-        .note { padding: 4px 10px 10px; font-size: 11px; opacity: 0.55; line-height: 1.4; }
+        .note { padding: var(--fz-ed-space-1) 10px 10px; font-size: var(--fz-ed-font-xs); opacity: 0.55; line-height: 1.4; }
     `;
 
     constructor() {

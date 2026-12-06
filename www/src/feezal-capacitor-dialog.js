@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
@@ -57,18 +58,18 @@ class FeezalCapacitorDialog extends LitElement {
            [variant="default"], not :not([variant]) — Shoelace reflects the
            default variant onto the attribute.) */
         .icon-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-        .icon-row img { width: 44px; height: 44px; border-radius: 9px; border: 1px solid var(--feezal-border, #ddd); background: #fff; }
+        .icon-row img { width: 44px; height: 44px; border-radius: var(--fz-ed-radius-lg); border: 1px solid var(--feezal-border, #ddd); background: #fff; }
         .icon-row .hint { font-size: 12px; color: var(--feezal-color, #666); line-height: 1.4; }
         .warn {
-            margin-top: 12px; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.5;
+            margin-top: var(--fz-ed-space-3); padding: var(--fz-ed-space-2) 10px; border-radius: var(--fz-ed-radius-md); font-size: var(--fz-ed-font-sm); line-height: 1.5;
             background: rgba(180, 83, 9, 0.12); border: 1px solid rgba(180, 83, 9, 0.4);
             color: var(--sl-color-warning-700, #b45309);
         }
-        .note { margin-top: 12px; font-size: 11px; color: var(--feezal-color, #888); line-height: 1.5; }
+        .note { margin-top: var(--fz-ed-space-3); font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); line-height: 1.5; }
         .build-log {
-            height: 280px; overflow: auto; margin: 0; padding: 8px;
-            background: #14161a; color: #cfd8dc; border-radius: 6px;
-            font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-all;
+            height: 280px; overflow: auto; margin: 0; padding: var(--fz-ed-space-2);
+            background: #14161a; color: #cfd8dc; border-radius: var(--fz-ed-radius-md);
+            font-size: var(--fz-ed-font-xs); line-height: 1.45; white-space: pre-wrap; word-break: break-all;
         }
     `];
 

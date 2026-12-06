@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 /**
@@ -140,8 +141,8 @@ class FeezalConnectionOverlay extends LitElement {
         :host { position: fixed; inset: 0; z-index: 100000; pointer-events: none; }
         .banner {
             position: absolute; top: 0; left: 0; right: 0;
-            display: flex; align-items: center; justify-content: center; gap: 8px;
-            padding: 6px 12px; font-size: 13px; font-weight: 600;
+            display: flex; align-items: center; justify-content: center; gap: var(--fz-ed-space-2);
+            padding: 6px var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); font-weight: 600;
             color: #fff; background: var(--error-color);
             box-shadow: 0 1px 6px rgba(0,0,0,0.3); pointer-events: auto;
         }
@@ -162,16 +163,16 @@ class FeezalConnectionOverlay extends LitElement {
         .modal {
             background: var(--feezal-bg, #fff);
             color: var(--feezal-color, #1d1d1f);
-            border-radius: 10px; padding: 24px 28px; max-width: 420px; width: calc(100% - 48px);
+            border-radius: var(--fz-ed-radius-lg); padding: var(--fz-ed-space-5) 28px; max-width: 420px; width: calc(100% - 48px);
             box-shadow: 0 12px 48px rgba(0,0,0,0.4); text-align: center;
         }
         .modal h2 { margin: 0 0 6px; font-size: 18px; }
-        .modal .status { font-size: 13px; opacity: 0.8; margin: 0 0 4px; }
-        .modal .safe { font-size: 12px; opacity: 0.65; margin: 0 0 18px; }
+        .modal .status { font-size: var(--fz-ed-font-md); opacity: 0.8; margin: 0 0 var(--fz-ed-space-1); }
+        .modal .safe { font-size: var(--fz-ed-font-sm); opacity: 0.65; margin: 0 0 18px; }
         .actions { display: flex; gap: 10px; justify-content: center; }
         .actions button {
-            font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
-            padding: 8px 16px; border-radius: 6px; border: 1px solid var(--feezal-border, #d0d0d0);
+            font: inherit; font-size: var(--fz-ed-font-md); font-weight: 600; cursor: pointer;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-4); border-radius: var(--fz-ed-radius-md); border: 1px solid var(--feezal-border, #d0d0d0);
             background: var(--feezal-bg-sub, #f2f2f2); color: var(--feezal-color, #1d1d1f);
         }
         .actions button:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.06)); }
@@ -182,8 +183,8 @@ class FeezalConnectionOverlay extends LitElement {
         .actions button.primary:hover { filter: brightness(1.1); }
         .toast {
             position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-            padding: 8px 16px; font-size: 13px; font-weight: 600; color: #fff;
-            background: #2e7d32; border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-4); font-size: var(--fz-ed-font-md); font-weight: 600; color: #fff;
+            background: #2e7d32; border-radius: var(--fz-ed-radius-md); box-shadow: 0 2px 10px rgba(0,0,0,0.3);
             pointer-events: auto;
         }
     `;

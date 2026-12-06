@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {encodeOptionValue, decodeOptionValue} from '@feezal/feezal-element/feezal-option-value.js';   // B128
 
@@ -28,16 +29,16 @@ class FeezalSidebarClients extends LitElement {
 
     static styles = css`
         :host {
-            display: block; height: 100%; padding: 10px; font-size: 12px;
+            display: block; height: 100%; padding: 10px; font-size: var(--fz-ed-font-sm);
             color: var(--feezal-color, #333); background: var(--feezal-bg, #fff);
             box-sizing: border-box; overflow-y: auto;
         }
-        h3 { margin: 2px 0 4px; font-size: 13px; }
-        .hint { font-size: 11px; opacity: 0.65; line-height: 1.5; margin-bottom: 10px; }
-        .client { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: 6px; margin-bottom: 10px; }
+        h3 { margin: var(--fz-ed-space-0) 0 var(--fz-ed-space-1); font-size: var(--fz-ed-font-md); }
+        .hint { font-size: var(--fz-ed-font-xs); opacity: 0.65; line-height: 1.5; margin-bottom: 10px; }
+        .client { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: var(--fz-ed-radius-md); margin-bottom: 10px; }
         .head {
-            display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-weight: 600;
-            background: var(--feezal-bg-sub, #f5f5f5); border-radius: 6px 6px 0 0;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2); padding: 6px var(--fz-ed-space-2); font-weight: 600;
+            background: var(--feezal-bg-sub, #f5f5f5); border-radius: var(--fz-ed-radius-md) var(--fz-ed-radius-md) 0 0;
         }
         .dot { width: 8px; height: 8px; border-radius: 50%; background: #2e7d32; flex: 0 0 auto; }
         /* B108 — a viewer whose heartbeat stopped: shown greyed when revealed. */
@@ -45,14 +46,14 @@ class FeezalSidebarClients extends LitElement {
         .client.stale .dot { background: #9ca3af; }
         .stale-note a { color: var(--sl-color-primary-600, #0284c7); cursor: pointer; }
         .conn { font-weight: 400; font-size: 10px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.04em; }
-        .body { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-        .meta { font-size: 11px; opacity: 0.7; line-height: 1.5; word-break: break-all; }
+        .body { padding: var(--fz-ed-space-2); display: flex; flex-direction: column; gap: 6px; }
+        .meta { font-size: var(--fz-ed-font-xs); opacity: 0.7; line-height: 1.5; word-break: break-all; }
         .row { display: flex; gap: 6px; align-items: end; }
         .row > * { flex: 1; min-width: 0; }
         .row sl-button { flex: 0 0 auto; }
         sl-input::part(base), sl-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--feezal-color, #333); }
-        .field { display: flex; flex-direction: column; gap: 2px; }
+        .field { display: flex; flex-direction: column; gap: var(--fz-ed-space-0); }
         .field > label { font-size: 10px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.04em; }
     `;
 

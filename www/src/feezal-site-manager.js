@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css, render, nothing} from 'lit';
 
 // A14: sites live under <dataDir>/sites/, so they no longer collide with system
@@ -43,9 +44,9 @@ class FeezalSiteManager extends LitElement {
         .trigger {
             display: flex; align-items: center; gap: 5px;
             height: 32px; margin: auto 6px; margin-top: 4.5px; padding: 0 0 0 10px;
-            background: #555; border: none; border-radius: 4px;
+            background: #555; border: none; border-radius: var(--fz-ed-radius-sm);
             cursor: pointer; color: white;
-            font-size: 13px; font-weight: 600; max-width: 200px;
+            font-size: var(--fz-ed-font-md); font-weight: 600; max-width: 200px;
             box-sizing: border-box;
         }
         .trigger:hover { background: #666; }
@@ -53,7 +54,7 @@ class FeezalSiteManager extends LitElement {
         .trigger .arrow {
             height: 100%; width: 26px; flex-shrink: 0;
             border-left: 1px solid rgba(255,255,255,0.22);
-            margin-left: 4px;
+            margin-left: var(--fz-ed-space-1);
             display: flex; align-items: center; justify-content: center;
             font-family: 'Material Icons'; font-size: 20px; line-height: 1;
             font-weight: normal; font-style: normal;
@@ -68,42 +69,42 @@ class FeezalSiteManager extends LitElement {
         /* Dropdown (position:fixed, positioned by JS) */
         .dropdown {
             position: fixed;
-            background: white; border: 1px solid #ccc; border-radius: 6px;
+            background: white; border: 1px solid #ccc; border-radius: var(--fz-ed-radius-md);
             box-shadow: 0 6px 20px rgba(0,0,0,0.2); z-index: 9999;
             min-width: 220px; max-width: 320px;
             display: flex; flex-direction: column;
             max-height: 400px;
         }
         .filter-row {
-            padding: 8px;
+            padding: var(--fz-ed-space-2);
             border-bottom: 1px solid #eee;
         }
         .filter-input {
             width: 100%; box-sizing: border-box;
-            border: 1px solid #ccc; border-radius: 4px;
-            padding: 5px 8px; font-size: 13px; outline: none;
+            border: 1px solid #ccc; border-radius: var(--fz-ed-radius-sm);
+            padding: 5px var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none;
         }
         .filter-input:focus { border-color: rgba(250,120,0,0.8); }
         .site-list {
-            list-style: none; margin: 0; padding: 4px 0;
+            list-style: none; margin: 0; padding: var(--fz-ed-space-1) 0;
             overflow-y: auto; flex: 1;
         }
         .site-row {
             display: flex; align-items: center;
-            padding: 4px 8px; gap: 4px; font-size: 13px;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2); gap: var(--fz-ed-space-1); font-size: var(--fz-ed-font-md);
             min-height: 32px;
         }
         .site-row.active .site-name-link { font-weight: 600; color: rgba(250,120,0,0.9); }
         .site-row.confirm { background: #fff3f3; flex-wrap: wrap; gap: 6px; }
         .site-name-link {
-            flex: 1; cursor: pointer; padding: 2px 4px; border-radius: 3px;
+            flex: 1; cursor: pointer; padding: var(--fz-ed-space-0) var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-sm);
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
         .site-name-link:hover { background: #f5f5f5; }
-        .row-actions { display: flex; gap: 2px; flex-shrink: 0; }
+        .row-actions { display: flex; gap: var(--fz-ed-space-0); flex-shrink: 0; }
         .row-btn {
             background: none; border: none; cursor: pointer;
-            font-size: 14px; padding: 2px 5px; border-radius: 3px;
+            font-size: var(--fz-ed-font-lg); padding: var(--fz-ed-space-0) 5px; border-radius: var(--fz-ed-radius-sm);
             color: #555; display: flex; align-items: center; justify-content: center;
         }
         .row-btn:hover { background: #f0f0f0; }
@@ -111,42 +112,42 @@ class FeezalSiteManager extends LitElement {
         .row-btn.danger:hover { background: #ffebee; }
         .row-btn:disabled { opacity: 0.4; cursor: default; }
         .rename-input {
-            flex: 1; border: 1px solid #aaa; border-radius: 4px;
-            padding: 3px 6px; font-size: 13px; outline: none;
+            flex: 1; border: 1px solid #aaa; border-radius: var(--fz-ed-radius-sm);
+            padding: 3px 6px; font-size: var(--fz-ed-font-md); outline: none;
         }
         .rename-input:focus { border-color: rgba(250,120,0,0.8); }
-        .confirm-text { flex: 1; font-size: 12px; color: #c62828; }
-        .empty-msg { padding: 10px 12px; font-size: 12px; color: #999; }
+        .confirm-text { flex: 1; font-size: var(--fz-ed-font-sm); color: #c62828; }
+        .empty-msg { padding: 10px var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); color: #999; }
         .footer {
-            padding: 8px; border-top: 1px solid #eee;
+            padding: var(--fz-ed-space-2); border-top: 1px solid #eee;
         }
         .add-btn {
-            width: 100%; background: none; border: 1px dashed #aaa; border-radius: 4px;
-            padding: 6px; font-size: 13px; cursor: pointer; color: #555;
+            width: 100%; background: none; border: 1px dashed #aaa; border-radius: var(--fz-ed-radius-sm);
+            padding: 6px; font-size: var(--fz-ed-font-md); cursor: pointer; color: #555;
         }
         .add-btn:hover { background: #f5f5f5; border-color: rgba(250,120,0,0.6); }
 
         /* New-site dialog */
         dialog {
-            border: none; border-radius: 8px; padding: 0;
+            border: none; border-radius: var(--fz-ed-radius-lg); padding: 0;
             box-shadow: 0 8px 32px rgba(0,0,0,0.25); min-width: 320px; max-width: 400px;
         }
         dialog::backdrop { background: rgba(0,0,0,0.35); }
-        .dialog-inner { padding: 24px; }
-        .dialog-title { font-size: 15px; font-weight: 600; margin-bottom: 16px; }
-        .dialog-field { margin-bottom: 12px; }
-        .dialog-field label { display: block; font-size: 12px; color: #555; margin-bottom: 4px; }
+        .dialog-inner { padding: var(--fz-ed-space-5); }
+        .dialog-title { font-size: 15px; font-weight: 600; margin-bottom: var(--fz-ed-space-4); }
+        .dialog-field { margin-bottom: var(--fz-ed-space-3); }
+        .dialog-field label { display: block; font-size: var(--fz-ed-font-sm); color: #555; margin-bottom: var(--fz-ed-space-1); }
         .dialog-field input, .dialog-field select {
             width: 100%; box-sizing: border-box;
-            border: 1px solid #ccc; border-radius: 4px;
-            padding: 6px 8px; font-size: 13px; outline: none;
+            border: 1px solid #ccc; border-radius: var(--fz-ed-radius-sm);
+            padding: 6px var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none;
         }
         .dialog-field input:focus { border-color: rgba(250,120,0,0.8); }
-        .dialog-error { color: #c62828; font-size: 12px; min-height: 16px; margin-bottom: 8px; }
-        .dialog-btns { display: flex; gap: 8px; justify-content: flex-end; }
+        .dialog-error { color: #c62828; font-size: var(--fz-ed-font-sm); min-height: 16px; margin-bottom: var(--fz-ed-space-2); }
+        .dialog-btns { display: flex; gap: var(--fz-ed-space-2); justify-content: flex-end; }
         .dialog-btns button {
-            padding: 7px 16px; border: none; border-radius: 4px;
-            cursor: pointer; font-size: 13px;
+            padding: 7px var(--fz-ed-space-4); border: none; border-radius: var(--fz-ed-radius-sm);
+            cursor: pointer; font-size: var(--fz-ed-font-md);
         }
         .btn-cancel { background: #eee; color: #333; }
         .btn-primary { background: rgba(250,120,0,0.85); color: white; font-weight: 600; }
@@ -397,37 +398,37 @@ class FeezalSiteManager extends LitElement {
             <style>
                 .fsm-dropdown {
                     position: fixed;
-                    background: white; border: 1px solid #ccc; border-radius: 6px;
+                    background: white; border: 1px solid #ccc; border-radius: var(--fz-ed-radius-md);
                     box-shadow: 0 6px 20px rgba(0,0,0,0.2); z-index: 2147483647;
                     min-width: 220px; max-width: 320px;
                     display: flex; flex-direction: column;
                     max-height: 400px;
-                    font-family: 'Roboto', sans-serif; font-size: 13px; color: #333;
+                    font-family: 'Roboto', sans-serif; font-size: var(--fz-ed-font-md); color: #333;
                     box-sizing: border-box;
                 }
                 .fsm-dropdown * { box-sizing: border-box; }
-                .fsm-filter-row { padding: 8px; border-bottom: 1px solid #eee; }
+                .fsm-filter-row { padding: var(--fz-ed-space-2); border-bottom: 1px solid #eee; }
                 .fsm-filter-input {
-                    width: 100%; border: 1px solid #ccc; border-radius: 4px;
-                    padding: 5px 8px; font-size: 13px; outline: none; font-family: inherit;
+                    width: 100%; border: 1px solid #ccc; border-radius: var(--fz-ed-radius-sm);
+                    padding: 5px var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none; font-family: inherit;
                 }
                 .fsm-filter-input:focus { border-color: rgba(250,120,0,0.8); }
-                .fsm-site-list { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; flex: 1; }
+                .fsm-site-list { list-style: none; margin: 0; padding: var(--fz-ed-space-1) 0; overflow-y: auto; flex: 1; }
                 .fsm-site-row {
                     display: flex; align-items: center;
-                    padding: 4px 8px; gap: 4px; font-size: 13px; min-height: 32px;
+                    padding: var(--fz-ed-space-1) var(--fz-ed-space-2); gap: var(--fz-ed-space-1); font-size: var(--fz-ed-font-md); min-height: 32px;
                 }
                 .fsm-site-row.active .fsm-name-link { font-weight: 600; color: rgba(250,120,0,0.9); }
                 .fsm-site-row.confirm { background: #fff3f3; flex-wrap: wrap; gap: 6px; }
                 .fsm-name-link {
-                    flex: 1; cursor: pointer; padding: 2px 4px; border-radius: 3px;
+                    flex: 1; cursor: pointer; padding: var(--fz-ed-space-0) var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-sm);
                     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                 }
                 .fsm-name-link:hover { background: #f5f5f5; }
-                .fsm-row-actions { display: flex; gap: 2px; flex-shrink: 0; }
+                .fsm-row-actions { display: flex; gap: var(--fz-ed-space-0); flex-shrink: 0; }
                 .fsm-row-btn {
                     background: none; border: none; cursor: pointer;
-                    font-size: 14px; padding: 2px 5px; border-radius: 3px;
+                    font-size: var(--fz-ed-font-lg); padding: var(--fz-ed-space-0) 5px; border-radius: var(--fz-ed-radius-sm);
                     color: #555; display: flex; align-items: center; justify-content: center;
                     font-family: inherit;
                 }
@@ -436,16 +437,16 @@ class FeezalSiteManager extends LitElement {
                 .fsm-row-btn.danger:hover { background: #ffebee; }
                 .fsm-row-btn:disabled { opacity: 0.4; cursor: default; }
                 .fsm-rename-input {
-                    flex: 1; border: 1px solid #aaa; border-radius: 4px;
-                    padding: 3px 6px; font-size: 13px; outline: none; font-family: inherit;
+                    flex: 1; border: 1px solid #aaa; border-radius: var(--fz-ed-radius-sm);
+                    padding: 3px 6px; font-size: var(--fz-ed-font-md); outline: none; font-family: inherit;
                 }
                 .fsm-rename-input:focus { border-color: rgba(250,120,0,0.8); }
-                .fsm-confirm-text { flex: 1; font-size: 12px; color: #c62828; }
-                .fsm-empty-msg { padding: 10px 12px; font-size: 12px; color: #999; }
-                .fsm-footer { padding: 8px; border-top: 1px solid #eee; }
+                .fsm-confirm-text { flex: 1; font-size: var(--fz-ed-font-sm); color: #c62828; }
+                .fsm-empty-msg { padding: 10px var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); color: #999; }
+                .fsm-footer { padding: var(--fz-ed-space-2); border-top: 1px solid #eee; }
                 .fsm-add-btn {
-                    width: 100%; background: none; border: 1px dashed #aaa; border-radius: 4px;
-                    padding: 6px; font-size: 13px; cursor: pointer; color: #555; font-family: inherit;
+                    width: 100%; background: none; border: 1px dashed #aaa; border-radius: var(--fz-ed-radius-sm);
+                    padding: 6px; font-size: var(--fz-ed-font-md); cursor: pointer; color: #555; font-family: inherit;
                 }
                 .fsm-add-btn:hover { background: #f5f5f5; border-color: rgba(250,120,0,0.6); }
                 /* ── Dark mode ──────────────────────────────────────────── */

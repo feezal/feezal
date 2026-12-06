@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import {isCanvasElement} from './feezal-canvas-geometry.js';   // A37
@@ -54,16 +55,16 @@ class FeezalFooter extends LitElement {
         :host {
             display: flex; align-items: center; gap: 0;
             height: 22px; box-sizing: border-box;
-            padding: 0 8px;
-            font-size: 11px; line-height: 1;
+            padding: 0 var(--fz-ed-space-2);
+            font-size: var(--fz-ed-font-xs); line-height: 1;
             background: var(--feezal-bg-sub, #f5f5f5);
             color: var(--feezal-color, #333);
             border-top: 1px solid var(--feezal-border, #e4e4e7);
             user-select: none; white-space: nowrap; overflow: hidden;
         }
         .seg {
-            display: flex; align-items: center; gap: 4px;
-            padding: 0 8px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-1);
+            padding: 0 var(--fz-ed-space-2);
             overflow: hidden; text-overflow: ellipsis;
         }
         /* Separators between segments rather than around them, so the row has

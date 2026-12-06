@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 
@@ -60,22 +61,22 @@ class FeezalSidebarLayers extends LitElement {
         sl-tab-group::part(base) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         sl-tab-group::part(body) { flex: 1; min-height: 0; overflow: hidden; }
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
-        sl-tab::part(base) { font-size: 14px; padding: 0 8px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-2); height: 39px; }
         sl-tab-panel { height: 100%; }
         sl-tab-panel::part(base) {
             height: 100%; padding: 0; box-sizing: border-box;
             display: flex; flex-direction: column; overflow: hidden;
         }
-        .search { padding: 8px; border-bottom: 1px solid var(--feezal-border, #e0e0e0); }
+        .search { padding: var(--fz-ed-space-2); border-bottom: 1px solid var(--feezal-border, #e0e0e0); }
         .search input {
             width: 100%; box-sizing: border-box; font: inherit; font-size: 12.5px;
-            padding: 5px 8px; border-radius: 4px;
+            padding: 5px var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-sm);
             border: 1px solid var(--feezal-border, #ccc);
             background: var(--feezal-bg-sub, #fff); color: var(--feezal-color, #222);
         }
         .search input:focus { outline: none; border-color: var(--sl-color-primary-500, #0ea5e9); }
         .tree { flex: 1; min-height: 0; overflow-y: auto; }
-        .empty { padding: 18px 12px; opacity: 0.6; text-align: center; line-height: 1.5; }
+        .empty { padding: 18px var(--fz-ed-space-3); opacity: 0.6; text-align: center; line-height: 1.5; }
         .view-row {
             display: flex; align-items: center; gap: 6px;
             padding: 6px 9px; cursor: pointer; user-select: none;
@@ -108,7 +109,7 @@ class FeezalSidebarLayers extends LitElement {
         li.drop-before { box-shadow: inset 0 2px 0 var(--sl-color-primary-600, #0284c7); }
         li.drop-after  { box-shadow: inset 0 -2px 0 var(--sl-color-primary-600, #0284c7); }
         li.dragging { opacity: 0.4; }
-        .grip { cursor: grab; opacity: 0.35; flex: 0 0 auto; font-size: 13px; line-height: 1; }
+        .grip { cursor: grab; opacity: 0.35; flex: 0 0 auto; font-size: var(--fz-ed-font-md); line-height: 1; }
         .grip:active { cursor: grabbing; }
         /* The icon column must hold its width even when an element has no
            palette icon (or the glyph font has not loaded) — otherwise those
@@ -119,7 +120,7 @@ class FeezalSidebarLayers extends LitElement {
             color: var(--sl-color-primary-600, #0284c7);
             overflow: hidden;
         }
-        .ico feezal-icon { font-size: 16px; line-height: 1; }
+        .ico feezal-icon { font-size: var(--fz-ed-icon-sm); line-height: 1; }
         .ico .fallback { opacity: 0.45; font-size: 13px; line-height: 1; }
         .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         /* U113: the feezal-id chip — identity for scripts/forms, reads like a
@@ -127,26 +128,26 @@ class FeezalSidebarLayers extends LitElement {
         .fid {
             flex: 0 1 auto; max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px;
-            padding: 0 4px; border-radius: 3px;
+            padding: 0 var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-sm);
             background: color-mix(in srgb, var(--feezal-color, #333) 10%, transparent);
             opacity: 0.85;
         }
         .topic {
-            flex: 0 1 auto; max-width: 40%; opacity: 0.55; font-size: 11px;
+            flex: 0 1 auto; max-width: 40%; opacity: 0.55; font-size: var(--fz-ed-font-xs);
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl;
         }
         .lock {
-            flex: 0 0 auto; border: 0; background: none; cursor: pointer; padding: 2px;
-            color: inherit; opacity: 0.35; font-size: 12px; line-height: 1;
+            flex: 0 0 auto; border: 0; background: none; cursor: pointer; padding: var(--fz-ed-space-0);
+            color: inherit; opacity: 0.35; font-size: var(--fz-ed-font-sm); line-height: 1;
         }
         .lock:hover, .lock.on { opacity: 0.9; }
-        .hint { padding: 6px 10px; opacity: 0.6; font-size: 11px; line-height: 1.4; }
+        .hint { padding: 6px 10px; opacity: 0.6; font-size: var(--fz-ed-font-xs); line-height: 1.4; }
 
         /* ── context menu (same look as the canvas one) ────────────────────── */
         .ctx {
-            position: fixed; z-index: 10000; min-width: 170px; padding: 4px 0;
+            position: fixed; z-index: 10000; min-width: 170px; padding: var(--fz-ed-space-1) 0;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
-            border: 1px solid var(--feezal-border, #ccc); border-radius: 6px;
+            border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-md);
             box-shadow: 0 4px 20px rgba(0,0,0,.25);
             font-weight: 400;
         }
@@ -156,14 +157,14 @@ class FeezalSidebarLayers extends LitElement {
         .ctx-item.ctx-disabled { opacity: 0.4; cursor: default; }
         .ctx-item.has-sub { position: relative; display: flex; align-items: center; gap: 10px; }
         .ctx-arrow { margin-left: auto; font-size: 9px; opacity: 0.7; }
-        .ctx-sep { height: 1px; margin: 4px 0; background: var(--feezal-border, #e0e0e0); }
+        .ctx-sep { height: 1px; margin: var(--fz-ed-space-1) 0; background: var(--feezal-border, #e0e0e0); }
         /* The flyout is fixed-positioned by _positionSub(), which flips it left
            and caps its height against the viewport (a site can have any number
            of views). */
         .ctx-sub {
-            position: fixed; min-width: 150px; max-width: 280px; padding: 4px 0;
+            position: fixed; min-width: 150px; max-width: 280px; padding: var(--fz-ed-space-1) 0;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
-            border: 1px solid var(--feezal-border, #ccc); border-radius: 6px;
+            border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-md);
             box-shadow: 0 4px 20px rgba(0,0,0,.25);
         }
         .ctx-sub .ctx-item { overflow: hidden; text-overflow: ellipsis; }

@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
 import '@shoelace-style/shoelace/dist/components/input/input.js';
@@ -56,17 +57,17 @@ class FeezalConnectDialog extends LitElement {
             --sl-input-font-size-medium: 1rem;
         }
         .intro { font-size: 15px; line-height: 1.5; margin: 0 0 18px; color: var(--feezal-color, #333); }
-        .section { font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
-            opacity: .6; margin: 18px 0 8px; }
+        .section { font-size: var(--fz-ed-font-sm); text-transform: uppercase; letter-spacing: .05em;
+            opacity: .6; margin: 18px 0 var(--fz-ed-space-2); }
         .section .muted { text-transform: none; opacity: .8; }
-        .row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+        .row { display: flex; gap: var(--fz-ed-space-3); align-items: flex-end; flex-wrap: wrap; }
         .row > sl-input { flex: 1 1 160px; }
         .row .proto { flex: 0 0 130px; }
         .row .port { flex: 0 0 110px; }
-        sl-switch { margin-top: 12px; font-size: 15px; }
-        .hint { font-size: 13px; line-height: 1.5; margin: 8px 0 0; opacity: .85; }
+        sl-switch { margin-top: var(--fz-ed-space-3); font-size: 15px; }
+        .hint { font-size: var(--fz-ed-font-md); line-height: 1.5; margin: var(--fz-ed-space-2) 0 0; opacity: .85; }
         .hint.warn {
-            opacity: 1; padding: 8px 12px; border-radius: 6px;
+            opacity: 1; padding: var(--fz-ed-space-2) var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md);
             background: var(--feezal-badge-bg, #fff4e5); color: var(--warning-color, #b45309);
             border: 1px solid var(--warning-color, #f59e0b);
         }
@@ -76,7 +77,7 @@ class FeezalConnectDialog extends LitElement {
            "connecting" state. */
         .status {
             display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-            font-size: 14px; margin-top: 6px;
+            font-size: var(--fz-ed-font-lg); margin-top: 6px;
         }
         .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--feezal-badge-bg, #9ca3af); flex: 0 0 auto; }
         .dot.ok  { background: #2e9d4f; }
@@ -84,24 +85,24 @@ class FeezalConnectDialog extends LitElement {
         .dot.connecting { background: #eab308; animation: pulse 1s ease-in-out infinite; }
         @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
         .status .uri { opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-        .status-error { color: #e06666; font-size: 13px; margin-top: 4px; word-break: break-word; }
+        .status-error { color: #e06666; font-size: var(--fz-ed-font-md); margin-top: var(--fz-ed-space-1); word-break: break-word; }
 
         /* TLS cert rows (mirrors the Connection sidebar). */
-        .cert-info-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+        .cert-info-row { display: flex; align-items: center; gap: var(--fz-ed-space-2); margin: 6px 0; font-size: var(--fz-ed-font-lg); }
         .cert-label { color: var(--feezal-color, #333); }
         .cert-badge-ok { color: #2e9d4f; font-weight: 700; }
-        .cert-badge-none { opacity: .55; font-size: 13px; }
+        .cert-badge-none { opacity: .55; font-size: var(--fz-ed-font-md); }
         .cert-cn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
         .cert-remove-btn {
             border: none; background: none; cursor: pointer; opacity: .55;
-            color: var(--feezal-color, #333); font-size: 15px; line-height: 1; padding: 2px 6px; border-radius: 4px;
+            color: var(--feezal-color, #333); font-size: 15px; line-height: 1; padding: var(--fz-ed-space-0) 6px; border-radius: var(--fz-ed-radius-sm);
         }
         .cert-remove-btn:hover { opacity: 1; background: rgba(214,69,69,0.12); color: #d64545; }
-        .cert-actions { display: flex; gap: 6px; margin: 4px 0; flex-wrap: wrap; }
+        .cert-actions { display: flex; gap: 6px; margin: var(--fz-ed-space-1) 0; flex-wrap: wrap; }
         .cert-save-row { display: flex; justify-content: flex-end; margin-top: 6px; }
         input[type=file] { display: none; }
 
-        .footer { display: flex; gap: 8px; align-items: center; }
+        .footer { display: flex; gap: var(--fz-ed-space-2); align-items: center; }
         .footer .spacer { flex: 1; }
 
         /* Default (non-primary) sl-button hover — draw from the editor dark

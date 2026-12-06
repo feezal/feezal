@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import interact from 'interactjs';
 import {LitElement, html, css} from 'lit';
 import {isFlowLike} from './feezal-view.js';   // U90
@@ -53,13 +54,13 @@ class FeezalPalette extends LitElement {
         .header {
             font-size: 15px;
             font-weight: 500;
-            padding: 12px 4px 4px;
+            padding: var(--fz-ed-space-3) var(--fz-ed-space-1) var(--fz-ed-space-1);
             height: 36px;
             box-sizing: border-box;
             color: var(--feezal-color, inherit);
             display: flex;
             align-items: center;
-            gap: 4px;
+            gap: var(--fz-ed-space-1);
             cursor: pointer;
             user-select: none;
         }
@@ -75,13 +76,13 @@ class FeezalPalette extends LitElement {
         }
         .element {
             box-sizing: border-box;
-            padding: 4px;
+            padding: var(--fz-ed-space-1);
             height: 32px;
             width: calc(100% - 8px);
-            margin: 4px;
+            margin: var(--fz-ed-space-1);
             border: 1px solid var(--sl-color-primary-300);
             background-color: var(--feezal-bg-sub, #f5f5f5);
-            border-radius: 4px;
+            border-radius: var(--fz-ed-radius-sm);
             font-size: 15px;
             cursor: grab;
             user-select: none;
@@ -93,10 +94,10 @@ class FeezalPalette extends LitElement {
         .component-ctx {
             position: fixed; z-index: 1000; min-width: 150px;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border: 1px solid var(--feezal-border, #ccc); border-radius: 4px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.2); padding: 4px 0; font-size: 13px;
+            border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2); padding: var(--fz-ed-space-1) 0; font-size: var(--fz-ed-font-md);
         }
-        .component-ctx .item { padding: 5px 12px; cursor: pointer; }
+        .component-ctx .item { padding: 5px var(--fz-ed-space-3); cursor: pointer; }
         .component-ctx .item:hover { background: var(--sl-color-primary-600, #0284c7); color: #fff; }
         .component-ctx .item.danger:hover { background: var(--feezal-ctx-danger, #c62828); color: #fff; }
     `;

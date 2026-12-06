@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
@@ -44,45 +45,45 @@ class FeezalExportDialog extends LitElement {
         }
         .loading {
             flex: 1;
-            display: flex; align-items: center; justify-content: center; gap: 12px;
-            font-size: 13px; color: var(--feezal-color, #555); text-align: center;
+            display: flex; align-items: center; justify-content: center; gap: var(--fz-ed-space-3);
+            font-size: var(--fz-ed-font-md); color: var(--feezal-color, #555); text-align: center;
         }
         .totals {
-            display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
-            font-size: 13px; margin-bottom: 4px;
+            display: flex; align-items: baseline; gap: var(--fz-ed-space-2); flex-wrap: wrap;
+            font-size: var(--fz-ed-font-md); margin-bottom: var(--fz-ed-space-1);
         }
-        .totals b { font-size: 16px; }
-        .totals .est { font-size: 11px; opacity: 0.6; }
+        .totals b { font-size: var(--fz-ed-font-xl); }
+        .totals .est { font-size: var(--fz-ed-font-xs); opacity: 0.6; }
         .rows {
             margin-top: 10px; display: flex; flex-direction: column; gap: 7px;
             /* Scroll the list rather than growing the dialog past the viewport
                when a site pulls in many packages. */
-            max-height: 46vh; overflow-y: auto; padding-right: 4px;
+            max-height: 46vh; overflow-y: auto; padding-right: var(--fz-ed-space-1);
         }
-        .row { font-size: 12px; }
+        .row { font-size: var(--fz-ed-font-sm); }
         .row .line {
             display: flex; justify-content: space-between; gap: 10px;
-            margin-bottom: 2px;
+            margin-bottom: var(--fz-ed-space-0);
         }
         .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .row .bytes { flex: 0 0 auto; opacity: 0.75; font-variant-numeric: tabular-nums; }
         .bar {
-            height: 6px; border-radius: 3px;
+            height: 6px; border-radius: var(--fz-ed-radius-sm);
             background: var(--feezal-bg-sub, #eee);
             overflow: hidden;
         }
         .bar > div {
-            height: 100%; border-radius: 3px;
+            height: 100%; border-radius: var(--fz-ed-radius-sm);
             background: var(--feezal-border, #bbb);
         }
         .row.top .bar > div { background: var(--sl-color-primary-600, #0284c7); }
         .row.top .name { font-weight: 600; }
         .warn {
-            padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.5;
+            padding: var(--fz-ed-space-2) 10px; border-radius: var(--fz-ed-radius-md); font-size: var(--fz-ed-font-sm); line-height: 1.5;
             background: rgba(180, 83, 9, 0.12); border: 1px solid rgba(180, 83, 9, 0.4);
             color: var(--sl-color-warning-700, #b45309);
         }
-        .note { margin-top: 12px; font-size: 11px; color: var(--feezal-color, #888); line-height: 1.5; }
+        .note { margin-top: var(--fz-ed-space-3); font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); line-height: 1.5; }
     `];
 
     constructor() {

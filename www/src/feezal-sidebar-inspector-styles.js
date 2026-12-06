@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
@@ -111,11 +112,11 @@ class FeezalSidebarInspectorStyles extends LitElement {
     }
 
     static styles = css`
-        :host { display: block; margin: 12px; }
-        .fields-wrap { display: flex; flex-wrap: wrap; gap: 0 4px; }
-        .field { position: relative; margin-bottom: 8px; width: 100%; }
+        :host { display: block; margin: var(--fz-ed-space-3); }
+        .fields-wrap { display: flex; flex-wrap: wrap; gap: 0 var(--fz-ed-space-1); }
+        .field { position: relative; margin-bottom: var(--fz-ed-space-2); width: 100%; }
         .field.half { width: calc(50% - 2px); }
-        .row { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 4px; }
+        .row { display: flex; align-items: flex-end; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); }
         .row sl-input, .row sl-select { flex: 1; }
         /* U66: sl-color-picker replaces the native input[type=color] — the
            native control is #rrggbb by spec and cannot express alpha. */
@@ -136,16 +137,16 @@ class FeezalSidebarInspectorStyles extends LitElement {
         .add-prop-wrap { position: relative; margin-top: 10px; border-top: 1px solid var(--feezal-border, #ddd); padding-top: 10px; }
         .add-prop-wrap sl-input::part(base) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); }
         .add-prop-wrap sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
-        .add-prop-wrap sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: 11px; }
+        .add-prop-wrap sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: var(--fz-ed-font-xs); }
         .prop-list {
             position: absolute; top: 100%; left: 0; right: 0; z-index: 9999;
-            list-style: none; margin: 2px 0 0; padding: 4px 0;
+            list-style: none; margin: var(--fz-ed-space-0) 0 0; padding: var(--fz-ed-space-1) 0;
             background: var(--feezal-bg, #fff); border: 1px solid var(--feezal-border, #ccc);
-            border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18);
-            max-height: 160px; overflow-y: auto; font-size: 12px; font-family: monospace;
+            border-radius: var(--fz-ed-radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.18);
+            max-height: 160px; overflow-y: auto; font-size: var(--fz-ed-font-sm); font-family: monospace;
         }
         .prop-list li {
-            padding: 4px 10px; cursor: pointer;
+            padding: var(--fz-ed-space-1) 10px; cursor: pointer;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             color: var(--feezal-color, #333);
         }
@@ -156,13 +157,13 @@ class FeezalSidebarInspectorStyles extends LitElement {
         /* ── CSS variable autocomplete ─────────────────────────────── */
         .var-list {
             position: fixed; z-index: 9999;
-            list-style: none; margin: 0; padding: 4px 0;
+            list-style: none; margin: 0; padding: var(--fz-ed-space-1) 0;
             background: var(--feezal-bg, #fff); border: 1px solid var(--feezal-border, #ccc);
-            border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18);
-            max-height: 180px; overflow-y: auto; font-size: 12px; font-family: monospace;
+            border-radius: var(--fz-ed-radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.18);
+            max-height: 180px; overflow-y: auto; font-size: var(--fz-ed-font-sm); font-family: monospace;
         }
         .var-list li {
-            padding: 4px 10px; cursor: pointer;
+            padding: var(--fz-ed-space-1) 10px; cursor: pointer;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             color: var(--feezal-color, #333);
         }
@@ -181,7 +182,7 @@ class FeezalSidebarInspectorStyles extends LitElement {
             border: none; background: none; cursor: pointer;
             color: var(--feezal-color, #666);
             font-size: 15px; line-height: 1;
-            padding: 0; border-radius: 3px;
+            padding: 0; border-radius: var(--fz-ed-radius-sm);
             opacity: 0.4; transition: opacity 0.1s, color 0.1s;
         }
         .remove-btn:hover { opacity: 1; color: #c00; }
@@ -191,14 +192,14 @@ class FeezalSidebarInspectorStyles extends LitElement {
         .field.mixed sl-select::part(combobox) { opacity: 0.75; }
 
         /* ── U65: colour-binding mode (Static · Subscribe · Range) ───────── */
-        .mode-row { display: flex; gap: 0; margin: 2px 0 4px; }
+        .mode-row { display: flex; gap: 0; margin: var(--fz-ed-space-0) 0 var(--fz-ed-space-1); }
         .mode-row button {
-            font-size: 10px; padding: 2px 8px; cursor: pointer;
+            font-size: 10px; padding: var(--fz-ed-space-0) var(--fz-ed-space-2); cursor: pointer;
             border: 1px solid var(--feezal-border, #ccc); background: none;
             color: var(--feezal-color, #777); line-height: 1.4;
         }
-        .mode-row button:first-child { border-radius: 3px 0 0 3px; }
-        .mode-row button:last-child { border-radius: 0 3px 3px 0; }
+        .mode-row button:first-child { border-radius: var(--fz-ed-radius-sm) 0 0 var(--fz-ed-radius-sm); }
+        .mode-row button:last-child { border-radius: 0 var(--fz-ed-radius-sm) var(--fz-ed-radius-sm) 0; }
         .mode-row button + button { border-left: none; }
         .mode-row button.active {
             background: var(--sl-color-primary-600, #0284c7);
@@ -206,33 +207,33 @@ class FeezalSidebarInspectorStyles extends LitElement {
         }
         .bind-block {
             border-left: 2px solid var(--sl-color-primary-600, #0284c7);
-            padding: 4px 0 2px 8px; margin-bottom: 6px;
-            display: flex; flex-direction: column; gap: 4px;
+            padding: var(--fz-ed-space-1) 0 var(--fz-ed-space-0) var(--fz-ed-space-2); margin-bottom: 6px;
+            display: flex; flex-direction: column; gap: var(--fz-ed-space-1);
         }
         .bind-block feezal-topic-input, .bind-block sl-input, .bind-block sl-select { width: 100%; }
         .range-strip {
-            display: inline-block; width: 42px; height: 10px; border-radius: 2px;
+            display: inline-block; width: 42px; height: 10px; border-radius: var(--fz-ed-radius-xs);
             vertical-align: middle; margin-right: 6px;
             background-color: var(--feezal-bg-sub, #eee);
         }
 
         /* ── N34: custom style-group editor host ───────────────────── */
-        .group-field { margin-top: 4px; }
+        .group-field { margin-top: var(--fz-ed-space-1); }
         .group-label {
             font-size: var(--sl-input-label-font-size-small, 13px);
             color: var(--sl-input-label-color, inherit);
-            margin-bottom: 4px;
+            margin-bottom: var(--fz-ed-space-1);
         }
 
         /* ── Classes selector ───────────────────────────────────────── */
         .classes-wrap { margin-top: 10px; border-top: 1px solid var(--feezal-border, #ddd); padding-top: 10px; }
-        .classes-header { font-size: 11px; color: var(--feezal-color, #666); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+        .classes-header { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #666); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
         .classes-wrap sl-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
         /* Fix dark-mode badge contrast: override Shoelace neutral tokens with explicit feezal vars */
         .classes-wrap sl-select::part(tag) { background: rgba(2,132,199,0.18); border-color: rgba(2,132,199,0.45); }
         .classes-wrap sl-select::part(tag__content) { color: var(--feezal-color, #333); }
         .classes-wrap sl-select::part(tag__remove-button) { color: var(--feezal-color, #555); }
-        .classes-empty { font-size: 11px; color: var(--feezal-color,#999); opacity: 0.6; }
+        .classes-empty { font-size: var(--fz-ed-font-xs); color: var(--feezal-color,#999); opacity: 0.6; }
     `;
 
     connectedCallback() {

@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {repeat} from 'lit/directives/repeat.js';
 
@@ -33,13 +34,13 @@ class FeezalToast extends LitElement {
         :host {
             position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
             z-index: 20050;                 /* above dialogs (20002), below the connection overlay */
-            display: flex; flex-direction: column; gap: 8px; align-items: center;
+            display: flex; flex-direction: column; gap: var(--fz-ed-space-2); align-items: center;
             pointer-events: none;           /* the stack never blocks the canvas */
         }
         .toast {
             pointer-events: auto;
-            display: flex; align-items: center; gap: 12px;
-            max-width: 560px; padding: 10px 14px; border-radius: 8px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-3);
+            max-width: 560px; padding: 10px 14px; border-radius: var(--fz-ed-radius-lg);
             font-size: 12.5px; line-height: 1.35;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
             border: 1px solid var(--feezal-border, #d0d0d0);
@@ -52,8 +53,8 @@ class FeezalToast extends LitElement {
         .toast.danger  { border-left-color: var(--error-color, #dc2626); }
         .msg { flex: 1; white-space: pre-wrap; word-break: break-word; }
         button {
-            font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
-            padding: 4px 10px; border-radius: 5px; flex: 0 0 auto;
+            font: inherit; font-size: var(--fz-ed-font-sm); font-weight: 600; cursor: pointer;
+            padding: var(--fz-ed-space-1) 10px; border-radius: var(--fz-ed-radius-sm); flex: 0 0 auto;
             background: transparent; color: inherit;
             border: 1px solid var(--feezal-border, #d0d0d0);
         }
@@ -62,7 +63,7 @@ class FeezalToast extends LitElement {
             border-color: var(--feezal-btn-hover-border, var(--sl-color-primary-300, #7dd3fc));
             color: var(--feezal-btn-hover-color, inherit);
         }
-        .close { border: 0; opacity: 0.6; font-size: 15px; line-height: 1; padding: 2px 4px; }
+        .close { border: 0; opacity: 0.6; font-size: 15px; line-height: 1; padding: var(--fz-ed-space-0) var(--fz-ed-space-1); }
         .close:hover { opacity: 1; background: transparent; border: 0; }
         @media (prefers-reduced-motion: no-preference) {
             .toast { animation: rise 0.16s ease-out; }

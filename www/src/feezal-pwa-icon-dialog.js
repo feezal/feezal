@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import interact from 'interactjs';
 import {LitElement, html, css} from 'lit';
 
@@ -47,15 +48,15 @@ class FeezalPwaIconDialog extends LitElement {
             border: 1.5px dashed rgba(255, 255, 255, 0.85);
             pointer-events: none;
         }
-        .controls { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
-        .controls label { font-size: 12px; display: flex; align-items: center; gap: 6px; color: var(--feezal-color, #333); }
-        input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--feezal-border, #ccc); border-radius: 4px; background: none; cursor: pointer; }
-        .previews { display: flex; gap: 16px; margin-left: auto; }
+        .controls { display: flex; align-items: center; gap: 10px; margin-top: var(--fz-ed-space-3); flex-wrap: wrap; }
+        .controls label { font-size: var(--fz-ed-font-sm); display: flex; align-items: center; gap: 6px; color: var(--feezal-color, #333); }
+        input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm); background: none; cursor: pointer; }
+        .previews { display: flex; gap: var(--fz-ed-space-4); margin-left: auto; }
         .pv { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--feezal-color, #777); }
         .pv canvas { width: 56px; height: 56px; border: 1px solid var(--feezal-border, #ddd); }
         .pv.masked canvas { border-radius: 50%; }
-        .warning { color: var(--sl-color-warning-700, #b45309); font-size: 12px; margin-top: 8px; }
-        .error { color: var(--sl-color-danger-600, #d32f2f); font-size: 12px; margin-top: 8px; }
+        .warning { color: var(--sl-color-warning-700, #b45309); font-size: var(--fz-ed-font-sm); margin-top: var(--fz-ed-space-2); }
+        .error { color: var(--sl-color-danger-600, #d32f2f); font-size: var(--fz-ed-font-sm); margin-top: var(--fz-ed-space-2); }
     `;
 
     constructor() {

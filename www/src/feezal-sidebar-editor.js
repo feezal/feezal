@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/select/select.js';
@@ -50,18 +51,18 @@ class FeezalSidebarEditor extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — matches the .ftab view tab bar
            left of the sidebar (same rule in the other sidebar panels). */
-        sl-tab::part(base) { font-size: 14px; padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
         sl-tab-panel { height: 100%; }
         sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: 0; box-sizing: border-box; }
-        .form { margin: 12px; display: flex; flex-direction: column; gap: 12px; }
-        .row { display: flex; gap: 12px; align-items: flex-end; }
+        .form { margin: var(--fz-ed-space-3); display: flex; flex-direction: column; gap: var(--fz-ed-space-3); }
+        .row { display: flex; gap: var(--fz-ed-space-3); align-items: flex-end; }
         .row > * { flex: 1; }
         sl-select, sl-input { width: 100%; }
         sl-input::part(form-control-label), sl-select::part(form-control-label) { color: var(--sl-input-label-color, inherit); }
         sl-input::part(base), sl-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
         .color-label {
-            display: flex; flex-direction: column; gap: 4px; flex: 1;
+            display: flex; flex-direction: column; gap: var(--fz-ed-space-1); flex: 1;
             font-size: var(--sl-input-label-font-size-small, 12px);
             color: var(--sl-input-label-color, inherit);
         }
@@ -72,7 +73,7 @@ class FeezalSidebarEditor extends LitElement {
            to the old swatch's footprint so the row still reads as two (now
            three) equal colour fields. */
         sl-color-picker::part(trigger) {
-            width: 100%; height: 28px; border-radius: 4px;
+            width: 100%; height: 28px; border-radius: var(--fz-ed-radius-sm);
             border: 1px solid var(--feezal-border, #ccc);
             box-sizing: border-box;
         }
@@ -84,21 +85,21 @@ class FeezalSidebarEditor extends LitElement {
             -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga';
             -webkit-font-smoothing: antialiased;
         }
-        .section-sep { border: none; border-top: 1px solid var(--feezal-border, #e4e4e7); margin: 4px 0; }
+        .section-sep { border: none; border-top: 1px solid var(--feezal-border, #e4e4e7); margin: var(--fz-ed-space-1) 0; }
         .section-title {
             display: flex; align-items: center; gap: 6px;
-            font-weight: 600; font-size: 12px; color: var(--feezal-color, #333);
+            font-weight: 600; font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333);
         }
         .section-title .material-icons { font-size: 17px; color: var(--sl-color-primary-600, #0284c7); }
-        .ai-actions { display: flex; gap: 8px; }
+        .ai-actions { display: flex; gap: var(--fz-ed-space-2); }
         .ai-actions .btn {
             border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff);
-            color: var(--feezal-color, #333); border-radius: 6px; padding: 5px 12px;
-            font-size: 12px; cursor: pointer; font: inherit;
+            color: var(--feezal-color, #333); border-radius: var(--fz-ed-radius-md); padding: 5px var(--fz-ed-space-3);
+            font-size: var(--fz-ed-font-sm); cursor: pointer; font: inherit;
         }
         .ai-actions .btn.primary { background: var(--sl-color-primary-600, #0284c7); border-color: var(--sl-color-primary-600, #0284c7); color: #fff; }
         .ai-actions .btn:disabled { opacity: .5; cursor: default; }
-        .ai-status { font-size: 11px; min-height: 14px; }
+        .ai-status { font-size: var(--fz-ed-font-xs); min-height: 14px; }
         .ai-status.ok  { color: var(--sl-color-success-600, #2e7d32); }
         .ai-status.err { color: var(--sl-color-danger-600, #d32f2f); }
     `;

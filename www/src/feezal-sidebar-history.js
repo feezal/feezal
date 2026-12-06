@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/button/button.js';
@@ -40,7 +41,7 @@ class FeezalSidebarHistory extends LitElement {
         :host {
             display: flex; flex-direction: column; height: 100%;
             background: var(--feezal-bg, #fff); box-sizing: border-box; overflow: hidden;
-            font-size: 13px; color: var(--feezal-color, #333);
+            font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
         }
         .material-icons {
             font-family: 'Material Icons';
@@ -56,15 +57,15 @@ class FeezalSidebarHistory extends LitElement {
            tab bars and the .ftab view tab bar left of the sidebar. */
         .hdr {
             display: flex; align-items: center; gap: 6px;
-            height: 41px; padding: 0 12px; box-sizing: border-box;
+            height: 41px; padding: 0 var(--fz-ed-space-3); box-sizing: border-box;
             border-bottom: 2px solid var(--feezal-border, #e4e4e4);
             background: var(--feezal-bg-sub, #f5f5f5);
             flex-shrink: 0;
         }
-        .hdr-title { flex: 1; font-weight: 600; font-size: 14px; }
+        .hdr-title { flex: 1; font-weight: 600; font-size: var(--fz-ed-font-lg); }
         .hdr-btn {
-            background: none; border: none; cursor: pointer; padding: 4px;
-            border-radius: 4px; color: var(--feezal-color, #555);
+            background: none; border: none; cursor: pointer; padding: var(--fz-ed-space-1);
+            border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #555);
             display: flex; align-items: center;
         }
         .hdr-btn:hover { background: rgba(0,0,0,0.07); }
@@ -75,20 +76,20 @@ class FeezalSidebarHistory extends LitElement {
 
         /* ── Unsupported / empty states ─────────────────────────────── */
         .state-msg {
-            padding: 24px 16px; color: #999; font-size: 12px; text-align: center;
+            padding: var(--fz-ed-space-5) var(--fz-ed-space-4); color: #999; font-size: var(--fz-ed-font-sm); text-align: center;
             line-height: 1.6;
         }
         .error-msg {
-            padding: 8px 12px; background: #fff3f3; color: #c62828;
-            border-bottom: 1px solid #ffcdd2; font-size: 12px;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3); background: #fff3f3; color: #c62828;
+            border-bottom: 1px solid #ffcdd2; font-size: var(--fz-ed-font-sm);
         }
 
         /* ── Timeline ───────────────────────────────────────────────── */
-        .timeline { padding: 0 0 16px; }
+        .timeline { padding: 0 0 var(--fz-ed-space-4); }
 
         .entry {
             display: flex; align-items: flex-start; gap: 10px;
-            padding: 8px 12px; position: relative; cursor: default;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3); position: relative; cursor: default;
         }
         .entry:hover { background: var(--feezal-bg-sub, #f8f8f8); }
         .entry.first .dot { color: var(--sl-color-primary-600, #0284c7); }
@@ -102,29 +103,29 @@ class FeezalSidebarHistory extends LitElement {
         .entry:last-child::before  { bottom: calc(100% - 14px); }
 
         .dot {
-            flex-shrink: 0; margin-top: 1px; font-size: 16px;
+            flex-shrink: 0; margin-top: 1px; font-size: var(--fz-ed-font-xl);
             color: var(--feezal-color, #aaa); z-index: 1;
             background: var(--feezal-bg, #fff); line-height: 1;
         }
         .entry:hover .dot { background: var(--feezal-bg-sub, #f8f8f8); }
-        .dot .material-icons { font-size: 16px; }
+        .dot .material-icons { font-size: var(--fz-ed-icon-sm); }
 
         .entry-body { flex: 1; min-width: 0; }
         .entry-time {
-            font-size: 11px; color: #999; white-space: nowrap;
+            font-size: var(--fz-ed-font-xs); color: #999; white-space: nowrap;
         }
         .entry-label {
-            font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            font-size: var(--fz-ed-font-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             margin-top: 1px;
         }
         .entry-label.restore { color: var(--sl-color-primary-600, #0284c7); font-style: italic; }
 
-        .entry-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+        .entry-actions { display: flex; align-items: center; gap: var(--fz-ed-space-0); flex-shrink: 0; }
 
         .act-btn {
             background: none; border: none; cursor: pointer;
-            padding: 3px 5px; border-radius: 4px;
-            color: var(--feezal-color, #555); font-size: 11px;
+            padding: 3px 5px; border-radius: var(--fz-ed-radius-sm);
+            color: var(--feezal-color, #555); font-size: var(--fz-ed-font-xs);
             white-space: nowrap;
             display: flex; align-items: center; gap: 3px;
         }

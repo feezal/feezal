@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
@@ -46,33 +47,33 @@ class FeezalSidebarViewer extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — the same height as the .ftab view
            tab bar left of the sidebar, so both header bars share one bottom edge. */
-        sl-tab::part(base) { font-size: 14px; padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
         /* height:100% on the panel itself is required — without it the slotted
            sl-tab-panel sizes to its content, part(base)'s 100% resolves against
            that auto height and the panel can never scroll. */
         sl-tab-panel { height: 100%; }
-        sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: 12px; box-sizing: border-box; }
+        sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: var(--fz-ed-space-3); box-sizing: border-box; }
         /* The clients list brings its own padding and scroll container. */
         sl-tab-panel[name="clients"]::part(base) { padding: 0; overflow: hidden; }
         feezal-sidebar-clients { display: block; height: 100%; }
-        sl-input, sl-select { width: 100%; margin-top: 8px; }
+        sl-input, sl-select { width: 100%; margin-top: var(--fz-ed-space-2); }
         sl-input:first-child, sl-select:first-child { margin-top: 0; }
         sl-input::part(form-control-label), sl-select::part(form-control-label) { color: var(--sl-input-label-color, inherit); }
         sl-input::part(base), sl-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); }
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
         sl-select::part(display-input) { color: var(--feezal-color, #333); background: var(--feezal-bg, #fff); }
-        .row { display: flex; gap: 8px; align-items: flex-end; }
+        .row { display: flex; gap: var(--fz-ed-space-2); align-items: flex-end; }
         .row > sl-input, .row > sl-select { flex: 1; }
         .row > sl-input.port { flex: 0 0 80px; }
         .section-label {
-            font-size: 11px; color: var(--feezal-color, #888); letter-spacing: 0.05em;
-            text-transform: uppercase; margin-top: 16px; margin-bottom: 4px;
-            padding-bottom: 4px; border-bottom: 1px solid var(--feezal-border, #eee);
+            font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); letter-spacing: 0.05em;
+            text-transform: uppercase; margin-top: var(--fz-ed-space-4); margin-bottom: var(--fz-ed-space-1);
+            padding-bottom: var(--fz-ed-space-1); border-bottom: 1px solid var(--feezal-border, #eee);
         }
         /* Server↔broker status indicator */
         .bridge-status {
-            display: flex; align-items: center; gap: 7px; margin-top: 8px;
-            font-size: 12px; color: var(--feezal-color, #333);
+            display: flex; align-items: center; gap: 7px; margin-top: var(--fz-ed-space-2);
+            font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333);
         }
         .bridge-status .uri { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
         .bridge-dot {
@@ -82,29 +83,29 @@ class FeezalSidebarViewer extends LitElement {
         .bridge-dot.ok  { background: #2e7d32; }
         .bridge-dot.err { background: #c62828; }
         .bridge-error {
-            margin-top: 4px; font-size: 11px; line-height: 1.4;
+            margin-top: var(--fz-ed-space-1); font-size: var(--fz-ed-font-xs); line-height: 1.4;
             color: var(--sl-color-danger-600, #c62828); word-break: break-word;
         }
         /* TLS cert section */
         .cert-info-row {
-            display: flex; align-items: center; gap: 6px; margin-top: 8px;
+            display: flex; align-items: center; gap: 6px; margin-top: var(--fz-ed-space-2);
         }
         .cert-badge-ok {
-            flex-shrink: 0; font-size: 10px; padding: 1px 5px; border-radius: 8px;
+            flex-shrink: 0; font-size: 10px; padding: 1px 5px; border-radius: var(--fz-ed-radius-lg);
             font-weight: 700; background: #dcfce7; color: #16a34a;
         }
         .cert-badge-none {
-            font-size: 11px; padding: 2px 6px; border-radius: 10px;
+            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-0) 6px; border-radius: var(--fz-ed-radius-lg);
             font-weight: 600; background: #f3f4f6; color: #9ca3af;
         }
         .cert-cn {
-            flex: 1; font-size: 12px; color: var(--feezal-color, #555);
+            flex: 1; font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #555);
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
             font-style: italic;
         }
         .cert-remove-btn {
             flex-shrink: 0; background: none; border: none; cursor: pointer;
-            padding: 2px 5px; border-radius: 4px; font-size: 13px; line-height: 1;
+            padding: var(--fz-ed-space-0) 5px; border-radius: var(--fz-ed-radius-sm); font-size: var(--fz-ed-font-md); line-height: 1;
             color: var(--feezal-color, #666); opacity: 0.45;
             transition: opacity 0.15s, background 0.15s, color 0.15s;
         }
@@ -112,42 +113,42 @@ class FeezalSidebarViewer extends LitElement {
         .cert-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
         sl-textarea { width: 100%; margin-top: 6px; }
         sl-textarea::part(textarea) {
-            font-family: monospace; font-size: 11px;
+            font-family: monospace; font-size: var(--fz-ed-font-xs);
             background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333);
             border-color: var(--feezal-border, #ccc);
         }
         .cert-save-row { display: flex; justify-content: flex-end; margin-top: 6px; }
         input[type=file] { display: none; }
         /* PWA section */
-        sl-switch { margin-top: 8px; --sl-input-label-color: var(--feezal-color, #333); }
-        sl-switch::part(label) { font-size: 13px; color: var(--feezal-color, #333); }
-        .pwa-hint { font-size: 11px; color: var(--feezal-color, #888); margin-top: 4px; line-height: 1.4; }
+        sl-switch { margin-top: var(--fz-ed-space-2); --sl-input-label-color: var(--feezal-color, #333); }
+        sl-switch::part(label) { font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333); }
+        .pwa-hint { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); margin-top: var(--fz-ed-space-1); line-height: 1.4; }
         /* A28 — Security tab */
-        .sec-row { margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
+        .sec-row { margin: 10px 0; display: flex; flex-direction: column; gap: var(--fz-ed-space-1); }
         .sec-row-head { display: flex; align-items: baseline; gap: 6px; }
-        .sec-label { font-weight: 600; font-size: 12px; }
+        .sec-label { font-weight: 600; font-size: var(--fz-ed-font-sm); }
         .sec-hint { font-size: 10px; opacity: 0.55; }
-        .sec-warning { font-size: 11px; color: var(--warning-color, #b45309); line-height: 1.4; }
-        .sec-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 2px; }
+        .sec-warning { font-size: var(--fz-ed-font-xs); color: var(--warning-color, #b45309); line-height: 1.4; }
+        .sec-chips { display: flex; flex-wrap: wrap; gap: var(--fz-ed-space-1); align-items: center; margin-top: var(--fz-ed-space-0); }
         .sec-chip {
             display: inline-flex; align-items: center; gap: 3px;
-            font-size: 11px; padding: 2px 6px; border-radius: 10px;
+            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-0) 6px; border-radius: var(--fz-ed-radius-lg);
             background: var(--feezal-bg-sub, #eee); border: 1px solid var(--feezal-border, #ddd);
         }
         .sec-chip.locked { opacity: 0.75; }
         .sec-chip.suggest { cursor: pointer; }
         .sec-chip-x { border: none; background: none; cursor: pointer; padding: 0 1px; color: inherit; }
         .sec-add { min-width: 170px; flex: 1; }
-        .sec-violation { display: flex; align-items: center; gap: 8px; font-size: 11px; margin: 4px 0; }
+        .sec-violation { display: flex; align-items: center; gap: var(--fz-ed-space-2); font-size: var(--fz-ed-font-xs); margin: var(--fz-ed-space-1) 0; }
         .sec-vhost { font-weight: 600; }
-        details > summary { cursor: pointer; margin: 8px 0 4px; }
+        details > summary { cursor: pointer; margin: var(--fz-ed-space-2) 0 var(--fz-ed-space-1); }
         .pwa-icon-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
         .pwa-icon-preview {
-            width: 48px; height: 48px; border-radius: 8px; flex: 0 0 auto;
+            width: 48px; height: 48px; border-radius: var(--fz-ed-radius-lg); flex: 0 0 auto;
             border: 1px solid var(--feezal-border, #ddd); object-fit: cover; background: #fff;
         }
         .pwa-icon-meta { font-size: 12px; color: var(--feezal-color, #555); }
-        .pwa-icon-actions { display: flex; gap: 6px; margin-top: 4px; }
+        .pwa-icon-actions { display: flex; gap: 6px; margin-top: var(--fz-ed-space-1); }
         /* Confirmation dialog — float above all editor overlays (inspector handles: 20000) */
         #dlg-remove-ca { --sl-z-index-dialog: 20001; }
         /* Dark mode — mirror the pattern used in feezal-app-editor dialogs */

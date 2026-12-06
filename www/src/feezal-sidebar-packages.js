@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
@@ -44,7 +45,7 @@ class FeezalSidebarPackages extends LitElement {
     };
 
     static styles = css`
-        :host { display: flex; flex-direction: column; height: 100%; overflow: hidden; font-size: 12px;
+        :host { display: flex; flex-direction: column; height: 100%; overflow: hidden; font-size: var(--fz-ed-font-sm);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333); box-sizing: border-box; }
         sl-tab-group { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         sl-tab-group::part(base) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -52,11 +53,11 @@ class FeezalSidebarPackages extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — matches the .ftab view tab bar
            left of the sidebar (same rule in the other sidebar panels). */
-        sl-tab::part(base) { font-size: 14px; padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
         /* height:100% on the panel itself is required — without it the slotted
            sl-tab-panel sizes to its content and part(base) can never scroll. */
         sl-tab-panel { height: 100%; }
-        sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: 8px; box-sizing: border-box; }
+        sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: var(--fz-ed-space-2); box-sizing: border-box; }
         /* Same look as the Assets manager search row (magnifier + input). */
         .material-icons {
             font-family: 'Material Icons';
@@ -65,34 +66,34 @@ class FeezalSidebarPackages extends LitElement {
             display: inline-block; white-space: nowrap; word-wrap: normal; direction: ltr;
             -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga';
         }
-        .searchbar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-        .searchbar .material-icons { font-size: 16px; color: #aaa; flex-shrink: 0; }
-        .searchbar input { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; font-size: 12px; box-sizing: border-box;
+        .searchbar { display: flex; align-items: center; gap: 6px; margin-bottom: var(--fz-ed-space-2); }
+        .searchbar .material-icons { font-size: var(--fz-ed-icon-sm); color: #aaa; flex-shrink: 0; }
+        .searchbar input { flex: 1; min-width: 0; padding: 6px var(--fz-ed-space-2); font: inherit; font-size: var(--fz-ed-font-sm); box-sizing: border-box;
             background: var(--feezal-bg-sub, #f5f5f5); color: var(--feezal-color, #333);
-            border: 1px solid var(--feezal-border, #d0d0d0); border-radius: 4px; outline: none; }
+            border: 1px solid var(--feezal-border, #d0d0d0); border-radius: var(--fz-ed-radius-sm); outline: none; }
         .searchbar input:focus { border-color: var(--sl-color-primary-600, #0284c7); }
         .btn { border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border-radius: 5px; padding: 4px 9px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
+            border-radius: var(--fz-ed-radius-sm); padding: var(--fz-ed-space-1) 9px; font: inherit; font-size: var(--fz-ed-font-xs); cursor: pointer; white-space: nowrap; }
         .btn:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.06)); }
         .btn.primary { background: var(--sl-color-primary-600, #0284c7); border-color: var(--sl-color-primary-600, #0284c7); color: #fff; }
         .btn.danger:hover { color: #c62828; border-color: #c62828; }
         .btn:disabled { opacity: 0.5; cursor: default; }
-        h4 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; }
-        .row { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--feezal-border, #e0e0e0); border-radius: 6px; margin-bottom: 5px; }
+        h4 { margin: var(--fz-ed-space-3) 0 6px; font-size: var(--fz-ed-font-xs); text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; }
+        .row { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--feezal-border, #e0e0e0); border-radius: var(--fz-ed-radius-md); margin-bottom: 5px; }
         .row.member { margin-left: 14px; }
         .row .meta { flex: 1; min-width: 0; }
         .row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .row .name a { color: inherit; text-decoration: none; }
         .row .sub { font-size: 10px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .chip { flex: 0 0 auto; font-size: 9px; padding: 1px 5px; border-radius: 8px; background: rgba(2,132,199,0.16); color: var(--sl-color-primary-700, #0369a1); }
+        .chip { flex: 0 0 auto; font-size: 9px; padding: 1px 5px; border-radius: var(--fz-ed-radius-lg); background: rgba(2,132,199,0.16); color: var(--sl-color-primary-700, #0369a1); }
         .badge { flex: 0 0 auto; font-size: 10px; color: var(--sl-color-warning-700, #b45309); }
-        .empty, .hint { opacity: 0.6; font-size: 11px; padding: 4px 2px; line-height: 1.4; }
-        .error { color: var(--sl-color-danger-600, #d32f2f); font-size: 11px; margin: 6px 0; }
-        .reload { display: flex; align-items: center; gap: 8px; background: rgba(2,132,199,0.12); border: 1px solid rgba(2,132,199,0.4);
-            border-radius: 6px; padding: 6px 8px; margin: 8px 0; font-size: 11px; }
+        .empty, .hint { opacity: 0.6; font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) var(--fz-ed-space-0); line-height: 1.4; }
+        .error { color: var(--sl-color-danger-600, #d32f2f); font-size: var(--fz-ed-font-xs); margin: 6px 0; }
+        .reload { display: flex; align-items: center; gap: var(--fz-ed-space-2); background: rgba(2,132,199,0.12); border: 1px solid rgba(2,132,199,0.4);
+            border-radius: var(--fz-ed-radius-md); padding: 6px var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0; font-size: var(--fz-ed-font-xs); }
         .reload .spacer { flex: 1; }
-        pre.out { background: rgba(127,127,127,0.10); border: 1px solid var(--feezal-border, rgba(127,127,127,0.28)); border-radius: 6px;
-            padding: 6px 8px; margin: 8px 0 0; font-size: 10px; max-height: 160px; overflow: auto; white-space: pre-wrap; }
+        pre.out { background: rgba(127,127,127,0.10); border: 1px solid var(--feezal-border, rgba(127,127,127,0.28)); border-radius: var(--fz-ed-radius-md);
+            padding: 6px var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0 0; font-size: 10px; max-height: 160px; overflow: auto; white-space: pre-wrap; }
         .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;
             border-radius: 50%; animation: feezal-spin 0.7s linear infinite; }
         @keyframes feezal-spin { to { transform: rotate(360deg); } }

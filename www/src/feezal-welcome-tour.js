@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2019-2026 Sebastian Raff — feezal editor
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {keyed} from 'lit/directives/keyed.js';
 
@@ -211,7 +212,7 @@ class FeezalWelcomeTour extends LitElement {
            Strong dim (0.78) — the spotlighted region must clearly pop. */
         .spotlight {
             position: fixed;
-            border-radius: 8px;
+            border-radius: var(--fz-ed-radius-lg);
             box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.78);
             transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
             pointer-events: none;
@@ -223,7 +224,7 @@ class FeezalWelcomeTour extends LitElement {
         .glow {
             position: absolute;
             inset: -2px;
-            border-radius: 10px;
+            border-radius: var(--fz-ed-radius-lg);
             border: 2px solid var(--feezal-tour-glow, rgba(56, 189, 248, 0.95));
             box-shadow:
                 0 0 18px 4px rgba(56, 189, 248, 0.55),
@@ -281,34 +282,34 @@ class FeezalWelcomeTour extends LitElement {
             width: 320px;
             max-width: calc(100vw - 24px);
             box-sizing: border-box;
-            padding: 16px;
-            border-radius: 10px;
+            padding: var(--fz-ed-space-4);
+            border-radius: var(--fz-ed-radius-lg);
             background: var(--feezal-bg, #fff);
             color: var(--feezal-color, #333);
             border: 1px solid var(--feezal-border, #ddd);
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-            font-size: 13px;
+            font-size: var(--fz-ed-font-md);
             line-height: 1.5;
             pointer-events: auto;
         }
-        .card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
-        .card p { margin: 0 0 12px; white-space: pre-line; }
+        .card h3 { margin: 0 0 var(--fz-ed-space-2); font-size: 15px; font-weight: 600; }
+        .card p { margin: 0 0 var(--fz-ed-space-3); white-space: pre-line; }
         .waiting {
-            font-size: 12px;
+            font-size: var(--fz-ed-font-sm);
             opacity: 0.65;
             font-style: italic;
-            margin: 0 0 12px;
+            margin: 0 0 var(--fz-ed-space-3);
         }
         /* Terminology definition list (welcome flow) */
-        .terms { margin: 0 0 12px; }
+        .terms { margin: 0 0 var(--fz-ed-space-3); }
         .terms dt {
             font-weight: 700;
             color: var(--sl-color-primary-600, #0284c7);
-            margin-top: 8px;
+            margin-top: var(--fz-ed-space-2);
         }
         .terms dt:first-child { margin-top: 0; }
         .terms dd {
-            margin: 2px 0 0;
+            margin: var(--fz-ed-space-0) 0 0;
             line-height: 1.45;
         }
         /* Copyable snippet chip (e.g. the template example) */
@@ -319,10 +320,10 @@ class FeezalWelcomeTour extends LitElement {
             gap: 10px;
             width: 100%;
             box-sizing: border-box;
-            margin: 0 0 12px;
-            padding: 8px 10px;
+            margin: 0 0 var(--fz-ed-space-3);
+            padding: var(--fz-ed-space-2) 10px;
             border: 1px dashed var(--sl-color-primary-400, #38bdf8);
-            border-radius: 6px;
+            border-radius: var(--fz-ed-radius-md);
             background: color-mix(in srgb, var(--sl-color-primary-500, #0ea5e9) 10%, transparent);
             cursor: copy;
             text-align: left;
@@ -330,40 +331,40 @@ class FeezalWelcomeTour extends LitElement {
         .snippet:hover { background: color-mix(in srgb, var(--sl-color-primary-500, #0ea5e9) 18%, transparent); }
         .snippet code {
             font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-            font-size: 13px;
+            font-size: var(--fz-ed-font-md);
             font-weight: 600;
             color: var(--feezal-color, #333);
             user-select: all;
         }
         .snippet .copy-hint {
             flex-shrink: 0;
-            font-size: 11px;
+            font-size: var(--fz-ed-font-xs);
             font-weight: 600;
             color: var(--sl-color-primary-600, #0284c7);
         }
         /* U73 fork choices + discovery bail-out */
-        .fork { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+        .fork { display: flex; flex-direction: column; gap: var(--fz-ed-space-2); margin: 0 0 var(--fz-ed-space-3); }
         .fork-choice {
             display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
-            padding: 10px 12px; text-align: left; cursor: pointer;
-            border: 1px solid var(--sl-color-primary-400, #38bdf8); border-radius: 8px;
+            padding: 10px var(--fz-ed-space-3); text-align: left; cursor: pointer;
+            border: 1px solid var(--sl-color-primary-400, #38bdf8); border-radius: var(--fz-ed-radius-lg);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
         }
         .fork-choice:hover { background: color-mix(in srgb, var(--sl-color-primary-500, #0ea5e9) 12%, transparent); }
-        .fork-label { font-weight: 600; font-size: 13px; color: var(--sl-color-primary-600, #0284c7); }
-        .fork-hint { font-size: 12px; opacity: 0.75; line-height: 1.4; }
-        .bailout { margin: 0 0 12px; }
+        .fork-label { font-weight: 600; font-size: var(--fz-ed-font-md); color: var(--sl-color-primary-600, #0284c7); }
+        .fork-hint { font-size: var(--fz-ed-font-sm); opacity: 0.75; line-height: 1.4; }
+        .bailout { margin: 0 0 var(--fz-ed-space-3); }
         .bailout button.link { opacity: 0.75; }
-        .controls { display: flex; align-items: center; gap: 8px; }
-        .dots { display: flex; gap: 4px; flex: 1; }
+        .controls { display: flex; align-items: center; gap: var(--fz-ed-space-2); }
+        .dots { display: flex; gap: var(--fz-ed-space-1); flex: 1; }
         .dot {
             width: 7px; height: 7px; border-radius: 50%;
             background: var(--feezal-border, #ccc);
         }
         .dot.on { background: var(--sl-color-primary-600, #0284c7); }
         button {
-            font: inherit; font-size: 12px;
-            padding: 5px 12px; border-radius: 6px; cursor: pointer;
+            font: inherit; font-size: var(--fz-ed-font-sm);
+            padding: 5px var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md); cursor: pointer;
             border: 1px solid var(--feezal-border, #ccc);
             background: var(--feezal-bg, #fff);
             color: var(--feezal-color, #333);
@@ -374,7 +375,7 @@ class FeezalWelcomeTour extends LitElement {
             color: #fff;
         }
         button.link {
-            border: none; background: none; padding: 5px 2px;
+            border: none; background: none; padding: 5px var(--fz-ed-space-0);
             opacity: 0.6; text-decoration: underline;
         }
         button.link:hover { opacity: 1; }

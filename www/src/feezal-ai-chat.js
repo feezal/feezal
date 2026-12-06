@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {unsafeHTML} from 'lit/directives/unsafe-html.js';
 import {marked} from 'marked';
@@ -70,7 +71,7 @@ class FeezalAiChat extends LitElement {
             height: 100%;
             background: var(--feezal-bg, #fff);
             color: var(--feezal-color, #1f2328);
-            font-size: 13px;
+            font-size: var(--fz-ed-font-md);
             box-sizing: border-box;
             border-left: 1px solid var(--feezal-border, #e4e4e7);
         }
@@ -85,35 +86,35 @@ class FeezalAiChat extends LitElement {
         }
 
         header {
-            display: flex; align-items: center; gap: 8px;
-            padding: 8px 10px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2);
+            padding: var(--fz-ed-space-2) 10px;
             border-bottom: 1px solid var(--feezal-border, #e4e4e7);
             background: var(--feezal-bg-sub, #fafafa);
         }
         header .title {
             display: flex; align-items: center; gap: 6px;
-            font-weight: 600; font-size: 13px; flex: 1; min-width: 0;
+            font-weight: 600; font-size: var(--fz-ed-font-md); flex: 1; min-width: 0;
         }
         header .title .material-icons { font-size: 18px; color: var(--sl-color-primary-600, #0284c7); }
         select.model {
             max-width: 150px;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border: 1px solid var(--feezal-border, #ccc); border-radius: 4px;
-            padding: 2px 4px; font-size: 11px;
+            border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm);
+            padding: var(--fz-ed-space-0) var(--fz-ed-space-1); font-size: var(--fz-ed-font-xs);
         }
         .hbtn {
             display: inline-flex; align-items: center; justify-content: center;
-            width: 26px; height: 26px; border: none; border-radius: 4px;
+            width: 26px; height: 26px; border: none; border-radius: var(--fz-ed-radius-sm);
             background: transparent; color: inherit; cursor: pointer;
         }
         .hbtn:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.07)); }
         .hbtn.active { background: var(--feezal-btn-hover, rgba(0,0,0,0.12)); }
         .hbtn .material-icons { font-size: 18px; }
 
-        .history-list { display: flex; flex-direction: column; gap: 2px; }
+        .history-list { display: flex; flex-direction: column; gap: var(--fz-ed-space-0); }
         .history-item {
-            display: flex; align-items: center; gap: 8px; padding: 7px 8px;
-            border-radius: 6px; cursor: pointer;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2); padding: 7px var(--fz-ed-space-2);
+            border-radius: var(--fz-ed-radius-md); cursor: pointer;
         }
         .history-item:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.05)); }
         .history-item.active { background: color-mix(in srgb, var(--sl-color-primary-600, #0284c7) 12%, transparent); }
@@ -124,14 +125,14 @@ class FeezalAiChat extends LitElement {
         .history-item:hover .hbtn { opacity: 0.7; }
 
         .stream {
-            flex: 1; overflow-y: auto; padding: 12px;
+            flex: 1; overflow-y: auto; padding: var(--fz-ed-space-3);
             display: flex; flex-direction: column; gap: 14px;
         }
         .msg { display: flex; flex-direction: column; max-width: 100%; }
         .msg.user { align-items: flex-end; }
         .msg.user .bubble {
             background: var(--sl-color-primary-600, #0284c7); color: #fff;
-            border-radius: 12px 12px 2px 12px; padding: 7px 11px;
+            border-radius: var(--fz-ed-radius-lg) var(--fz-ed-radius-lg) var(--fz-ed-radius-xs) var(--fz-ed-radius-lg); padding: 7px 11px;
             max-width: 85%; white-space: pre-wrap; word-break: break-word;
         }
         .msg.assistant .bubble {
@@ -139,7 +140,7 @@ class FeezalAiChat extends LitElement {
         }
         .msg.assistant pre {
             background: var(--feezal-bg-sub, #f4f4f5); border: 1px solid var(--feezal-border, #e4e4e7);
-            border-radius: 6px; padding: 8px; overflow-x: auto; font-size: 12px;
+            border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2); overflow-x: auto; font-size: var(--fz-ed-font-sm);
         }
         .muted { color: var(--sl-color-neutral-600, #777); font-style: italic; }
 
@@ -154,63 +155,63 @@ class FeezalAiChat extends LitElement {
 
         .card {
             border: 1px solid var(--sl-color-primary-600, #0284c7);
-            border-radius: 8px; padding: 10px; margin-top: 8px;
+            border-radius: var(--fz-ed-radius-lg); padding: 10px; margin-top: var(--fz-ed-space-2);
             background: color-mix(in srgb, var(--sl-color-primary-600, #0284c7) 7%, transparent);
         }
         .card.err { border-color: var(--sl-color-danger-600, #d32f2f);
             background: color-mix(in srgb, var(--sl-color-danger-600, #d32f2f) 8%, transparent); }
-        .card .card-title { font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+        .card .card-title { font-weight: 600; margin-bottom: var(--fz-ed-space-2); display: flex; align-items: center; gap: 6px; }
         .card .card-title .material-icons { font-size: 18px; }
-        .card .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        .card .raw { margin-top: 8px; }
-        .card .raw pre { max-height: 180px; overflow: auto; font-size: 11px; margin: 6px 0 0;
+        .card .actions { display: flex; gap: var(--fz-ed-space-2); flex-wrap: wrap; }
+        .card .raw { margin-top: var(--fz-ed-space-2); }
+        .card .raw pre { max-height: 180px; overflow: auto; font-size: var(--fz-ed-font-xs); margin: 6px 0 0;
             background: var(--feezal-bg-sub, #f4f4f5); border: 1px solid var(--feezal-border, #ddd);
-            border-radius: 6px; padding: 8px; }
-        .card summary { cursor: pointer; color: var(--sl-color-neutral-600, #777); font-size: 12px; }
+            border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2); }
+        .card summary { cursor: pointer; color: var(--sl-color-neutral-600, #777); font-size: var(--fz-ed-font-sm); }
 
         .btn {
             border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff);
-            color: var(--feezal-color, #333); border-radius: 6px; padding: 5px 12px;
-            font-size: 12px; cursor: pointer; font: inherit;
+            color: var(--feezal-color, #333); border-radius: var(--fz-ed-radius-md); padding: 5px var(--fz-ed-space-3);
+            font-size: var(--fz-ed-font-sm); cursor: pointer; font: inherit;
         }
         .btn:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.06)); }
         .btn.primary { background: var(--sl-color-primary-600, #0284c7); border-color: var(--sl-color-primary-600, #0284c7); color: #fff; }
         .btn.primary:hover { filter: brightness(1.05); }
 
         .error-banner {
-            margin: 0 12px; padding: 8px 10px; border-radius: 6px;
+            margin: 0 var(--fz-ed-space-3); padding: var(--fz-ed-space-2) 10px; border-radius: var(--fz-ed-radius-md);
             background: color-mix(in srgb, var(--sl-color-danger-600, #d32f2f) 12%, transparent);
-            color: var(--sl-color-danger-700, #b91c1c); font-size: 12px;
+            color: var(--sl-color-danger-700, #b91c1c); font-size: var(--fz-ed-font-sm);
         }
 
-        .composer { border-top: 1px solid var(--feezal-border, #e4e4e7); padding: 8px; }
+        .composer { border-top: 1px solid var(--feezal-border, #e4e4e7); padding: var(--fz-ed-space-2); }
         .composer.dragover { outline: 2px dashed var(--sl-color-primary-600, #0284c7); outline-offset: -4px; }
         .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
         .chip {
             display: inline-flex; align-items: center; gap: 3px; max-width: 160px;
             border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff);
-            color: var(--feezal-color, #444); border-radius: 12px; padding: 2px 8px;
-            font: inherit; font-size: 11px; cursor: pointer;
+            color: var(--feezal-color, #444); border-radius: var(--fz-ed-radius-lg); padding: var(--fz-ed-space-0) var(--fz-ed-space-2);
+            font: inherit; font-size: var(--fz-ed-font-xs); cursor: pointer;
         }
         .chip .material-icons { font-size: 13px; opacity: .7; }
         .chip.on { background: color-mix(in srgb, var(--sl-color-primary-600, #0284c7) 14%, transparent);
             border-color: var(--sl-color-primary-600, #0284c7); color: var(--sl-color-primary-700, #0369a1); }
         .chip.file { cursor: default; }
         .chip .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .chip .chip-x { border: none; background: none; cursor: pointer; color: inherit; font-size: 14px; line-height: 1; padding: 0 0 0 2px; }
-        .chip.add { font-size: 14px; line-height: 1; padding: 2px 9px; color: var(--sl-color-neutral-600, #777); }
+        .chip .chip-x { border: none; background: none; cursor: pointer; color: inherit; font-size: var(--fz-ed-font-lg); line-height: 1; padding: 0 0 0 var(--fz-ed-space-0); }
+        .chip.add { font-size: var(--fz-ed-font-lg); line-height: 1; padding: var(--fz-ed-space-0) 9px; color: var(--sl-color-neutral-600, #777); }
         .target-row {
             display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
-            font-size: 11px; color: var(--sl-color-neutral-600, #777);
+            font-size: var(--fz-ed-font-xs); color: var(--sl-color-neutral-600, #777);
         }
         .target-row .material-icons { font-size: 14px; }
         .target-select {
             flex: 1; min-width: 0; background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border: 1px solid var(--feezal-border, #ccc); border-radius: 4px; padding: 2px 4px; font-size: 11px;
+            border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm); padding: var(--fz-ed-space-0) var(--fz-ed-space-1); font-size: var(--fz-ed-font-xs);
         }
         .composer .box {
             display: flex; align-items: flex-end; gap: 6px;
-            border: 1px solid var(--feezal-border, #ccc); border-radius: 10px;
+            border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-lg);
             padding: 6px 6px 6px 10px; background: var(--feezal-bg, #fff);
         }
         .composer textarea {
@@ -225,12 +226,12 @@ class FeezalAiChat extends LitElement {
         }
         .send:disabled { opacity: .4; cursor: default; }
         .send .material-icons { font-size: 18px; }
-        .hint { color: var(--sl-color-neutral-600, #888); font-size: 10px; margin: 4px 2px 0; }
+        .hint { color: var(--sl-color-neutral-600, #888); font-size: 10px; margin: var(--fz-ed-space-1) var(--fz-ed-space-0) 0; }
 
         .toast {
             position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%);
             background: var(--sl-color-neutral-900, #18181b); color: #fff;
-            padding: 6px 12px; border-radius: 6px; font-size: 12px; pointer-events: none;
+            padding: 6px var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md); font-size: var(--fz-ed-font-sm); pointer-events: none;
             box-shadow: 0 2px 8px rgba(0,0,0,0.3);
         }
         .empty { text-align: center; color: var(--sl-color-neutral-600, #888);
@@ -261,7 +262,7 @@ class FeezalAiChat extends LitElement {
         }
         @keyframes feezal-ai-shimmer { to { background-position: -200% 0; } }
 
-        .activity { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+        .activity { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fz-ed-font-sm); }
         .activity .material-icons { font-size: 14px; }
         .narration { margin-bottom: 5px; font-size: 12.5px; opacity: 0.9; }
 
@@ -269,18 +270,18 @@ class FeezalAiChat extends LitElement {
         .markdown > :first-child { margin-top: 0; }
         .markdown > :last-child { margin-bottom: 0; }
         .markdown p { margin: 0 0 6px; }
-        .markdown h1, .markdown h2, .markdown h3, .markdown h4 { margin: 8px 0 4px; font-size: 13px; font-weight: 600; line-height: 1.3; }
-        .markdown ul, .markdown ol { margin: 4px 0; padding-left: 20px; }
-        .markdown li { margin: 2px 0; }
+        .markdown h1, .markdown h2, .markdown h3, .markdown h4 { margin: var(--fz-ed-space-2) 0 var(--fz-ed-space-1); font-size: var(--fz-ed-font-md); font-weight: 600; line-height: 1.3; }
+        .markdown ul, .markdown ol { margin: var(--fz-ed-space-1) 0; padding-left: 20px; }
+        .markdown li { margin: var(--fz-ed-space-0) 0; }
         .markdown a { color: var(--sl-color-primary-600, #0284c7); }
-        .markdown code { font-family: Consolas, 'Courier New', monospace; font-size: 12px; background: rgba(127,127,127,0.16); padding: 1px 4px; border-radius: 3px; }
-        .markdown pre { background: rgba(127,127,127,0.10); border: 1px solid var(--feezal-border, rgba(127,127,127,0.28)); border-radius: 6px; padding: 8px 10px; overflow-x: auto; margin: 6px 0; }
+        .markdown code { font-family: Consolas, 'Courier New', monospace; font-size: var(--fz-ed-font-sm); background: rgba(127,127,127,0.16); padding: 1px var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-sm); }
+        .markdown pre { background: rgba(127,127,127,0.10); border: 1px solid var(--feezal-border, rgba(127,127,127,0.28)); border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2) 10px; overflow-x: auto; margin: 6px 0; }
         .markdown pre code { background: none; padding: 0; }
         .markdown blockquote { margin: 6px 0; padding-left: 10px; border-left: 3px solid var(--feezal-border, rgba(127,127,127,0.4)); color: var(--sl-color-neutral-600, #777); }
-        .markdown table { border-collapse: collapse; margin: 6px 0; font-size: 12px; display: block; overflow-x: auto; }
+        .markdown table { border-collapse: collapse; margin: 6px 0; font-size: var(--fz-ed-font-sm); display: block; overflow-x: auto; }
         .markdown th, .markdown td { border: 1px solid var(--feezal-border, rgba(127,127,127,0.3)); padding: 3px 6px; }
         .markdown img { max-width: 100%; }
-        .markdown hr { border: none; border-top: 1px solid var(--feezal-border, rgba(127,127,127,0.3)); margin: 8px 0; }
+        .markdown hr { border: none; border-top: 1px solid var(--feezal-border, rgba(127,127,127,0.3)); margin: var(--fz-ed-space-2) 0; }
 
         .chip.agent { gap: 3px; }
         .chip.agent input { margin: 0; width: 12px; height: 12px; accent-color: var(--sl-color-primary-600, #0284c7); }

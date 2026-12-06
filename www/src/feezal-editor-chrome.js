@@ -1,4 +1,5 @@
 import {css} from 'lit';
+import './feezal-editor-tokens.js';
 
 /**
  * N43 — shared editor chrome: the Shoelace theming every editor dialog needs,

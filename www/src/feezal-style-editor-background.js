@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
@@ -108,23 +109,23 @@ class FeezalStyleEditorBackground extends LitElement {
     }
 
     static styles = css`
-        :host { display: block; font-size: 12px; color: var(--feezal-color, #333); }
-        .modes { display: flex; gap: 2px; margin-bottom: 8px; }
+        :host { display: block; font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333); }
+        .modes { display: flex; gap: var(--fz-ed-space-0); margin-bottom: var(--fz-ed-space-2); }
         .modes button {
-            flex: 1; padding: 4px 0; font-size: 11px; cursor: pointer;
+            flex: 1; padding: var(--fz-ed-space-1) 0; font-size: var(--fz-ed-font-xs); cursor: pointer;
             border: 1px solid var(--feezal-border, #ccc);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border-radius: 3px;
+            border-radius: var(--fz-ed-radius-sm);
         }
         .modes button.active {
             background: var(--sl-color-primary-600, #0284c7);
             border-color: var(--sl-color-primary-600, #0284c7);
             color: #fff;
         }
-        .mixed-note { font-size: 11px; color: var(--feezal-color, #999); opacity: 0.7; margin-bottom: 6px; }
-        .row { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+        .mixed-note { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #999); opacity: 0.7; margin-bottom: 6px; }
+        .row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: 6px; }
         .row > sl-input, .row > sl-select { flex: 1; min-width: 0; }
-        .row label { font-size: 11px; color: var(--feezal-color, #666); flex-shrink: 0; }
+        .row label { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #666); flex-shrink: 0; }
         /* U66: alpha-capable swatch (sl-color-picker) */
         sl-color-picker { flex-shrink: 0; }
         /* N20 pattern: unresolvable var() shows a checkerboard */
@@ -141,12 +142,12 @@ class FeezalStyleEditorBackground extends LitElement {
 
         /* 3×3 position anchor grid */
         .anchor-grid {
-            display: grid; grid-template-columns: repeat(3, 20px); gap: 2px; flex-shrink: 0;
+            display: grid; grid-template-columns: repeat(3, 20px); gap: var(--fz-ed-space-0); flex-shrink: 0;
         }
         .anchor-grid button {
             width: 20px; height: 20px; padding: 0; cursor: pointer;
             border: 1px solid var(--feezal-border, #ccc);
-            background: var(--feezal-bg, #fff); border-radius: 2px;
+            background: var(--feezal-bg, #fff); border-radius: var(--fz-ed-radius-xs);
             display: flex; align-items: center; justify-content: center;
         }
         .anchor-grid button::after {
@@ -157,7 +158,7 @@ class FeezalStyleEditorBackground extends LitElement {
         .anchor-grid button.active::after { background: var(--sl-color-primary-600, #0284c7); opacity: 1; }
 
         /* gradient stops */
-        .stop-row { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; flex-wrap: wrap; }
+        .stop-row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); flex-wrap: wrap; }
         .stop-row .stop-color { flex: 1 1 80px; min-width: 0; }
         /* B77: B73 widened this 52 -> 68 px and it still read as cramped,
            because the widen was swallowed by CHROME, not by the digits: a
@@ -176,24 +177,24 @@ class FeezalStyleEditorBackground extends LitElement {
         .var-ac {
             position: fixed; z-index: 100000; max-height: 180px; overflow-y: auto;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border: 1px solid var(--feezal-border, #ccc); border-radius: 4px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.18); font-size: 11px;
+            border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.18); font-size: var(--fz-ed-font-xs);
         }
-        .var-ac-item { padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+        .var-ac-item { padding: var(--fz-ed-space-1) var(--fz-ed-space-2); cursor: pointer; white-space: nowrap; }
         .var-ac-item:hover, .var-ac-item.active { background: var(--sl-color-primary-500, #0ea5e9); color: #fff; }
         .stop-btn {
             width: 20px; height: 24px; padding: 0; border: none; background: none; cursor: pointer;
-            color: var(--feezal-color, #666); font-size: 13px; border-radius: 3px; opacity: 0.6;
+            color: var(--feezal-color, #666); font-size: var(--fz-ed-font-md); border-radius: var(--fz-ed-radius-sm); opacity: 0.6;
         }
         .stop-btn:hover { opacity: 1; }
         .stop-btn:disabled { opacity: 0.15; cursor: default; }
         .add-stop {
             border: 1px dashed var(--feezal-border, #ccc); background: none; cursor: pointer;
-            color: var(--feezal-color, #666); font-size: 11px; border-radius: 3px;
-            padding: 3px 8px; margin-bottom: 6px;
+            color: var(--feezal-color, #666); font-size: var(--fz-ed-font-xs); border-radius: var(--fz-ed-radius-sm);
+            padding: 3px var(--fz-ed-space-2); margin-bottom: 6px;
         }
         .preview {
-            height: 28px; border-radius: 3px; border: 1px solid var(--feezal-border, #ccc);
+            height: 28px; border-radius: var(--fz-ed-radius-sm); border: 1px solid var(--feezal-border, #ccc);
             margin-bottom: 6px;
         }
     `;

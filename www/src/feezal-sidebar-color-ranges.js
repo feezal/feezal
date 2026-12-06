@@ -1,4 +1,5 @@
 /* global feezal */
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
@@ -38,47 +39,47 @@ class FeezalSidebarColorRanges extends LitElement {
     };
 
     static styles = css`
-        :host { display: block; padding: 12px; }
-        .hint { font-size: 11px; color: var(--feezal-color, #888); margin-bottom: 10px; line-height: 1.5; }
+        :host { display: block; padding: var(--fz-ed-space-3); }
+        .hint { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); margin-bottom: 10px; line-height: 1.5; }
         .card {
-            border: 1px solid var(--feezal-border, #ddd); border-radius: 6px;
-            margin-bottom: 8px; overflow: visible;
+            border: 1px solid var(--feezal-border, #ddd); border-radius: var(--fz-ed-radius-md);
+            margin-bottom: var(--fz-ed-space-2); overflow: visible;
         }
-        .card-hdr { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
-        .card-toggle { background: none; border: none; cursor: pointer; color: var(--feezal-color, #888); padding: 0 2px; }
-        .card-name { font-size: 13px; font-weight: 600; color: var(--feezal-color, #333); cursor: pointer; }
+        .card-hdr { display: flex; align-items: center; gap: 6px; padding: 6px var(--fz-ed-space-2); }
+        .card-toggle { background: none; border: none; cursor: pointer; color: var(--feezal-color, #888); padding: 0 var(--fz-ed-space-0); }
+        .card-name { font-size: var(--fz-ed-font-md); font-weight: 600; color: var(--feezal-color, #333); cursor: pointer; }
         .card-type { font-size: 10px; color: var(--feezal-color, #999); text-transform: uppercase; letter-spacing: 0.05em; }
         .card-usage { font-size: 10px; color: var(--feezal-color, #999); margin-left: auto; }
-        .card-del { background: none; border: none; cursor: pointer; color: #c62828; font-size: 15px; padding: 0 4px; }
-        .strip { height: 10px; border-radius: 3px; margin: 0 8px 6px;
+        .card-del { background: none; border: none; cursor: pointer; color: #c62828; font-size: 15px; padding: 0 var(--fz-ed-space-1); }
+        .strip { height: 10px; border-radius: var(--fz-ed-radius-sm); margin: 0 var(--fz-ed-space-2) 6px;
             background-color: var(--feezal-bg-sub, #eee); }
-        .rows { padding: 0 8px 8px; }
-        .row { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+        .rows { padding: 0 var(--fz-ed-space-2) var(--fz-ed-space-2); }
+        .row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); }
         .row sl-input { flex: 1; min-width: 0; }
         .row sl-input.num { flex: 0 0 64px; }
-        .row .del { background: none; border: none; cursor: pointer; color: #c62828; font-size: 14px; padding: 0 2px; }
-        .row-label { font-size: 11px; color: var(--feezal-color, #777); flex: 0 0 auto; width: 64px; }
+        .row .del { background: none; border: none; cursor: pointer; color: #c62828; font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-0); }
+        .row-label { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #777); flex: 0 0 auto; width: 64px; }
         .add-btn, .new-btn {
-            font-size: 11px; padding: 4px 10px; border: 1px dashed var(--feezal-border, #ccc);
-            background: none; cursor: pointer; border-radius: 4px; color: var(--feezal-color, #666);
+            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) 10px; border: 1px dashed var(--feezal-border, #ccc);
+            background: none; cursor: pointer; border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #666);
         }
         .add-btn:hover, .new-btn:hover { border-color: var(--sl-color-primary-600, #0284c7); color: var(--sl-color-primary-600, #0284c7); }
         .space-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
         .space-row sl-select { flex: 1; }
         .rename-input {
-            font-size: 13px; font-weight: 600; padding: 1px 4px;
+            font-size: var(--fz-ed-font-md); font-weight: 600; padding: 1px var(--fz-ed-space-1);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border: 1px solid var(--sl-color-primary-600, #0284c7); border-radius: 3px;
+            border: 1px solid var(--sl-color-primary-600, #0284c7); border-radius: var(--fz-ed-radius-sm);
         }
-        .create-form { border: 1px dashed var(--feezal-border, #ccc); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+        .create-form { border: 1px dashed var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2); margin-bottom: var(--fz-ed-space-2); }
         .create-form .row sl-select { flex: 1; }
         .create-actions { display: flex; gap: 6px; margin-top: 6px; }
         .create-actions button {
-            font-size: 11px; padding: 4px 10px; border: 1px solid var(--feezal-border, #ccc);
-            background: none; cursor: pointer; border-radius: 4px; color: var(--feezal-color, #666);
+            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) 10px; border: 1px solid var(--feezal-border, #ccc);
+            background: none; cursor: pointer; border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #666);
         }
         .create-actions button.primary { border-color: var(--sl-color-primary-600, #0284c7); color: var(--sl-color-primary-600, #0284c7); }
-        sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: 11px; }
+        sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: var(--fz-ed-font-xs); }
         sl-input::part(base), sl-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
         sl-color-picker { flex-shrink: 0; }

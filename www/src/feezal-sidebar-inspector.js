@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 
 import {RubberBand} from './feezal-canvas-rubberband.js';   // A38
@@ -71,14 +72,14 @@ class FeezalSidebarInspector extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — matches the .ftab view tab bar
            left of the sidebar (same rule in feezal-sidebar-viewer). */
-        sl-tab::part(base) { font-size: 14px; padding: 0 8px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-2); height: 39px; }
         sl-tab-panel { height: 100%; }
         sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: 0; box-sizing: border-box; }
         /* ── Selection badge ──────────────────────────────────────────────── */
         .sel-badge {
-            margin-left: auto; align-self: center; margin-right: 8px;
-            font-size: 11px; line-height: 1.4; padding: 2px 8px;
-            border-radius: 10px;
+            margin-left: auto; align-self: center; margin-right: var(--fz-ed-space-2);
+            font-size: var(--fz-ed-font-xs); line-height: 1.4; padding: var(--fz-ed-space-0) var(--fz-ed-space-2);
+            border-radius: var(--fz-ed-radius-lg);
             /* The app sets --feezal-sel-badge-* (dark values) on this element
                in dark mode; light-mode fallbacks below. The old
                :host(.dark)/:host-context selectors never matched (dark is a
@@ -96,32 +97,32 @@ class FeezalSidebarInspector extends LitElement {
             position: fixed; z-index: 10000;
             background: var(--feezal-bg, #fff);
             border: 1px solid var(--feezal-border, #ccc);
-            border-radius: 6px;
+            border-radius: var(--fz-ed-radius-md);
             box-shadow: 0 4px 20px rgba(0,0,0,.22);
-            min-width: 180px; padding: 4px 0;
-            font-size: 13px; color: var(--feezal-color, #333);
+            min-width: 180px; padding: var(--fz-ed-space-1) 0;
+            font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
             user-select: none;
         }
         .ctx-item {
             position: relative;
-            padding: 6px 12px 6px 28px;
+            padding: 6px var(--fz-ed-space-3) 6px 28px;
             cursor: pointer;
-            display: flex; align-items: center; gap: 16px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-4);
             white-space: nowrap;
         }
         .ctx-item:hover:not(.ctx-disabled) { background: var(--sl-color-primary-600, #0284c7); color: #fff; }
         .ctx-item.danger:hover:not(.ctx-disabled) { background: var(--feezal-ctx-danger, #c62828); color: #fff; }
         .ctx-disabled { opacity: 0.4; pointer-events: none; }
-        .ctx-sep { height: 1px; background: var(--feezal-border, #ddd); margin: 4px 0; }
-        .ctx-kbd { font-size: 11px; opacity: 0.65; font-family: monospace; margin-left: auto; }
+        .ctx-sep { height: 1px; background: var(--feezal-border, #ddd); margin: var(--fz-ed-space-1) 0; }
+        .ctx-kbd { font-size: var(--fz-ed-font-xs); opacity: 0.65; font-family: monospace; margin-left: auto; }
         .ctx-arrow { font-size: 10px; opacity: 0.6; margin-left: auto; }
         .ctx-sub {
             position: absolute; left: calc(100% - 2px); top: -4px;
             background: var(--feezal-bg, #fff);
             border: 1px solid var(--feezal-border, #ccc);
-            border-radius: 6px;
+            border-radius: var(--fz-ed-radius-md);
             box-shadow: 0 4px 20px rgba(0,0,0,.2);
-            min-width: 140px; max-width: 280px; padding: 4px 0; z-index: 10001;
+            min-width: 140px; max-width: 280px; padding: var(--fz-ed-space-1) 0; z-index: 10001;
             /* The view list is unbounded — cap the height and scroll. JS
                (_positionCtxSub) refines the exact placement + height against the
                viewport when the submenu opens. */
@@ -139,19 +140,19 @@ class FeezalSidebarInspector extends LitElement {
         }
         .shortcuts-modal {
             background: var(--feezal-bg, #fff); border: 1px solid var(--feezal-border, #ccc);
-            border-radius: 10px; box-shadow: 0 8px 40px rgba(0,0,0,0.35);
-            padding: 20px 24px; min-width: 340px; max-width: 480px;
+            border-radius: var(--fz-ed-radius-lg); box-shadow: 0 8px 40px rgba(0,0,0,0.35);
+            padding: 20px var(--fz-ed-space-5); min-width: 340px; max-width: 480px;
             color: var(--feezal-color, #333); position: relative;
         }
         .shortcuts-modal h3 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
-        .shortcuts-modal table { border-collapse: collapse; width: 100%; font-size: 13px; }
-        .shortcuts-modal td { padding: 5px 4px; }
+        .shortcuts-modal table { border-collapse: collapse; width: 100%; font-size: var(--fz-ed-font-md); }
+        .shortcuts-modal td { padding: 5px var(--fz-ed-space-1); }
         .shortcuts-modal td:first-child { font-family: monospace; white-space: nowrap; min-width: 140px; opacity: 0.72; }
         .shortcuts-modal tr:not(:last-child) td { border-bottom: 1px solid var(--feezal-border, #eee); }
         .shortcuts-close {
             position: absolute; top: 10px; right: 12px;
             border: none; background: none; cursor: pointer; font-size: 18px;
-            color: var(--feezal-color, #666); line-height: 1; padding: 2px;
+            color: var(--feezal-color, #666); line-height: 1; padding: var(--fz-ed-space-0);
         }
         .shortcuts-close:hover { color: #c00; }
 
@@ -159,7 +160,7 @@ class FeezalSidebarInspector extends LitElement {
         .switch-toast {
             position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
             z-index: 20001; max-width: 560px;
-            padding: 9px 16px; border-radius: 8px; cursor: pointer;
+            padding: 9px var(--fz-ed-space-4); border-radius: var(--fz-ed-radius-lg); cursor: pointer;
             font-size: 12.5px; line-height: 1.35;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
             border: 1px solid var(--sl-color-primary-400, #38bdf8);

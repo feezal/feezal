@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {loadMonaco, syncMonacoStyles} from './feezal-monaco-loader.js';
 
@@ -44,14 +45,14 @@ class FeezalTemplateEditor extends LitElement {
         :host { display: block; }
 
         .label-row {
-            display: flex; align-items: center; gap: 4px;
-            font-size: 12px; color: var(--sl-input-label-color, #666);
-            margin-bottom: 4px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-1);
+            font-size: var(--fz-ed-font-sm); color: var(--sl-input-label-color, #666);
+            margin-bottom: var(--fz-ed-space-1);
         }
         .label-row span { flex: 1; }
         .icon-btn {
-            background: none; border: none; cursor: pointer; padding: 2px 4px;
-            border-radius: 3px; color: var(--feezal-color, #555); font-size: 14px;
+            background: none; border: none; cursor: pointer; padding: var(--fz-ed-space-0) var(--fz-ed-space-1);
+            border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #555); font-size: 14px;
             line-height: 1; display: flex; align-items: center;
         }
         .icon-btn:hover { background: rgba(0,0,0,0.08); }
@@ -63,12 +64,12 @@ class FeezalTemplateEditor extends LitElement {
             -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga';
             -webkit-font-smoothing: antialiased;
         }
-        .icon-btn .material-icons { font-size: 16px; }
+        .icon-btn .material-icons { font-size: var(--fz-ed-icon-sm); }
 
         .editor-wrap {
             position: relative;
             border: 1px solid var(--sl-input-border-color, #ccc);
-            border-radius: 4px;
+            border-radius: var(--fz-ed-radius-sm);
             overflow: hidden;
             height: 180px;
             min-height: 80px;
@@ -90,10 +91,10 @@ class FeezalTemplateEditor extends LitElement {
             display: flex; flex-direction: column;
         }
         .overlay-header {
-            display: flex; align-items: center; gap: 8px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2);
             padding: 6px 10px;
             border-bottom: 1px solid var(--feezal-border, #ddd);
-            flex-shrink: 0; font-size: 13px; font-weight: 500;
+            flex-shrink: 0; font-size: var(--fz-ed-font-md); font-weight: 500;
             color: var(--feezal-color, #333);
             background: var(--feezal-bg, #f8f8f8);
         }

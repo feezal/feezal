@@ -1,3 +1,4 @@
+import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import '@shoelace-style/shoelace/dist/components/input/input.js';
 import MATERIAL_ICONS from './material-design-icons.js';
@@ -48,7 +49,7 @@ class FeezalIconInput extends LitElement {
         /* Same dark theming as the attribute inspector applies to its own
            sl-inputs — ::part rules don't cross shadow roots, so repeat them
            here (otherwise the field goes white on focus in dark mode). */
-        sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: 12px; }
+        sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: var(--fz-ed-font-sm); }
         sl-input::part(base) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
         .icon-pop {
@@ -56,22 +57,22 @@ class FeezalIconInput extends LitElement {
             /* The host field can be narrow (inspector grid column) — give the
                tile grid room regardless, without shrinking below field width. */
             width: max(100%, 280px);
-            margin-top: 2px;
+            margin-top: var(--fz-ed-space-0);
             background: var(--feezal-bg, #fff); border: 1px solid var(--feezal-border, #ccc);
-            border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.18);
+            border-radius: var(--fz-ed-radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.18);
             max-height: 260px; display: flex; flex-direction: column;
         }
         /* Field close to the right viewport edge: anchor the popup's RIGHT
            edge to the field instead so it grows leftwards, not off-screen. */
         .icon-pop.align-right { left: auto; right: 0; }
         .icon-sets {
-            display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 6px 4px;
+            display: flex; flex-wrap: wrap; gap: var(--fz-ed-space-1); padding: 6px 6px var(--fz-ed-space-1);
             border-bottom: 1px solid var(--feezal-border, #eee);
         }
         .icon-set-chip {
             border: 1px solid var(--feezal-border, #ccc); background: none;
-            color: var(--feezal-color, #333); border-radius: 10px;
-            font-size: 11px; padding: 2px 8px; cursor: pointer; line-height: 1.4;
+            color: var(--feezal-color, #333); border-radius: var(--fz-ed-radius-lg);
+            font-size: 11px; padding: var(--fz-ed-space-0) var(--fz-ed-space-2); cursor: pointer; line-height: 1.4;
         }
         .icon-set-chip:hover { border-color: var(--sl-color-primary-500, #0ea5e9); }
         .icon-set-chip.active {
@@ -80,26 +81,26 @@ class FeezalIconInput extends LitElement {
         }
         .icon-grid {
             padding: 6px; overflow-y: auto;
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 2px;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--fz-ed-space-0);
         }
         .icon-set-header {
             grid-column: 1 / -1; font-size: 10px; text-transform: uppercase;
-            letter-spacing: 0.06em; opacity: 0.55; padding: 4px 2px 1px;
+            letter-spacing: 0.06em; opacity: 0.55; padding: var(--fz-ed-space-1) var(--fz-ed-space-0) 1px;
             color: var(--feezal-color, #333);
         }
         .icon-empty {
-            padding: 10px 8px; font-size: 12px; opacity: 0.55; font-style: italic;
+            padding: 10px var(--fz-ed-space-2); font-size: 12px; opacity: 0.55; font-style: italic;
             color: var(--feezal-color, #333);
         }
         .icon-tile {
             display: flex; align-items: center; justify-content: center;
             width: 100%; height: 34px; border: none; background: none; cursor: pointer;
-            border-radius: 4px; color: var(--feezal-color, #333);
+            border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #333);
         }
         .icon-tile:hover { background: var(--sl-color-primary-600, #0284c7); color: #fff; }
         .icon-tile.active { background: rgba(2,132,199,0.18); }
         .icon-tile.cursor { outline: 2px solid var(--sl-color-primary-500, #0ea5e9); outline-offset: -2px; }
-        .icon-tile .material-icons, .icon-tile feezal-icon { font-size: 20px; }
+        .icon-tile .material-icons, .icon-tile feezal-icon { font-size: var(--fz-ed-icon-md); }
     `;
 
     constructor() {

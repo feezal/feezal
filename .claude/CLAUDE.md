@@ -191,6 +191,23 @@ Reference implementation: `feezal-export-dialog.js` (smallest) or `feezal-capaci
 
 ---
 
+## Editor design tokens (`--fz-ed-*`)
+
+The editor's own chrome — spacing, radii, type sizes, icon sizes, control heights, shadows, borders, the focus ring, colour roles, motion — is defined **once**, in `www/src/feezal-editor-tokens.js` (light and dark). An editor component says which step it means and never writes the number:
+
+```css
+padding: var(--fz-ed-space-2) var(--fz-ed-space-3);   /* 8px 12px */
+border-radius: var(--fz-ed-radius-sm);
+font-size: var(--fz-ed-font-md);
+```
+
+- Spacing 2 (`space-0`, hairlines only) / 4 / 8 / 12 / 16 / 24 / 32; radii 2 / 4 / 6 / 8; type 11 / 12 / 13 / 14 / 16; icons 16 / 20.
+- Use them **bare** (no fallback) and import the token file — directly, or through `feezal-editor-chrome.js` / `feezal-editor-buttons.js`.
+- **They never reach a dashboard**: nothing under `www/packages/` and no module of the viewer bundle may contain `--fz-ed-`, and the token file never defines a `--sl-*` or a theme variable. Elements keep to the canonical theme variables below.
+- `www/test/editor-token-discipline.test.js` enforces all of it and is a **ratchet**: a new editor file may not contain literal px values for padding / margin / gap / border-radius / font-size; the older files are listed with the number they still carry (the off-scale values), which may only go down. Replacing an off-scale value moves pixels — do it with the visual regression set (`www/test-e2e/editor-visual.test.js`) and refresh its baselines in the same commit.
+
+---
+
 ## Attribute descriptors in built-in elements
 
 - **Labels**: always use the exact HTML attribute name (`name` field). Do not add a `label:` property with a friendlier display name.
