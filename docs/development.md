@@ -138,22 +138,32 @@ npm run test:browser --prefix www  # www/test-browser/**  — chromium (default)
 `www/test-e2e/editor-visual.test.js` screenshots the real editor — top bar, palette, canvas with a
 selection, the inspector, every sidebar, the main dialogs and menus, the button states, the empty and
 first-run states — in the light and the dark editor theme at the editor's minimum width, and compares
-each area with a committed PNG in `www/test-e2e/__screenshots__/editor-visual/`. It runs with the
-other e2e tests (and so in CI), against `www/dist` — build first.
+each area with a committed PNG in `www/test-e2e/__screenshots__/editor-visual/`.
+
+**It runs in the Playwright container only** (`mcr.microsoft.com/playwright`, the tag of the installed
+`playwright-core`). Screenshots of text follow the machine's font stack — hinting, and which font
+`monospace` resolves to — so the same commit rendered differently on a developer's machine and on
+GitHub's runner. In the container the fonts and the browser build are the same everywhere: a baseline
+made on any machine holds on every other, and in CI, whose `editor-visual` job uses the same image.
+`npm run test:e2e` skips the set. Needs Docker; the set screenshots `www/dist`, so build first.
 
 ```sh
 npm run build --prefix www
-npm run test:e2e --prefix www -- editor-visual                                # compare
-FEEZAL_UPDATE_SCREENSHOTS=1 npm run test:e2e --prefix www -- editor-visual    # an intended change: rewrite the baselines
-FEEZAL_SCREENSHOT_OUT=/tmp/shots npm run test:e2e --prefix www -- editor-visual   # only take the pictures
+npm run test:visual --prefix www                    # compare
+npm run test:visual:update --prefix www             # an intended change: rewrite the baselines that changed
+npm run test:visual --prefix www -- --out /tmp/shots   # only take the pictures
 ```
 
-After an intended change, look at the PNGs `git status` lists before committing them. On a failure the
-actual picture and a diff (changed pixels in magenta) are in
-`www/test-e2e/__screenshots__/__failed__/` (git-ignored; CI uploads it as the artifact
-`editor-visual-failed`). The baselines are made with the pinned Playwright chromium on Linux; the
-comparison tolerates anti-aliasing noise (the `TOLERANCE` constant in the test), not moved edges.
-A change to the editor's look ships with its refreshed baselines in the same commit.
+After an intended change, look at the PNGs `git status` lists before committing them; update mode
+rewrites only the pictures that changed and removes the ones no test asks for. On a failure the actual
+picture and a diff (changed pixels in magenta) are in `www/test-e2e/__screenshots__/__failed__/`
+(git-ignored; CI uploads it as the artifact `editor-visual-failed`). The comparison tolerates
+anti-aliasing noise (the `TOLERANCE` constant in the test), not moved edges. A change to the editor's
+look ships with its refreshed baselines in the same commit.
+
+**Upgrading Playwright** changes the image and the browser build: bump the tag in
+`.github/workflows/ci.yml` (`www/test/editor-visual-image.test.js` fails until it matches) and refresh
+the baselines with `npm run test:visual:update`.
 
 The browser matrix defaults to chromium; `FEEZAL_TEST_BROWSERS=chromium,firefox,webkit`
 runs all three (CI does). Binaries come from `npx playwright install <browser>`.

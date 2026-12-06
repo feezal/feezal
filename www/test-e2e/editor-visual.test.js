@@ -17,7 +17,7 @@
  * ## An intended change
  *
  *   npm run build                       # the suite screenshots dist/, not src/
- *   FEEZAL_UPDATE_SCREENSHOTS=1 npm run test:e2e -- editor-visual
+ *   npm run test:visual:update          # in the container, see below
  *
  * rewrites the baselines that changed (and only those) and removes the ones
  * no test asks for any more; look at the changed PNGs before committing them
@@ -31,7 +31,7 @@
  *
  * ## Taking a set without comparing
  *
- *   FEEZAL_SCREENSHOT_OUT=/some/dir npm run test:e2e -- editor-visual
+ *   npm run test:visual -- --out /some/dir
  *
  * writes every area to that directory and compares nothing — for before/after
  * documentation of a design change.
@@ -46,9 +46,13 @@
  * the first screenful — a new element in the "Basic" category moves it, and
  * that is one baseline to refresh.
  *
- * Baselines are linux + the pinned Playwright chromium (the same binary local
- * and in CI); other platforms skip. The comparison tolerates anti-aliasing
- * noise, not layout: see TOLERANCE.
+ * ## Where it runs
+ *
+ * Only inside the Playwright container (`mcr.microsoft.com/playwright`, the
+ * tag of the installed playwright-core) — locally through
+ * `npm run test:visual`, in CI in its own job. A plain `npm run test:e2e`
+ * skips it: the host's font stack is not the baselines'. The comparison
+ * tolerates anti-aliasing noise, not layout: see TOLERANCE.
  */
 import {describe, it, expect, beforeAll, afterAll} from 'vitest';
 import {mkdir, readFile, writeFile, rm, readdir} from 'fs/promises';
@@ -105,7 +109,12 @@ const EXPORT_REPORT = {
 };
 
 let stack, page;
-const canRun = process.platform === 'linux';
+// Text rendering follows the machine's font stack (hinting, the system's
+// monospace font): the same commit rendered differently in WSL and on
+// GitHub's runner. The set therefore runs in ONE environment only — the
+// Playwright container that scripts/editor-visual.mjs starts and that CI's
+// job uses — and is skipped everywhere else.
+const canRun = process.env.FEEZAL_VISUAL === '1';
 
 beforeAll(async () => {
     if (!canRun) return;
@@ -244,7 +253,7 @@ async function shot(name, mode, target, {mask = []} = {}) {
         return;
     }
     if (!existsSync(baseline)) {
-        throw new Error(`no baseline for ${file} — run with FEEZAL_UPDATE_SCREENSHOTS=1 and commit it`);
+        throw new Error(`no baseline for ${file} — run "npm run test:visual:update" and commit it`);
     }
     const result = compare(buf, await readFile(baseline));
     if (result.changed > result.limit) {
@@ -512,6 +521,6 @@ describe.runIf(canRun && !OUT_DIR)('editor chrome, the baseline folder', () => {
             for (const f of stale) await rm(join(BASELINE_DIR, f));
             return;
         }
-        expect(stale, 'delete these, or run with FEEZAL_UPDATE_SCREENSHOTS=1').toEqual([]);
+        expect(stale, 'delete these, or run "npm run test:visual:update"').toEqual([]);
     });
 });

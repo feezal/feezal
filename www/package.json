@@ -13,6 +13,8 @@
         "test:browser": "vitest run --config vitest.browser.config.mjs",
         "test:browser:coverage": "vitest run --config vitest.browser.config.mjs --coverage",
         "test:e2e": "vitest run --config vitest.e2e.config.mjs",
+        "test:visual": "node scripts/editor-visual.mjs",
+        "test:visual:update": "node scripts/editor-visual.mjs --update",
         "coverage:e2e-report": "node --max-old-space-size=8192 scripts/e2e-coverage-report.mjs"
     },
     "author": "Sebastian Raff <hobbyquaker@gmail.com>",

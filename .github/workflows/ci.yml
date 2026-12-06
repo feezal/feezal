@@ -116,16 +116,6 @@ jobs:
         env:
           FEEZAL_COVERAGE: '1'
 
-      # The editor's visual regression set (www/test-e2e/editor-visual.test.js)
-      # writes the actual picture and a diff here when an area changed.
-      - name: Upload failed editor screenshots
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: editor-visual-failed
-          path: www/test-e2e/__screenshots__/__failed__/
-          if-no-files-found: ignore
-
       - name: E2E coverage report
         run: npm run coverage:e2e-report --prefix www
 
@@ -182,6 +172,48 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: www/coverage-e2e/lcov-elements.info
           flags: elements
+
+  # The editor's visual regression set compares screenshots, and screenshots of
+  # text follow the machine's font stack: the same commit rendered differently
+  # on a developer's machine and on this runner. It therefore runs in the
+  # Playwright container — the same image `npm run test:visual` starts locally
+  # (www/scripts/editor-visual.mjs), so a baseline made there holds here. The
+  # tag is the installed playwright-core's version; www/test/editor-visual-image
+  # .test.js fails when the two drift apart.
+  editor-visual:
+    name: Editor visual regression
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      options: --ipc=host
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install server dependencies
+        run: npm ci --ignore-scripts --prefix server
+
+      - name: Install www dependencies
+        run: npm ci --ignore-scripts --prefix www
+
+      - name: Build editor + viewer bundle
+        run: npm run build --prefix www
+
+      - name: Compare the editor with its baselines
+        working-directory: www
+        run: npx vitest run --config vitest.e2e.config.mjs editor-visual
+        env:
+          FEEZAL_VISUAL: '1'
+          HOME: /root
+
+      # The actual picture and a diff of every area that changed.
+      - name: Upload failed editor screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-visual-failed
+          path: www/test-e2e/__screenshots__/__failed__/
+          if-no-files-found: ignore
 
   coverage:
     name: Coverage (merged overall + floor)
