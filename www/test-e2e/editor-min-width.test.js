@@ -101,3 +101,39 @@ describe('U100 — width floor', () => {
         await page.setViewportSize({width: NARROW, height: 800});
     });
 });
+
+describe('the palette column', () => {
+    // The palette is a fixed column under the top bar's logo cell. Its entries
+    // (an icon tile and a name of any length) and its filter field must not
+    // widen it: when they did, the canvas started 9px further right than the
+    // tab bar above it expected, and moved with the longest name in view.
+    it('is exactly as wide as the logo cell above it, whatever its entries hold', async () => {
+        const widths = () => page.evaluate(() => {
+            const root = document.querySelector('feezal-app-editor').shadowRoot;
+            const palette = root.querySelector('feezal-palette');
+            const list = palette.shadowRoot.querySelector('#palette-list');
+            return {
+                palette: palette.getBoundingClientRect().width,
+                logo: root.querySelector('#menu-left').getBoundingClientRect().width,
+                canvasLeft: root.querySelector('#container-view').getBoundingClientRect().left -
+                    palette.getBoundingClientRect().left,
+                overflow: list.scrollWidth - list.clientWidth,
+            };
+        });
+        const before = await widths();
+        expect(before.palette).toBe(175);
+        expect(before.logo).toBe(175);
+        expect(before.canvasLeft).toBe(175);
+        expect(before.overflow).toBe(0);
+
+        // every category open: the longest names of every family are in the list
+        await page.evaluate(() => {
+            const palette = document.querySelector('feezal-app-editor').shadowRoot.querySelector('feezal-palette');
+            palette._collapsed = new Set();
+        });
+        await page.waitForFunction(() => document.querySelector('feezal-app-editor').shadowRoot
+            .querySelector('feezal-palette').shadowRoot.querySelectorAll('.element').length > 100);
+        expect(await widths()).toEqual(before);
+    });
+});
+

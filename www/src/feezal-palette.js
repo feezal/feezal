@@ -34,7 +34,12 @@ class FeezalPalette extends LitElement {
             flex-direction: column;
             height: 100%;
             background-color: var(--feezal-bg, white);
+            /* A fixed column: the top bar's logo cell is as wide, and the
+               canvas must not move when an entry's name is long. min-width
+               keeps the content from widening the flex item. */
             flex: 0 0 175px;
+            width: 175px;
+            min-width: 0;
             box-sizing: border-box;
             border-right: 2px solid var(--feezal-border, #e4e4e7);
         }
@@ -50,6 +55,7 @@ class FeezalPalette extends LitElement {
         #palette-menu sl-input { flex: 1; min-width: 0; overflow: hidden; }
         #palette-list {
             overflow-y: auto;
+            overflow-x: hidden;
             flex: 1;
         }
         .category { width: 100%; display: block; box-sizing: border-box; }
