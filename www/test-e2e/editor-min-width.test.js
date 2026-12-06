@@ -137,3 +137,30 @@ describe('the palette column', () => {
     });
 });
 
+describe('the top bar at the minimum width', () => {
+    // U120: at the 1484px floor every control of the top bar has its place —
+    // nothing wraps, nothing is pushed out of the bar or under a neighbour.
+    it('holds all its controls in one row without overflow', async () => {
+        const m = await page.evaluate(() => {
+            const root = document.querySelector('feezal-app-editor').shadowRoot;
+            const center = root.querySelector('#menu-center');
+            const bar = root.querySelector('#menu').getBoundingClientRect();
+            const kids = [...center.children].filter(el => el.getBoundingClientRect().width > 0 &&
+                getComputedStyle(el).position !== 'fixed' && !el.localName.includes('dialog') &&
+                !['feezal-toast', 'feezal-connection-overlay'].includes(el.localName));
+            const rects = kids.map(el => el.getBoundingClientRect());
+            return {
+                overflow: center.scrollWidth - center.clientWidth,
+                inBar: rects.every(r => r.top >= bar.top && r.bottom <= bar.bottom + 1),
+                ordered: rects.every((r, i) => i === 0 || r.left >= rects[i - 1].right - 1),
+                last: Math.round(Math.max(...rects.map(r => r.right))),
+                centerRight: Math.round(center.getBoundingClientRect().right),
+            };
+        });
+        expect(m.overflow).toBe(0);
+        expect(m.inBar).toBe(true);
+        expect(m.ordered).toBe(true);
+        expect(m.last).toBeLessThanOrEqual(m.centerRight);
+    });
+});
+

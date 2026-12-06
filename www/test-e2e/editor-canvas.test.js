@@ -210,12 +210,13 @@ describe('toolbar', () => {
 });
 
 describe('keyboard shortcuts dialog', () => {
-    it('opens from the toolbar and closes on Escape', async () => {
+    it('opens from the top bar\'s overflow menu and closes on Escape', async () => {
         const open = () => page.locator('feezal-sidebar-inspector')
             .evaluate(insp => insp._shortcutsOpen);
-        await page.locator('button[title^="Keyboard shortcuts"]').click();
+        await page.locator('#btn-more').click();
+        await page.locator('.action-menu-item', {hasText: 'Keyboard shortcuts'}).click();
         // B43: the overlay lives in the inspector panel, and opening it reveals
-        // that panel first — so the ? button works from any sidebar tab.
+        // that panel first — so the menu entry works from any sidebar tab.
         await expect.poll(open, {timeout: 10_000}).toBe(true);
         expect(await page.locator('feezal-app-editor').evaluate(app => app.sidebar)).toBe('inspector');
 

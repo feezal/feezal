@@ -39,7 +39,7 @@ const dialog = () => page.locator('feezal-capacitor-dialog');
 
 describe('pre-export dialog', () => {
     it('opens from the deploy menu with derived defaults and the localhost warning', async () => {
-        await page.locator('#btn-deploy-caret').click();
+        await page.locator('#btn-more').click();
         await page.locator('.action-menu-item', {hasText: 'Mobile app'}).click();
         await dialog().locator('sl-dialog[open]').waitFor({timeout: 10_000});
 
@@ -106,7 +106,7 @@ describe('Tier 2b capability gating (no opt-in on this server)', () => {
         // dialog is still open from the previous test group or reopen it
         const open = await dialog().locator('sl-dialog[open]').count();
         if (!open) {
-            await page.locator('#btn-deploy-caret').click();
+            await page.locator('#btn-more').click();
             await page.locator('.action-menu-item', {hasText: 'Mobile app'}).click();
             await dialog().locator('sl-dialog[open]').waitFor({timeout: 10_000});
         }

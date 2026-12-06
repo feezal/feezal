@@ -98,6 +98,15 @@ class FeezalSidebarInspector extends LitElement {
         }
         .sel-badge feezal-icon { font-size: var(--fz-ed-font-lg); flex: 0 0 auto; }
         .sel-badge-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        /* U120: at the sidebar's usual width the four tabs leave no room for a
+           name — the badge is then the element's icon alone (its tooltip and
+           the status line at the bottom carry the name) instead of a clipped
+           word. A wider sidebar shows the name again. */
+        :host { container-type: inline-size; }
+        @container (max-width: 459px) {
+            .sel-badge-label { display: none; }
+            .sel-badge { padding: var(--fz-ed-space-0) var(--fz-ed-space-1); }
+        }
 
         /* ── Context menu ─────────────────────────────────────────────────── */
         .ctx-menu {

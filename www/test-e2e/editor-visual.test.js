@@ -360,14 +360,14 @@ for (const mode of ['light', 'dark']) {
             }
         });
 
-        it('deploy menu', async () => {
-            await page.locator('#btn-deploy-caret').click();
+        it('overflow menu of the top bar', async () => {
+            await page.locator('#btn-more').click();
             await settle();
-            await shot('deploy-menu', mode, {x: 640, y: 0, width: 520, height: 140});
+            await shot('more-menu', mode, {x: 640, y: 0, width: 520, height: 180});
         });
 
         it('dialog: export', async () => {
-            if (!await page.locator('.action-menu-item').count()) await page.locator('#btn-deploy-caret').click();
+            if (!await page.locator('.action-menu-item').count()) await page.locator('#btn-more').click();
             // The real report lists the bundle's packages and sizes — it follows
             // every code change. The dialog's look is what is compared.
             await page.route('**/bundle-report', route => route.fulfill({
@@ -395,7 +395,8 @@ for (const mode of ['light', 'dark']) {
         });
 
         it('dialog: keyboard shortcuts', async () => {
-            await page.locator('#toolbar [title^="Keyboard"]').click();
+            await page.locator('#btn-more').click();
+            await page.locator('.action-menu-item', {hasText: 'Keyboard shortcuts'}).click();
             await settle(500);
             try { await shot('dialog-shortcuts', mode); } finally { await reset(); await settle(400); }
         });

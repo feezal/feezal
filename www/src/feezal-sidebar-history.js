@@ -64,7 +64,7 @@ class FeezalSidebarHistory extends LitElement {
             background: var(--feezal-bg-sub, #f5f5f5);
             flex-shrink: 0;
         }
-        .hdr-title { flex: 1; font-weight: 600; font-size: var(--fz-ed-font-lg); }
+        .hdr-title { flex: 1; font-weight: var(--fz-ed-weight-medium); font-size: var(--fz-ed-font-lg); }
 
         /* ── Scrollable body ─────────────────────────────────────────── */
         .body { flex: 1; overflow-y: auto; }

@@ -433,7 +433,15 @@ class FeezalAppEditor extends LitElement {
            button sheet (feezal-editor-buttons.js); what stays here is where a
            button sits. The icon-btn class survives as a hook without a style. */
         .icon-btn { margin: 0 var(--fz-ed-space-0); }
-        .shortcuts-btn { margin-left: var(--fz-ed-space-4); }
+        /* U120: a hairline between the bar's groups. */
+        .tb-sep {
+            flex: 0 0 auto; align-self: center;
+            width: 1px; height: var(--fz-ed-icon-md);
+            margin: 0 var(--fz-ed-space-2);
+            background: var(--fz-ed-color-border-strong);
+        }
+        #btn-more { align-self: center; margin: 0 var(--fz-ed-space-1); }
+        .action-menu-kbd { margin-left: auto; padding-left: var(--fz-ed-space-4); font-size: var(--fz-ed-font-xs); opacity: 0.65; font-family: monospace; }
         .generate-btn, .source-mode-btn { align-self: center; flex: 0 0 auto; margin: 0 var(--fz-ed-space-0); }
         .material-icons {
             font-family: 'Material Icons';
@@ -449,8 +457,7 @@ class FeezalAppEditor extends LitElement {
         }
         #toolbar { display: flex; flex-grow: 1; align-items: center; }
         /* ── Unified Deploy split button ────────────────────────────────────── */
-        #btn-deploy-wrap { align-self: center; margin: 0 var(--fz-ed-space-2); }
-        #btn-deploy-caret { width: 26px; padding: 0; }
+        #btn-deploy-wrap { align-self: center; margin: 0 0 0 var(--fz-ed-space-2); }
         #btn-view { align-self: center; }
         /* U93 — MQTT connection state, as a badge on the sidebar tab that opens
            the Connection settings. It used to be a separate top-bar button;
@@ -1103,14 +1110,16 @@ class FeezalAppEditor extends LitElement {
                          toolbar icons follow it. -->
                     <feezal-site-manager .darkMode="${this._darkMode}"></feezal-site-manager>
 
+                    <span class="tb-sep"></span>
+                    <!-- U120: grouped by purpose — history, then the clipboard. -->
                     <div id="toolbar">
-                        <button class="fz-btn icon icon-btn" title="Copy (Ctrl+C)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._clickCopy}"><span class="material-icons">content_copy</span></button>
-                        <button class="fz-btn icon icon-btn" title="Paste (Ctrl+V)" @click="${this._clickPaste}"><span class="material-icons">content_paste</span></button>
-                        <button class="fz-btn icon icon-btn" title="Cut (Ctrl+X)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._clickCut}"><span class="material-icons">content_cut</span></button>
-                        <button class="fz-btn icon icon-btn" title="Delete (Del)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._delete}"><span class="material-icons">delete</span></button>
                         <button class="fz-btn icon icon-btn" title="Undo (Ctrl+Z)" ?disabled="${!hasHistory && !this._sourceMode}" @click="${this._undo}"><span class="material-icons">undo</span></button>
                         <button class="fz-btn icon icon-btn" title="Redo (Ctrl+Shift+Z)" ?disabled="${!this._redo.length && !this._sourceMode}" @click="${this._redoStep}"><span class="material-icons">redo</span></button>
-                        <button class="fz-btn icon icon-btn shortcuts-btn" title="Keyboard shortcuts (Ctrl+I)" @click="${this._openShortcuts}"><span class="material-icons">help_outline</span></button>
+                        <span class="tb-sep"></span>
+                        <button class="fz-btn icon icon-btn" title="Copy (Ctrl+C)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._clickCopy}"><span class="material-icons">content_copy</span></button>
+                        <button class="fz-btn icon icon-btn" title="Cut (Ctrl+X)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._clickCut}"><span class="material-icons">content_cut</span></button>
+                        <button class="fz-btn icon icon-btn" title="Paste (Ctrl+V)" @click="${this._clickPaste}"><span class="material-icons">content_paste</span></button>
+                        <button class="fz-btn icon icon-btn" title="Delete (Del)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._delete}"><span class="material-icons">delete</span></button>
                     </div>
 
                     <button class="fz-btn text generate-btn" title="Generate elements from discovery"
@@ -1133,7 +1142,14 @@ class FeezalAppEditor extends LitElement {
                             <span class="material-icons">error</span> Syntax error
                         </span>` : ''}
 
-                    <div id="btn-deploy-wrap" class="fz-btn-group">
+                    <span class="tb-sep"></span>
+                    <button id="btn-view" class="fz-btn" title="Open the viewer in a new tab" @click="${this._view}">
+                        <span class="material-icons">tv</span>
+                        View
+                    </button>
+                    <!-- U120: Deploy is the bar's one primary action and stands
+                         alone; what used to hang off its caret is in the overflow menu. -->
+                    <div id="btn-deploy-wrap">
                         <button id="btn-deploy-main"
                             class="fz-btn ${this.changes ? 'primary has-changes' : ''} ${this.deploying ? 'loading' : ''}"
                             title="Deploy (Ctrl+S)"
@@ -1142,25 +1158,24 @@ class FeezalAppEditor extends LitElement {
                             <span class="material-icons">upload_file</span>
                             Deploy
                         </button>
-                        <button id="btn-deploy-caret"
-                            class="fz-btn ${this.changes ? 'primary has-changes' : ''}"
-                            title="More: export, mobile app"
-                            ?disabled="${this.deploying || (this._sourceMode && !!this._sourceError)}"
-                            @click="${this._toggleActionMenu}">
-                            <span class="material-icons">arrow_drop_down</span>
-                        </button>
                     </div>
-                    <button id="btn-view" class="fz-btn" title="Open the viewer in a new tab" @click="${this._view}">
-                        <span class="material-icons">tv</span>
-                        View
+                    <button id="btn-more" class="fz-btn icon ${this._actionMenuPos ? 'on' : ''}"
+                        title="More: export, mobile app, keyboard shortcuts"
+                        @click="${this._toggleActionMenu}">
+                        <span class="material-icons">more_vert</span>
                     </button>
                     ${this._actionMenuPos ? html`
-                        <div class="action-menu" style="left:${this._actionMenuPos.x}px;top:${this._actionMenuPos.y}px">
+                        <div class="action-menu" style="right:${this._actionMenuPos.right}px;top:${this._actionMenuPos.y}px">
                             <div class="action-menu-item" @click="${() => { this._actionMenuPos = null; this._export(); }}">
                                 <span class="material-icons">download</span> Export
                             </div>
                             <div class="action-menu-item" @click="${() => { this._actionMenuPos = null; this._openCapacitorDialog(); }}">
                                 <span class="material-icons">smartphone</span> Mobile app…
+                            </div>
+                            <div class="action-menu-sep"></div>
+                            <div class="action-menu-item" @click="${() => { this._actionMenuPos = null; this._openShortcuts(); }}">
+                                <span class="material-icons">keyboard</span> Keyboard shortcuts
+                                <span class="action-menu-kbd">Ctrl+I</span>
                             </div>
                         </div>
                     ` : ''}
@@ -1705,7 +1720,7 @@ class FeezalAppEditor extends LitElement {
             if (!this._actionMenuPos) return;
             const path = e.composedPath();
             const menu  = this.shadowRoot?.querySelector('.action-menu');
-            const caret = this.shadowRoot?.querySelector('#btn-deploy-caret');
+            const caret = this.shadowRoot?.querySelector('#btn-more');
             if (menu  && path.includes(menu))  return;
             if (caret && path.includes(caret)) return;
             this._actionMenuPos = null;
@@ -2622,7 +2637,8 @@ class FeezalAppEditor extends LitElement {
     _toggleActionMenu(e) {
         if (this._actionMenuPos) { this._actionMenuPos = null; return; }
         const rect = e.currentTarget.getBoundingClientRect();
-        this._actionMenuPos = {x: rect.left, y: rect.bottom + 4};
+        // right-aligned under the button: it sits near the bar's right end
+        this._actionMenuPos = {right: Math.max(8, window.innerWidth - rect.right), y: rect.bottom + 4};
     }
 
     _view() {
