@@ -19,8 +19,9 @@
  *   npm run build                       # the suite screenshots dist/, not src/
  *   FEEZAL_UPDATE_SCREENSHOTS=1 npm run test:e2e -- editor-visual
  *
- * rewrites the baselines; look at the changed PNGs in the diff before
- * committing them (`git status` lists exactly the areas that moved).
+ * rewrites the baselines that changed (and only those) and removes the ones
+ * no test asks for any more; look at the changed PNGs before committing them
+ * (`git status` lists exactly the areas that moved).
  *
  * ## A failure
  *
@@ -50,7 +51,7 @@
  * noise, not layout: see TOLERANCE.
  */
 import {describe, it, expect, beforeAll, afterAll} from 'vitest';
-import {mkdir, readFile, writeFile, rm} from 'fs/promises';
+import {mkdir, readFile, writeFile, rm, readdir} from 'fs/promises';
 import {existsSync} from 'fs';
 import {join, dirname} from 'path';
 import {fileURLToPath} from 'url';
@@ -113,7 +114,6 @@ beforeAll(async () => {
     await deploySite(stack.baseUrl, {name: SITE, html: SITE_HTML});
     await page.setViewportSize(VIEWPORT);
     await page.emulateMedia({reducedMotion: 'reduce'});
-    if (UPDATE) await rm(BASELINE_DIR, {recursive: true, force: true});
     await rm(FAILED_DIR, {recursive: true, force: true});
 }, 120_000);
 
@@ -230,7 +230,15 @@ async function shot(name, mode, target, {mask = []} = {}) {
         return;
     }
     const baseline = join(BASELINE_DIR, file);
+    used.add(file);
     if (UPDATE) {
+        // Rewrite only what changed: two runs differ by a few bytes of
+        // anti-aliasing, and rewriting everything would bury the real change
+        // in fifty modified PNGs.
+        if (existsSync(baseline)) {
+            const same = compare(buf, await readFile(baseline));
+            if (same.changed <= same.limit) return;
+        }
         await mkdir(BASELINE_DIR, {recursive: true});
         await writeFile(baseline, buf);
         return;
@@ -247,6 +255,9 @@ async function shot(name, mode, target, {mask = []} = {}) {
             'if the change is intended, refresh the baselines (see the header of this file).');
     }
 }
+
+/** Baselines this run asked for — whatever else is in the folder is stale. */
+const used = new Set();
 
 // ── the set ─────────────────────────────────────────────────────────────────
 
@@ -445,5 +456,49 @@ for (const mode of ['light', 'dark']) {
             await parkMouse();
             try { await shot('first-run-layers', mode, '#sidebar-panels'); } finally { await openSidebar('Inspector'); }
         });
+
+        it('first run: the version history of a site that was never deployed', async () => {
+            await openSidebar('Version history');
+            await page.waitForSelector('feezal-sidebar-history .fz-empty');
+            await parkMouse();
+            try { await shot('first-run-history', mode, '#sidebar-panels'); } finally { await openSidebar('Inspector'); }
+        });
+
+        it('empty view, with a broker connected', async () => {
+            // The stack has no broker (and a real one would turn the status
+            // dots of every later picture green): the bridge status is served.
+            // The real thing is tested in editor-empty-state.test.js.
+            await page.route('**/api/bridge/status', route => route.fulfill({
+                contentType: 'application/json',
+                body: JSON.stringify({connected: true, uri: 'mqtt://broker.example:1883', lastError: null}),
+            }));
+            try {
+                await openEditor(mode);
+                await page.locator('.ftab.view[data-view="Kitchen"]').click();
+                await page.waitForFunction(() => {
+                    const app = document.querySelector('feezal-app-editor');
+                    return app._bridge?.connected && app.shadowRoot.querySelector('#empty-view') &&
+                        !app.shadowRoot.querySelector('.empty-connect');
+                }, null, {timeout: 30_000});
+                await parkMouse();
+                await settle();
+                await shot('empty-view-connected', mode, '#container-view');
+            } finally {
+                await page.unroute('**/api/bridge/status');
+            }
+        });
     });
 }
+
+describe.runIf(canRun && !OUT_DIR)('editor chrome, the baseline folder', () => {
+    it('holds no picture that no test asks for', async () => {
+        // Only meaningful after a full run (a filtered one asks for few).
+        if (used.size < 40) return;
+        const stale = (await readdir(BASELINE_DIR)).filter(f => f.endsWith('.png') && !used.has(f));
+        if (UPDATE) {
+            for (const f of stale) await rm(join(BASELINE_DIR, f));
+            return;
+        }
+        expect(stale, 'delete these, or run with FEEZAL_UPDATE_SCREENSHOTS=1').toEqual([]);
+    });
+});
