@@ -498,8 +498,8 @@ class FeezalSiteManager extends LitElement {
                         <div class="dialog-error">${this._newError}</div>
                         <div class="dialog-btns">
                             <button class="fz-btn btn-cancel" @click="${this._closeNewDialog}">Cancel</button>
-                            <button class="fz-btn primary btn-primary" ?disabled="${this._busy}" @click="${this._createSite}">
-                                ${this._busy ? 'Creating…' : 'Create'}
+                            <button class="fz-btn primary btn-primary ${this._busy ? 'loading' : ''}" ?disabled="${this._busy}" @click="${this._createSite}">
+                                Create
                             </button>
                         </div>
                     </div>

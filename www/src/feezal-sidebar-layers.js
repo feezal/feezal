@@ -104,7 +104,11 @@ class FeezalSidebarLayers extends LitElement {
             padding: var(--fz-ed-space-1) var(--fz-ed-space-2) var(--fz-ed-space-1) var(--fz-ed-space-5); cursor: pointer;
             border-left: 3px solid transparent; user-select: none;
         }
+        li { transition: background-color var(--fz-ed-duration) var(--fz-ed-ease); }
         li:hover { background: var(--feezal-btn-hover, rgba(127,127,127,0.12)); }
+        /* U119: a draggable row says so under the pointer — its grip turns fully opaque. */
+        li:hover .grip { opacity: 1; }
+        .grip { transition: opacity var(--fz-ed-duration) var(--fz-ed-ease); }
         li.selected {
             background: var(--feezal-sel-bg, rgba(2,132,199,0.16));
             border-left-color: var(--sl-color-primary-600, #0284c7);

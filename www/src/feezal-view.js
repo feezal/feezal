@@ -179,6 +179,12 @@ class FeezalView extends LitElement {
         ::slotted(.feezal-editable[locked]) {
             cursor: default;
         }
+        /* The element under the pointer answers before it is clicked: its
+           dashed "editable" frame turns solid. Editor only — the class is set
+           by the editor, never in a viewer. */
+        ::slotted(.feezal-editable:hover:not(.feezal-selected):not([locked])) {
+            outline: 1px solid rgba(var(--feezal-selection-rgb, 2,132,199), 0.9) !important;
+        }
         ::slotted(.feezal-selected) {
             outline: 2px solid rgba(var(--feezal-selection-rgb, 2,132,199), 0.9) !important;
             outline-offset: 1px;

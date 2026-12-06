@@ -360,6 +360,7 @@ class FeezalAppEditor extends LitElement {
             border-bottom: 2px solid transparent;
             background-clip: padding-box;
             position: relative; user-select: none;
+            transition: background-color var(--fz-ed-duration) var(--fz-ed-ease), color var(--fz-ed-duration) var(--fz-ed-ease);
         }
         /* U55: hold-to-drag armed — visible "lift" cue so the user knows the
            tab is now draggable (a quick click never arms). */

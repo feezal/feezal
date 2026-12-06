@@ -229,7 +229,9 @@ class FeezalSidebarAssets extends LitElement {
         .drop-zone:focus, .list-zone:focus { outline: none; }
 
         /* draggable image tiles (thumbs, list, and details modes) */
-        .tile.image-tile { cursor: grab; touch-action: none; }
+        .tile.image-tile { cursor: grab; touch-action: none; transition: box-shadow var(--fz-ed-duration) var(--fz-ed-ease), border-color var(--fz-ed-duration) var(--fz-ed-ease); }
+        /* U119: draggable things lift (a shadow and the accent border) where clickable ones tint. */
+        .tile.image-tile:hover { background: var(--fz-ed-color-surface); border-color: var(--fz-ed-color-primary); box-shadow: var(--fz-ed-shadow-1); }
         .tile.image-tile:active { cursor: grabbing; }
         .tile.image-tile.dragging { opacity: 0.45; outline: 2px dashed var(--sl-color-primary-400, #38bdf8); outline-offset: -2px; }
         .list-row.image-tile { cursor: grab; touch-action: none; }

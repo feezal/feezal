@@ -90,8 +90,6 @@ class FeezalSidebarPackages extends LitElement {
         .reload .spacer { flex: 1; }
         pre.out { background: rgba(127,127,127,0.10); border: 1px solid var(--feezal-border, rgba(127,127,127,0.28)); border-radius: var(--fz-ed-radius-md);
             padding: var(--fz-ed-space-2) var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0 0; font-size: var(--fz-ed-font-xs); max-height: 160px; overflow: auto; white-space: pre-wrap; }
-        .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;
-            border-radius: 50%; animation: feezal-spin 0.7s linear infinite; }
         @keyframes feezal-spin { to { transform: rotate(360deg); } }
     `];
 
@@ -214,9 +212,7 @@ class FeezalSidebarPackages extends LitElement {
                 <input placeholder="Search npm for feezal packages…" .value="${this._query}"
                     @input="${e => { this._query = e.target.value; }}"
                     @keydown="${e => { if (e.key === 'Enter') this._search(); }}">
-                <button class="fz-btn small btn" ?disabled="${this._busy === 'search'}" @click="${this._search}">
-                    ${this._busy === 'search' ? html`<span class="spin"></span>` : 'Search'}
-                </button>
+                <button class="fz-btn small btn ${this._busy === 'search' ? 'loading' : ''}" ?disabled="${this._busy === 'search'}" @click="${this._search}">Search</button>
             </div>
 
             ${this._error ? html`<div class="error">${this._error}</div>` : ''}
@@ -258,9 +254,7 @@ class FeezalSidebarPackages extends LitElement {
                     <div class="sub">${r.version} · ${r.description || r.author || ''}</div>
                 </div>
                 <span class="chip">${typeLabel(r.type)}</span>
-                <button class="fz-btn small primary btn" ?disabled="${!!this._busy}" @click="${() => this._install(r)}">
-                    ${busy ? html`<span class="spin"></span>` : 'Install'}
-                </button>
+                <button class="fz-btn small primary btn ${busy ? 'loading' : ''}" ?disabled="${!!this._busy}" @click="${() => this._install(r)}">Install</button>
             </div>`;
     }
 
@@ -275,12 +269,11 @@ class FeezalSidebarPackages extends LitElement {
                     <div class="sub">${p.version} · ${typeLabel(p.type)}</div>
                 </div>
                 ${outdated ? html`<span class="badge" title="Update available">→ ${p.latest}</span>` : ''}
-                ${outdated ? html`<button class="fz-btn small btn" ?disabled="${!!this._busy}" @click="${() => this._update(p)}">
-                    ${busy ? html`<span class="spin"></span>` : 'Update'}</button>` : ''}
-                <button class="fz-btn small text danger btn" ?disabled="${!!this._busy}"
+                ${outdated ? html`<button class="fz-btn small btn ${busy ? 'loading' : ''}" ?disabled="${!!this._busy}" @click="${() => this._update(p)}">Update</button>` : ''}
+                <button class="fz-btn small text danger btn ${busy ? 'loading' : ''}" ?disabled="${!!this._busy}"
                     title="${isBundle ? 'Removes the set and its member elements' : ''}"
                     @click="${() => this._remove(p)}">
-                    ${busy ? html`<span class="spin"></span>` : 'Remove'}
+                    Remove
                 </button>
             </div>`;
     }

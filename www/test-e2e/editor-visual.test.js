@@ -432,6 +432,18 @@ for (const mode of ['light', 'dark']) {
             await parkMouse();
         });
 
+        it('canvas element under the pointer', async () => {
+            await reset();
+            await number(0).click();
+            await number(2).hover();
+            await settle();
+            try {
+                await shot('state-canvas-hover', mode, {x: 176, y: 82, width: 480, height: 280});
+            } finally {
+                await parkMouse();
+            }
+        });
+
         it('empty view', async () => {
             await page.locator('.ftab.view[data-view="Kitchen"]').click();
             await parkMouse();

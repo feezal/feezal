@@ -82,7 +82,7 @@ class FeezalEditableList extends LitElement {
         li.drop-target { box-shadow: inset 0 2px 0 var(--sl-color-primary-600, #0284c7); }
         li input, li select { flex: 1; min-width: 0; padding: var(--fz-ed-space-1); background: var(--feezal-bg, white); color: var(--feezal-color, inherit); border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm); font-size: var(--fz-ed-font-sm); box-sizing: border-box; }
         li sl-color-picker { flex: 0 0 auto; }
-        .drag { cursor: move; color: var(--feezal-color, #999); opacity: 0.6; padding: 0 var(--fz-ed-space-0); user-select: none; }
+        .drag { cursor: grab; display: inline-flex; font-size: var(--fz-ed-icon-sm); color: var(--feezal-color, #999); opacity: 0.6; padding: 0 var(--fz-ed-space-0); user-select: none; }
 
         /* ── U104: expandable rows ─────────────────────────────────────── */
         li.expandable { flex-direction: column; align-items: stretch; gap: 0; }
@@ -199,7 +199,7 @@ class FeezalEditableList extends LitElement {
                 @drop="${e => this._onDrop(e, rowIdx, items)}">
                 <span class="drag" title="Drag to reorder" draggable="true"
                     @dragstart="${e => this._onDragStart(e, rowIdx)}"
-                    @dragend="${() => { this._dragIdx = null; this._dragOver = null; }}">⠿</span>
+                    @dragend="${() => { this._dragIdx = null; this._dragOver = null; }}"><feezal-icon name="drag_indicator"></feezal-icon></span>
                 ${this.fields.map(f => this._fieldInput(item, rowIdx, f, items))}
                 <button class="fz-btn icon small danger del" title="Remove item" @click="${() => this._remove(rowIdx, items)}"><span class="material-icons">close</span></button>
             </li>
@@ -220,7 +220,7 @@ class FeezalEditableList extends LitElement {
                     <span class="drag" title="Drag to reorder" draggable="true"
                         @click="${e => e.stopPropagation()}"
                         @dragstart="${e => this._onDragStart(e, rowIdx)}"
-                        @dragend="${() => { this._dragIdx = null; this._dragOver = null; }}">⠿</span>
+                        @dragend="${() => { this._dragIdx = null; this._dragOver = null; }}"><feezal-icon name="drag_indicator"></feezal-icon></span>
                     <span class="chev">▶</span>
                     <span class="row-summary">
                         <span class="s-label">${sLabel}</span>
