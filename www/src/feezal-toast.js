@@ -41,8 +41,8 @@ class FeezalToast extends LitElement {
         .toast {
             pointer-events: auto;
             display: flex; align-items: center; gap: var(--fz-ed-space-3);
-            max-width: 560px; padding: 10px 14px; border-radius: var(--fz-ed-radius-lg);
-            font-size: 12.5px; line-height: 1.35;
+            max-width: 560px; padding: var(--fz-ed-space-3) var(--fz-ed-space-4); border-radius: var(--fz-ed-radius-lg);
+            font-size: var(--fz-ed-font-md); line-height: 1.35;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
             border: 1px solid var(--feezal-border, #d0d0d0);
             border-left-width: 4px;

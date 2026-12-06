@@ -79,13 +79,11 @@ function literals(src) {
 // Lower a number when a file is cleaned up; never raise one.
 const LEGACY_LITERALS = {
     'feezal-ai-chat.js': 40,
-    'feezal-app-editor.js': 40,
     'feezal-capacitor-dialog.js': 5,
     'feezal-clippy.js': 2,
     'feezal-connect-dialog.js': 9,
     'feezal-connection-overlay.js': 6,
     'feezal-export-dialog.js': 4,
-    'feezal-footer.js': 1,
     'feezal-generate-dialog.js': 65,
     'feezal-icon-input.js': 7,
     'feezal-pwa-icon-dialog.js': 4,
@@ -107,7 +105,6 @@ const LEGACY_LITERALS = {
     'feezal-style-editor-background.js': 3,
     'feezal-template-editor.js': 2,
     'feezal-theme-select.js': 7,
-    'feezal-toast.js': 3,
     'feezal-welcome-tour.js': 5,
 };
 

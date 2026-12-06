@@ -63,6 +63,7 @@ ${px('radius', RADIUS)}
 
     --fz-ed-font-family: 'Roboto', sans-serif;
 ${px('font', FONT)}
+    --fz-ed-font-brand: 18px;   /* the logo, nothing else */
     --fz-ed-weight-regular: 400;
     --fz-ed-weight-medium: 500;
     --fz-ed-weight-bold: 600;
