@@ -1,0 +1,424 @@
+/**
+ * E2E: visual regression of the editor chrome.
+ *
+ * The editor's look is spread over ~60 components with their own styles, so a
+ * change to one button rule or one padding easily shifts a panel nobody opened
+ * while making it. This suite opens the REAL editor (server + built bundle +
+ * the bundled Roboto / Material Icons fonts), walks it through its main areas
+ * — top bar, palette, canvas with a selection, the inspector, every sidebar,
+ * the main dialogs and menus, the empty states, the button states — in the
+ * light and the dark editor theme, and compares each area against a committed
+ * PNG in `__screenshots__/editor-visual/`.
+ *
+ * It lives here and not in test-browser/ because only the e2e stack has the
+ * whole editor; the browser-mode suites mount single components against stubs.
+ *
+ * ## An intended change
+ *
+ *   npm run build                       # the suite screenshots dist/, not src/
+ *   FEEZAL_UPDATE_SCREENSHOTS=1 npm run test:e2e -- editor-visual
+ *
+ * rewrites the baselines; look at the changed PNGs in the diff before
+ * committing them (`git status` lists exactly the areas that moved).
+ *
+ * ## A failure
+ *
+ * The actual image and a diff (changed pixels in magenta over a dimmed copy)
+ * are written to `__screenshots__/__failed__/` (git-ignored; CI uploads the
+ * folder as an artifact).
+ *
+ * ## Taking a set without comparing
+ *
+ *   FEEZAL_SCREENSHOT_OUT=/some/dir npm run test:e2e -- editor-visual
+ *
+ * writes every area to that directory and compares nothing — for before/after
+ * documentation of a design change.
+ *
+ * ## What is kept out of the pictures
+ *
+ * Only what changes without anyone touching the editor's look: the version
+ * next to the logo (rewritten to v0.0.0), the relative time in the version
+ * history and the site's serialized size in the footer (masked), and the
+ * export dialog's bundle report (a fixed one is served). The canvas holds basic elements only, so the suite follows
+ * the editor chrome and not the element families. The palette picture shows
+ * the first screenful — a new element in the "Basic" category moves it, and
+ * that is one baseline to refresh.
+ *
+ * Baselines are linux + the pinned Playwright chromium (the same binary local
+ * and in CI); other platforms skip. The comparison tolerates anti-aliasing
+ * noise, not layout: see TOLERANCE.
+ */
+import {describe, it, expect, beforeAll, afterAll} from 'vitest';
+import {mkdir, readFile, writeFile, rm} from 'fs/promises';
+import {existsSync} from 'fs';
+import {join, dirname} from 'path';
+import {fileURLToPath} from 'url';
+import {createRequire} from 'module';
+import {startStack, stopStack, deploySite} from './harness.js';
+
+const {PNG} = createRequire(import.meta.url)('pngjs');
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const BASELINE_DIR = join(HERE, '__screenshots__', 'editor-visual');
+const FAILED_DIR = join(HERE, '__screenshots__', '__failed__');
+const UPDATE = Boolean(process.env.FEEZAL_UPDATE_SCREENSHOTS);
+const OUT_DIR = process.env.FEEZAL_SCREENSHOT_OUT || '';
+
+/**
+ * A pixel counts as changed when any channel differs by more than `channel`
+ * (font anti-aliasing differs by a few levels between machines; a moved edge
+ * or a changed colour differs by far more). An area fails when more than
+ * `ratio` of its pixels changed, with a floor of `minPixels` so a small area
+ * is not failed by a handful of pixels. A 1px shift of a single text label
+ * already changes a few hundred pixels.
+ */
+const TOLERANCE = {channel: 40, ratio: 0.0005, minPixels: 40};
+
+/** The editor's minimum width (U100): everything must fit and look right here. */
+const VIEWPORT = {width: 1484, height: 900};
+
+const SITE = 'demo';
+const el = (attrs, style) =>
+    `<feezal-element-basic-number ${attrs} style="position:absolute;${style}"></feezal-element-basic-number>`;
+const SITE_HTML =
+    '<feezal-site>' +
+    '<feezal-view name="Living room" style="width:100%;height:100%;">' +
+    el('placeholder="21.5" suffix=" °C"', 'left:48px;top:48px;width:168px;height:72px;font-size:32px;') +
+    el('placeholder="48" suffix=" %"', 'left:264px;top:48px;width:168px;height:72px;font-size:32px;') +
+    el('placeholder="1013" suffix=" hPa"', 'left:48px;top:168px;width:168px;height:72px;font-size:32px;') +
+    '</feezal-view>' +
+    '<feezal-view name="Kitchen" style="width:100%;height:100%;"></feezal-view>' +
+    '<feezal-view name="Garden" style="width:100%;height:100%;"></feezal-view>' +
+    '</feezal-site>';
+
+const EXPORT_REPORT = {
+    totalMinified: 480_000,
+    totalGzip: 140_000,
+    buckets: [
+        {name: 'mqtt', minified: 340_000, gzip: 100_000},
+        {name: 'feezal core', minified: 60_000, gzip: 18_000},
+        {name: 'lit', minified: 40_000, gzip: 12_000},
+        {name: '@feezal/feezal-element-basic-number', minified: 40_000, gzip: 10_000},
+    ],
+};
+
+let stack, page;
+const canRun = process.platform === 'linux';
+
+beforeAll(async () => {
+    if (!canRun) return;
+    stack = await startStack();
+    page = stack.page;
+    await deploySite(stack.baseUrl, {name: SITE, html: SITE_HTML});
+    await page.setViewportSize(VIEWPORT);
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    if (UPDATE) await rm(BASELINE_DIR, {recursive: true, force: true});
+    await rm(FAILED_DIR, {recursive: true, force: true});
+}, 120_000);
+
+afterAll(async () => { if (stack) await stopStack(stack); });
+
+// ── helpers ─────────────────────────────────────────────────────────────────
+
+/** Load the editor on `site` in the given editor theme, in a known state. */
+async function openEditor(mode, site = SITE) {
+    await page.goto('about:blank');
+    await page.goto(`${stack.baseUrl}/editor/`);
+    await page.evaluate(m => {
+        localStorage.clear();
+        localStorage.setItem('themeMode', m);
+        // New-user palette: "Basic" open, the rest collapsed — the first
+        // screenful is then independent of the other families.
+        localStorage.removeItem('feezal-palette-collapsed');
+    }, mode);
+    await page.goto(`${stack.baseUrl}/editor/?/${site}/`);
+    await page.waitForSelector('feezal-palette .element', {timeout: 60_000});
+    await page.evaluate(() => document.fonts.ready);
+    // The only text that changes with every release.
+    await page.evaluate(() => {
+        const v = document.querySelector('feezal-app-editor').shadowRoot.querySelector('#menu-left span');
+        if (v) v.textContent = 'v0.0.0';
+    });
+    await settle();
+}
+
+/** Two frames and a beat: Lit has rendered, Shoelace has finished its popups. */
+async function settle(ms = 350) {
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.waitForTimeout(ms);
+}
+
+const number = n => page.locator('feezal-site > feezal-view feezal-element-basic-number').nth(n);
+const sidebarButton = title => page.locator(`#menu-right button[title^="${title}"], #menu-right sl-button[title^="${title}"], #menu-right [data-sidebar="${title}"]`).first();
+
+async function openSidebar(title) {
+    await sidebarButton(title).click();
+    await settle();
+}
+
+/** Park the pointer where nothing reacts to it. */
+async function parkMouse() {
+    await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height - 3);
+}
+
+/** Close whatever is open and deselect. */
+async function reset() {
+    await page.keyboard.press('Escape');
+    await parkMouse();
+    await settle(150);
+}
+
+async function clipOf(target) {
+    if (!target) return undefined;
+    if (typeof target === 'object' && 'x' in target) return target;
+    const box = await page.locator(target).first().boundingBox();
+    if (!box) throw new Error(`nothing to screenshot at ${target}`);
+    const x = Math.max(0, Math.floor(box.x));
+    const y = Math.max(0, Math.floor(box.y));
+    return {
+        x, y,
+        width: Math.min(VIEWPORT.width - x, Math.ceil(box.width)),
+        height: Math.min(VIEWPORT.height - y, Math.ceil(box.height)),
+    };
+}
+
+function compare(actualBuf, baselineBuf) {
+    const a = PNG.sync.read(actualBuf);
+    const b = PNG.sync.read(baselineBuf);
+    if (a.width !== b.width || a.height !== b.height) {
+        return {changed: Infinity, limit: 0, why: `size ${a.width}x${a.height}, baseline ${b.width}x${b.height}`};
+    }
+    const diff = new PNG({width: a.width, height: a.height});
+    let changed = 0;
+    for (let i = 0; i < a.data.length; i += 4) {
+        const d = Math.max(
+            Math.abs(a.data[i] - b.data[i]),
+            Math.abs(a.data[i + 1] - b.data[i + 1]),
+            Math.abs(a.data[i + 2] - b.data[i + 2]));
+        if (d > TOLERANCE.channel) {
+            changed++;
+            diff.data[i] = 255; diff.data[i + 1] = 0; diff.data[i + 2] = 255; diff.data[i + 3] = 255;
+        } else {
+            const grey = Math.round((a.data[i] + a.data[i + 1] + a.data[i + 2]) / 3);
+            const dim = Math.round(255 - (255 - grey) * 0.25);
+            diff.data[i] = dim; diff.data[i + 1] = dim; diff.data[i + 2] = dim; diff.data[i + 3] = 255;
+        }
+    }
+    const limit = Math.max(TOLERANCE.minPixels, Math.round(a.width * a.height * TOLERANCE.ratio));
+    return {changed, limit, diff: PNG.sync.write(diff), why: `${changed} pixels changed (limit ${limit})`};
+}
+
+/**
+ * Screenshot `target` (a selector, a clip rect, or nothing for the viewport)
+ * and compare it with the baseline `<name>-<mode>.png`.
+ */
+async function shot(name, mode, target, {mask = []} = {}) {
+    const file = `${name}-${mode}.png`;
+    // The footer's "serialized size" follows the serializer, not the look.
+    mask = [...mask, 'feezal-footer .seg[title^="Approximate serialized size"]'];
+    const buf = await page.screenshot({
+        clip: await clipOf(target),
+        animations: 'disabled',
+        caret: 'hide',
+        mask: mask.map(s => page.locator(s)),
+        maskColor: '#808080',
+    });
+    if (OUT_DIR) {
+        await mkdir(OUT_DIR, {recursive: true});
+        await writeFile(join(OUT_DIR, file), buf);
+        return;
+    }
+    const baseline = join(BASELINE_DIR, file);
+    if (UPDATE) {
+        await mkdir(BASELINE_DIR, {recursive: true});
+        await writeFile(baseline, buf);
+        return;
+    }
+    if (!existsSync(baseline)) {
+        throw new Error(`no baseline for ${file} — run with FEEZAL_UPDATE_SCREENSHOTS=1 and commit it`);
+    }
+    const result = compare(buf, await readFile(baseline));
+    if (result.changed > result.limit) {
+        await mkdir(FAILED_DIR, {recursive: true});
+        await writeFile(join(FAILED_DIR, file), buf);
+        if (result.diff) await writeFile(join(FAILED_DIR, file.replace(/\.png$/, '.diff.png')), result.diff);
+        expect.fail(`${file}: ${result.why}. Actual and diff are in test-e2e/__screenshots__/__failed__/; ` +
+            'if the change is intended, refresh the baselines (see the header of this file).');
+    }
+}
+
+// ── the set ─────────────────────────────────────────────────────────────────
+
+const SIDEBARS = [
+    ['layers', 'Layers'],
+    ['themes', 'Theme'],
+    ['site', 'Site Settings'],
+    ['assets', 'Assets'],
+    ['packages', 'Packages'],
+    ['history', 'Version history'],
+    ['editor-settings', 'Editor Settings'],
+];
+
+for (const mode of ['light', 'dark']) {
+    describe.runIf(canRun)(`editor chrome, ${mode}`, () => {
+        beforeAll(async () => { await openEditor(mode); }, 120_000);
+
+        it('overview: an element selected, the inspector open', async () => {
+            await number(0).click();
+            await parkMouse();
+            await settle();
+            await shot('overview', mode);
+        });
+
+        it('top bar', async () => {
+            await shot('topbar', mode, '#menu');
+        });
+
+        it('palette', async () => {
+            await shot('palette', mode, 'feezal-palette');
+        });
+
+        it('palette, filtered', async () => {
+            const filter = page.locator('feezal-palette input, feezal-palette sl-input').first();
+            await filter.click();
+            await page.keyboard.type('switch');
+            await settle();
+            await parkMouse();
+            await shot('palette-filter', mode, 'feezal-palette');
+            await filter.click();
+            await page.keyboard.press('Control+A');
+            await page.keyboard.press('Delete');
+            await settle();
+        });
+
+        it('canvas with a selection and the view tabs', async () => {
+            await number(0).click();
+            await number(1).click({modifiers: ['Control']});
+            await parkMouse();
+            await settle();
+            await shot('canvas-selection', mode, '#container-view');
+        });
+
+        it('inspector: attributes', async () => {
+            await reset();
+            await number(0).click();
+            await parkMouse();
+            await settle();
+            await shot('inspector-attributes', mode, '#sidebar-panels');
+        });
+
+        it('inspector: styles', async () => {
+            await page.locator('feezal-sidebar-inspector').getByText('Styles', {exact: true}).first().click();
+            await parkMouse();
+            await settle();
+            await shot('inspector-styles', mode, '#sidebar-panels');
+            await page.locator('feezal-sidebar-inspector').getByText('Attributes', {exact: true}).first().click();
+        });
+
+        for (const [name, title] of SIDEBARS) {
+            it(`sidebar: ${name}`, async () => {
+                await openSidebar(title);
+                await parkMouse();
+                await shot(`sidebar-${name}`, mode, '#sidebar-panels',
+                    {mask: name === 'history' ? ['feezal-sidebar-history .entry-time'] : []});
+            });
+        }
+
+        it('context menu of an element', async () => {
+            await openSidebar('Inspector');
+            await number(0).click({button: 'right'});
+            await settle();
+            await shot('context-menu', mode, '#container-view');
+            await reset();
+        });
+
+        it('site menu', async () => {
+            await page.locator('feezal-site-manager').click();
+            await settle();
+            await shot('site-menu', mode, {x: 180, y: 0, width: 420, height: 320});
+            await reset();
+            await page.mouse.click(VIEWPORT.width / 2, 700);
+        });
+
+        it('deploy menu', async () => {
+            await page.locator('#btn-deploy-caret').click();
+            await settle();
+            await shot('deploy-menu', mode, {x: 640, y: 0, width: 520, height: 140});
+        });
+
+        it('dialog: export', async () => {
+            // The real report lists the bundle's packages and sizes — it follows
+            // every code change. The dialog's look is what is compared.
+            await page.route('**/bundle-report', route => route.fulfill({
+                contentType: 'application/json',
+                body: JSON.stringify(EXPORT_REPORT),
+            }));
+            await page.locator('.action-menu-item').first().click();
+            await page.waitForSelector('feezal-export-dialog sl-dialog[open]');
+            await page.waitForSelector('feezal-export-dialog .totals');
+            await settle(500);
+            await shot('dialog-export', mode);
+            await page.unroute('**/bundle-report');
+            await reset();
+            await settle(400);
+        });
+
+        it('dialog: generate', async () => {
+            await page.locator('.generate-btn').click();
+            await page.waitForSelector('feezal-generate-dialog sl-dialog[open]');
+            await settle(500);
+            await shot('dialog-generate', mode);
+            await reset();
+            await settle(400);
+        });
+
+        it('dialog: keyboard shortcuts', async () => {
+            await page.locator('#toolbar [title^="Keyboard"]').click();
+            await settle(500);
+            await shot('dialog-shortcuts', mode);
+            await reset();
+            await settle(400);
+        });
+
+        it('button states: hover and focus in the top bar', async () => {
+            await page.locator('#toolbar [title^="Paste"]').hover();
+            await settle();
+            await shot('state-topbar-hover', mode, '#menu');
+            await parkMouse();
+            await page.locator('#toolbar [title^="Paste"]').focus();
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Shift+Tab');
+            await settle();
+            await shot('state-topbar-focus', mode, '#menu');
+            await page.evaluate(() => document.activeElement?.blur?.());
+            await reset();
+        });
+
+        it('palette item under the pointer', async () => {
+            await page.locator('feezal-palette .element').nth(2).hover();
+            await settle();
+            await shot('state-palette-hover', mode, {x: 0, y: 82, width: 176, height: 200});
+            await parkMouse();
+        });
+
+        it('empty view', async () => {
+            await page.locator('.ftab.view[data-view="Kitchen"]').click();
+            await parkMouse();
+            await settle();
+            await shot('empty-view', mode, '#container-view');
+        });
+
+        it('empty view in the layers sidebar', async () => {
+            await openSidebar('Layers');
+            await parkMouse();
+            await shot('empty-layers', mode, '#sidebar-panels');
+            await openSidebar('Inspector');
+        });
+
+        it('first run: a site that has nothing yet', async () => {
+            await openEditor(mode, 'first-run');
+            await parkMouse();
+            await shot('first-run', mode);
+        });
+    });
+}

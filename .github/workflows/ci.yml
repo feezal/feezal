@@ -116,6 +116,16 @@ jobs:
         env:
           FEEZAL_COVERAGE: '1'
 
+      # The editor's visual regression set (www/test-e2e/editor-visual.test.js)
+      # writes the actual picture and a diff here when an area changed.
+      - name: Upload failed editor screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-visual-failed
+          path: www/test-e2e/__screenshots__/__failed__/
+          if-no-files-found: ignore
+
       - name: E2E coverage report
         run: npm run coverage:e2e-report --prefix www
 

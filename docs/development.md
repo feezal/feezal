@@ -133,6 +133,28 @@ npm test --prefix www              # www/test/**          — happy-dom
 npm run test:browser --prefix www  # www/test-browser/**  — chromium (default)
 ```
 
+#### The editor's visual regression set
+
+`www/test-e2e/editor-visual.test.js` screenshots the real editor — top bar, palette, canvas with a
+selection, the inspector, every sidebar, the main dialogs and menus, the button states, the empty and
+first-run states — in the light and the dark editor theme at the editor's minimum width, and compares
+each area with a committed PNG in `www/test-e2e/__screenshots__/editor-visual/`. It runs with the
+other e2e tests (and so in CI), against `www/dist` — build first.
+
+```sh
+npm run build --prefix www
+npm run test:e2e --prefix www -- editor-visual                                # compare
+FEEZAL_UPDATE_SCREENSHOTS=1 npm run test:e2e --prefix www -- editor-visual    # an intended change: rewrite the baselines
+FEEZAL_SCREENSHOT_OUT=/tmp/shots npm run test:e2e --prefix www -- editor-visual   # only take the pictures
+```
+
+After an intended change, look at the PNGs `git status` lists before committing them. On a failure the
+actual picture and a diff (changed pixels in magenta) are in
+`www/test-e2e/__screenshots__/__failed__/` (git-ignored; CI uploads it as the artifact
+`editor-visual-failed`). The baselines are made with the pinned Playwright chromium on Linux; the
+comparison tolerates anti-aliasing noise (the `TOLERANCE` constant in the test), not moved edges.
+A change to the editor's look ships with its refreshed baselines in the same commit.
+
 The browser matrix defaults to chromium; `FEEZAL_TEST_BROWSERS=chromium,firefox,webkit`
 runs all three (CI does). Binaries come from `npx playwright install <browser>`.
 On WSL chromium additionally needs `libnss3` + `libnspr4` — see the note at the

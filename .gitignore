@@ -13,4 +13,5 @@
 /www/coverage-e2e-raw
 /coverage
 /www/.vitest-attachments
+/www/test-e2e/__screenshots__/__failed__
 .claude/settings.local.json
