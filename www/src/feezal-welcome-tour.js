@@ -301,7 +301,7 @@ class FeezalWelcomeTour extends LitElement {
             line-height: 1.5;
             pointer-events: auto;
         }
-        .card h3 { margin: 0 0 var(--fz-ed-space-2); font-size: 15px; font-weight: 600; }
+        .card h3 { margin: 0 0 var(--fz-ed-space-2); font-size: var(--fz-ed-font-xl); font-weight: 600; }
         .card p { margin: 0 0 var(--fz-ed-space-3); white-space: pre-line; }
         .waiting {
             font-size: var(--fz-ed-font-sm);
@@ -326,11 +326,11 @@ class FeezalWelcomeTour extends LitElement {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: var(--fz-ed-space-3);
             width: 100%;
             box-sizing: border-box;
             margin: 0 0 var(--fz-ed-space-3);
-            padding: var(--fz-ed-space-2) 10px;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3);
             border: 1px dashed var(--sl-color-primary-400, #38bdf8);
             border-radius: var(--fz-ed-radius-md);
             background: color-mix(in srgb, var(--sl-color-primary-500, #0ea5e9) 10%, transparent);
@@ -354,8 +354,8 @@ class FeezalWelcomeTour extends LitElement {
         /* U73 fork choices + discovery bail-out */
         .fork { display: flex; flex-direction: column; gap: var(--fz-ed-space-2); margin: 0 0 var(--fz-ed-space-3); }
         .fork-choice {
-            display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
-            padding: 10px var(--fz-ed-space-3); text-align: left; cursor: pointer;
+            display: flex; flex-direction: column; align-items: flex-start; gap: var(--fz-ed-space-1);
+            padding: var(--fz-ed-space-3) var(--fz-ed-space-3); text-align: left; cursor: pointer;
             border: 1px solid var(--sl-color-primary-400, #38bdf8); border-radius: var(--fz-ed-radius-lg);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
         }

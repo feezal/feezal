@@ -127,7 +127,7 @@ class FeezalGenerateDialog extends LitElement {
         .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--fz-ed-space-4); padding: var(--fz-ed-space-2) 0; }
         .tile {
             display: flex; flex-direction: column; gap: var(--fz-ed-space-2); align-items: flex-start;
-            padding: 22px 20px; border-radius: var(--fz-ed-radius-lg); cursor: pointer; text-align: left;
+            padding: var(--fz-ed-space-5) var(--fz-ed-space-5); border-radius: var(--fz-ed-radius-lg); cursor: pointer; text-align: left;
             border: 1px solid var(--feezal-tile-border, #e2e8f0);
             background: var(--feezal-tile-bg, #f8fafc);
             color: inherit; font: inherit;
@@ -139,26 +139,26 @@ class FeezalGenerateDialog extends LitElement {
         }
         .tile:active:not([disabled]) { transform: translateY(1px); }
         .tile[disabled] { opacity: .5; cursor: default; }
-        .tile .material-icons { font-size: 34px; color: var(--sl-color-primary-600, #0284c7); }
-        .tile .t-title { font-size: 17px; font-weight: 600; }
-        .tile .t-sub { font-size: 12.5px; opacity: .7; line-height: 1.35; }
+        .tile .material-icons { font-size: var(--fz-ed-icon-lg); color: var(--sl-color-primary-600, #0284c7); }
+        .tile .t-title { font-size: var(--fz-ed-icon-sm); font-weight: 600; }
+        .tile .t-sub { font-size: var(--fz-ed-font-md); opacity: .7; line-height: 1.35; }
         .tile .t-badge {
-            margin-top: var(--fz-ed-space-1); font-size: 10px; font-weight: 700; letter-spacing: .04em;
-            text-transform: uppercase; padding: var(--fz-ed-space-0) 7px; border-radius: var(--fz-ed-radius-lg);
+            margin-top: var(--fz-ed-space-1); font-size: var(--fz-ed-font-xs); font-weight: 700; letter-spacing: .04em;
+            text-transform: uppercase; padding: var(--fz-ed-space-0) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg);
             background: var(--feezal-badge-bg, #e2e8f0); color: var(--feezal-badge-fg, #64748b);
         }
 
         /* ── devices stage ──────────────────────────────────────────────── */
-        .dev-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+        .dev-head { display: flex; align-items: center; gap: var(--fz-ed-space-3); flex-wrap: wrap; margin-bottom: var(--fz-ed-space-3); }
         .dev-head sl-input { flex: 1; min-width: 160px; }
-        .dev-count { font-size: 12.5px; opacity: .7; margin-left: auto; white-space: nowrap; }
+        .dev-count { font-size: var(--fz-ed-font-md); opacity: .7; margin-left: auto; white-space: nowrap; }
 
         /* Fixed-height scroll area so the popup keeps its size while filtering
            (the loading / empty / list states all live inside it). */
-        .dev-body { height: 46vh; overflow-y: auto; margin: 0 -4px; padding: 0 var(--fz-ed-space-1); }
+        .dev-body { height: 46vh; overflow-y: auto; margin: 0 calc(-1 * var(--fz-ed-space-1)); padding: 0 var(--fz-ed-space-1); }
         /* no text selection: shift-click is range-select, not text-select. */
         .groups { user-select: none; -webkit-user-select: none; }
-        .hint { font-size: var(--fz-ed-font-xs); opacity: .55; padding: 1px var(--fz-ed-space-1) 6px; }
+        .hint { font-size: var(--fz-ed-font-xs); opacity: .55; padding: 1px var(--fz-ed-space-1) var(--fz-ed-space-2); }
         .hint b { font-weight: 700; opacity: .85; }
         .group-hd {
             display: flex; align-items: center; gap: var(--fz-ed-space-2); position: sticky; top: 0;
@@ -166,10 +166,10 @@ class FeezalGenerateDialog extends LitElement {
             font-size: var(--fz-ed-font-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
             opacity: .78; z-index: 1;
         }
-        .group-hd label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+        .group-hd label { display: inline-flex; align-items: center; gap: var(--fz-ed-space-2); cursor: pointer; }
         .group-hd .g-count { font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; }
         .row {
-            display: flex; align-items: center; gap: 9px; padding: 5px var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-md);
+            display: flex; align-items: center; gap: var(--fz-ed-space-2); padding: var(--fz-ed-space-1) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-md);
             font-size: var(--fz-ed-font-md); cursor: pointer;
         }
         .row:hover { background: var(--feezal-tile-hover, #eff6ff); }
@@ -177,7 +177,7 @@ class FeezalGenerateDialog extends LitElement {
         .row[data-gap]:hover { background: transparent; }
         .row .r-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .row .r-badge {
-            font-size: 10px; padding: 1px 6px; border-radius: var(--fz-ed-radius-lg); flex: 0 0 auto;
+            font-size: var(--fz-ed-font-xs); padding: 1px var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg); flex: 0 0 auto;
             background: var(--feezal-badge-bg, #e2e8f0); color: var(--feezal-badge-fg, #64748b);
         }
         .row .r-gap { font-size: var(--fz-ed-font-xs); color: var(--sl-color-warning-600, #d97706); flex: 0 0 auto; }
@@ -194,15 +194,15 @@ class FeezalGenerateDialog extends LitElement {
         /* U75: bulk action bar — appears while ≥1 review row is selected. */
         .bulk-bar {
             display: flex; align-items: center; gap: var(--fz-ed-space-2);
-            padding: 6px 10px; margin: var(--fz-ed-space-0) 0 var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg);
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3); margin: var(--fz-ed-space-0) 0 var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg);
             background: var(--feezal-tile-hover, #eff6ff);
             border: 1px solid var(--sl-color-primary-300, #7dd3fc);
-            font-size: 12.5px; position: sticky; top: 0; z-index: 3;
+            font-size: var(--fz-ed-font-md); position: sticky; top: 0; z-index: 3;
         }
         .bulk-bar .bulk-n { font-weight: 600; flex: 0 0 auto; }
         .bulk-bar .spacer { flex: 1; }
         .bulk-bar select.bulk-move {
-            font: inherit; font-size: var(--fz-ed-font-sm); padding: 3px 6px; border-radius: var(--fz-ed-radius-md);
+            font: inherit; font-size: var(--fz-ed-font-sm); padding: var(--fz-ed-space-1) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-md);
             background: var(--sl-input-background-color, #fff); color: var(--sl-input-color, inherit);
             border: 1px solid var(--sl-input-border-color, #d0d0d0);
         }
@@ -212,48 +212,48 @@ class FeezalGenerateDialog extends LitElement {
            removed. min-height (not a fixed height + overflow) is deliberate: the
            per-row icon picker opens an absolutely-positioned popup, which an
            overflow:auto scroll container would clip. */
-        .room-list { display: flex; flex-direction: column; gap: 6px; margin: var(--fz-ed-space-1) 0 10px;
+        .room-list { display: flex; flex-direction: column; gap: var(--fz-ed-space-2); margin: var(--fz-ed-space-1) 0 var(--fz-ed-space-3);
             min-height: 46vh; }
         .room-row {
             display: flex; align-items: center; gap: var(--fz-ed-space-2);
-            padding: var(--fz-ed-space-1) 6px; border-radius: var(--fz-ed-radius-lg);
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg);
             border: 1px solid var(--feezal-tile-border, #e2e8f0);
             background: var(--feezal-tile-bg, #f8fafc);
         }
         .room-row .spacer { flex: 1; }
         /* Room-review provenance badge (guessed / detected / area). */
         .room-row .r-badge {
-            font-size: 10px; padding: 1px 6px; border-radius: var(--fz-ed-radius-lg); flex: 0 0 auto;
+            font-size: var(--fz-ed-font-xs); padding: 1px var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg); flex: 0 0 auto;
             background: var(--feezal-badge-bg, #e2e8f0); color: var(--feezal-badge-fg, #64748b);
         }
         .room-row .r-badge.detected { background: var(--sl-color-primary-100, #e0f2fe); color: var(--sl-color-primary-700, #0369a1); }
         /* "area" = a trusted, verbatim source (HA suggested_area / device group). */
         .r-badge.area { background: var(--sl-color-success-100, #dcfce7); color: var(--sl-color-success-700, #15803d); }
-        .room-drag { cursor: grab; opacity: .5; font-size: 20px; user-select: none; }
+        .room-drag { cursor: grab; opacity: .5; font-size: var(--fz-ed-icon-md); user-select: none; }
         .room-drag:active { cursor: grabbing; }
         .room-icon { width: 132px; flex: 0 0 auto; }
         .room-name { width: 200px; flex: 0 0 auto; }
-        .room-empty { padding: var(--fz-ed-space-4); text-align: center; opacity: .6; font-size: 12.5px; }
+        .room-empty { padding: var(--fz-ed-space-4); text-align: center; opacity: .6; font-size: var(--fz-ed-font-md); }
         .room-add { display: flex; align-items: center; gap: var(--fz-ed-space-2); }
         .room-add sl-input { flex: 1; }
 
-        .empty { padding: 30px; text-align: center; opacity: .6; font-size: var(--fz-ed-font-md); }
+        .empty { padding: var(--fz-ed-space-6); text-align: center; opacity: .6; font-size: var(--fz-ed-font-md); }
         .loading { display: flex; align-items: center; gap: var(--fz-ed-space-3); padding: var(--fz-ed-space-5); font-size: var(--fz-ed-font-md); opacity: .8; }
 
         /* ── App setup stage (U69: axis + family only) ──────────────────── */
-        .app-setup { display: flex; flex-direction: column; gap: 14px; padding: 6px 0 var(--fz-ed-space-1); }
+        .app-setup { display: flex; flex-direction: column; gap: var(--fz-ed-space-4); padding: var(--fz-ed-space-2) 0 var(--fz-ed-space-1); }
         .setup-row { display: flex; align-items: center; gap: var(--fz-ed-space-3); }
         .setup-row.family-row { align-items: flex-start; }
         .setup-label { font-size: var(--fz-ed-font-sm); font-weight: 600; opacity: .7; width: 64px; flex: 0 0 auto; padding-top: var(--fz-ed-space-1); }
-        .setup-note { font-size: 12.5px; opacity: .75; margin-top: var(--fz-ed-space-0); display: flex; align-items: center; gap: var(--fz-ed-space-2); }
+        .setup-note { font-size: var(--fz-ed-font-md); opacity: .75; margin-top: var(--fz-ed-space-0); display: flex; align-items: center; gap: var(--fz-ed-space-2); }
         .retry-link { color: var(--sl-color-primary-600, #0284c7); cursor: pointer; text-decoration: underline; }
 
         /* U71: illustrated family picker — a thumbnail per family, selected one
            framed in the primary colour; families with no image fall back to a
            placeholder tile + the label. */
-        .fam-gallery { display: flex; flex-wrap: wrap; gap: 10px; flex: 1; }
+        .fam-gallery { display: flex; flex-wrap: wrap; gap: var(--fz-ed-space-3); flex: 1; }
         .fam-card {
-            display: flex; flex-direction: column; gap: 5px; width: 118px; padding: 6px;
+            display: flex; flex-direction: column; gap: var(--fz-ed-space-1); width: 118px; padding: var(--fz-ed-space-2);
             border: 2px solid transparent; border-radius: var(--fz-ed-radius-lg); cursor: pointer;
             background: var(--feezal-tile-bg, #f8fafc); color: inherit; font: inherit;
             transition: border-color .12s, background .12s;
@@ -265,7 +265,7 @@ class FeezalGenerateDialog extends LitElement {
             display: block; background: var(--feezal-badge-bg, #e2e8f0);
         }
         .fam-noshot { display: flex; align-items: center; justify-content: center; opacity: .45; }
-        .fam-noshot .material-icons { font-size: 30px; }
+        .fam-noshot .material-icons { font-size: var(--fz-ed-icon-lg); }
         .fam-name { font-size: var(--fz-ed-font-sm); font-weight: 600; text-align: center; }
         .fam-card.sel .fam-name { color: var(--sl-color-primary-700, #0369a1); }
 
@@ -273,16 +273,16 @@ class FeezalGenerateDialog extends LitElement {
         sl-dialog.newroom { --width: 340px; --sl-z-index-dialog: 20005; }
 
         /* ── App review stage ───────────────────────────────────────────── */
-        .review-hint { font-size: 12.5px; opacity: .75; margin: 0 0 10px; line-height: 1.45; }
-        .bucket { margin-bottom: 14px; }
+        .review-hint { font-size: var(--fz-ed-font-md); opacity: .75; margin: 0 0 var(--fz-ed-space-3); line-height: 1.45; }
+        .bucket { margin-bottom: var(--fz-ed-space-4); }
         .bucket-hd {
             display: flex; align-items: center; gap: var(--fz-ed-space-2); position: sticky; top: 0; z-index: 1;
-            background: var(--feezal-dialog-bg, #fff); padding: 6px var(--fz-ed-space-0) var(--fz-ed-space-1);
+            background: var(--feezal-dialog-bg, #fff); padding: var(--fz-ed-space-2) var(--fz-ed-space-0) var(--fz-ed-space-1);
         }
         .bucket-hd .material-icons { font-size: var(--fz-ed-icon-md); opacity: .7; }
         .bucket-hd sl-input { width: 220px; }
         .bucket-hd .r-badge {
-            font-size: 10px; padding: 1px 6px; border-radius: var(--fz-ed-radius-lg); flex: 0 0 auto;
+            font-size: var(--fz-ed-font-xs); padding: 1px var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg); flex: 0 0 auto;
             background: var(--feezal-badge-bg, #e2e8f0); color: var(--feezal-badge-fg, #64748b);
         }
         /* U77: a frequency-detected zone reads differently from a lexicon guess. */
@@ -297,41 +297,41 @@ class FeezalGenerateDialog extends LitElement {
 
         /* ── result stage ───────────────────────────────────────────────── */
         /* U80: new-site name prompt */
-        .newsite { display: flex; flex-direction: column; gap: 10px; padding: var(--fz-ed-space-2) 0; }
+        .newsite { display: flex; flex-direction: column; gap: var(--fz-ed-space-3); padding: var(--fz-ed-space-2) 0; }
         .newsite p { margin: 0; font-size: var(--fz-ed-font-md); }
         .newsite sl-input { width: 100%; }
-        .newsite-err { color: var(--sl-color-danger-600, #dc2626); font-size: 12.5px; }
+        .newsite-err { color: var(--sl-color-danger-600, #dc2626); font-size: var(--fz-ed-font-md); }
         .newsite-hint { font-size: var(--fz-ed-font-sm); opacity: .7; }
 
-        .result-ok { display: flex; align-items: center; gap: 10px; font-size: 15px; margin: 6px 0 14px; }
-        .result-ok .material-icons { color: var(--sl-color-success-600, #16a34a); font-size: 26px; }
+        .result-ok { display: flex; align-items: center; gap: var(--fz-ed-space-3); font-size: var(--fz-ed-font-xl); margin: var(--fz-ed-space-2) 0 var(--fz-ed-space-4); }
+        .result-ok .material-icons { color: var(--sl-color-success-600, #16a34a); font-size: var(--fz-ed-icon-lg); }
         /* U80: prominent viewer link on the result screen */
-        .viewer-cta { margin: var(--fz-ed-space-1) 0 6px; }
+        .viewer-cta { margin: var(--fz-ed-space-1) 0 var(--fz-ed-space-2); }
         .viewer-link {
             display: inline-flex; align-items: center; gap: var(--fz-ed-space-2);
-            padding: 10px var(--fz-ed-space-4); border-radius: var(--fz-ed-radius-lg); text-decoration: none; font-weight: 600;
+            padding: var(--fz-ed-space-3) var(--fz-ed-space-4); border-radius: var(--fz-ed-radius-lg); text-decoration: none; font-weight: 600;
             background: var(--sl-color-primary-600, #0284c7); color: #fff;
         }
         .viewer-link:hover { background: var(--sl-color-primary-500, #0ea5e9); }
-        .viewer-link .material-icons { font-size: 18px; }
+        .viewer-link .material-icons { font-size: var(--fz-ed-icon-md); }
         /* U80: the viewer link stays disabled until the initial deploy lands. */
         .viewer-link.disabled {
             background: var(--feezal-badge-bg, #e5e7eb); color: var(--secondary-text-color, #6b7280);
             cursor: default; pointer-events: none;
         }
-        .viewer-link.disabled sl-spinner { font-size: 15px; --track-width: 2px; }
+        .viewer-link.disabled sl-spinner { font-size: var(--fz-ed-font-xl); --track-width: 2px; }
         .viewer-hint { font-size: var(--fz-ed-font-sm); opacity: .7; margin: var(--fz-ed-space-2) 0 0; }
         /* U80: deferred-flow progress checklist on the result screen. */
-        .gen-progress { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 14px; }
-        .gp-step { display: flex; align-items: center; gap: 10px; font-size: var(--fz-ed-font-lg); }
-        .gp-step sl-spinner { font-size: 18px; --track-width: 2px; }
+        .gen-progress { display: flex; flex-direction: column; gap: var(--fz-ed-space-3); margin: var(--fz-ed-space-2) 0 var(--fz-ed-space-4); }
+        .gp-step { display: flex; align-items: center; gap: var(--fz-ed-space-3); font-size: var(--fz-ed-font-lg); }
+        .gp-step sl-spinner { font-size: var(--fz-ed-icon-md); --track-width: 2px; }
         .gp-step .material-icons { font-size: var(--fz-ed-icon-md); }
         .gp-step.done .material-icons { color: var(--sl-color-success-600, #16a34a); }
         .gp-step.pending { opacity: .5; }
         .gp-step.pending .material-icons { color: var(--secondary-text-color, #9ca3af); }
-        .skip-block { margin-top: 10px; font-size: var(--fz-ed-font-md); }
+        .skip-block { margin-top: var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); }
         .skip-block h4 { margin: 0 0 var(--fz-ed-space-1); font-size: var(--fz-ed-font-sm); text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
-        .skip-block ul { margin: 0; padding-left: 18px; opacity: .85; }
+        .skip-block ul { margin: 0; padding-left: var(--fz-ed-space-4); opacity: .85; }
 
         .footer { display: flex; gap: var(--fz-ed-space-2); justify-content: flex-end; }
         .footer .spacer { flex: 1; }
@@ -354,16 +354,16 @@ class FeezalGenerateDialog extends LitElement {
            the row's checkbox is display-only — the whole row handles the click. */
         .row sl-checkbox, .group-hd sl-checkbox { flex: 0 0 auto; }
         .row sl-checkbox { pointer-events: none; }
-        .g-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+        .g-toggle { display: inline-flex; align-items: center; gap: var(--fz-ed-space-2); cursor: pointer; }
 
         /* ── Frigate URL row (shown when Frigate cameras were discovered) ── */
         .frigate-row {
-            display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-            margin: var(--fz-ed-space-1) 0 var(--fz-ed-space-2); padding: var(--fz-ed-space-2) 10px; border-radius: var(--fz-ed-radius-md);
+            display: flex; align-items: center; gap: var(--fz-ed-space-3); flex-wrap: wrap;
+            margin: var(--fz-ed-space-1) 0 var(--fz-ed-space-2); padding: var(--fz-ed-space-2) var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md);
             border: 1px solid var(--feezal-border, #e2e8f0);
             background: var(--feezal-bg-sub, #f8fafc);
         }
-        .frigate-icon { font-size: 18px; opacity: 0.7; flex: 0 0 auto; }
+        .frigate-icon { font-size: var(--fz-ed-icon-md); opacity: 0.7; flex: 0 0 auto; }
         .frigate-row sl-input { flex: 1 1 220px; min-width: 180px; }
         .frigate-hint { flex: 2 1 260px; font-size: var(--fz-ed-font-xs); opacity: 0.75; line-height: 1.4; }
     `];

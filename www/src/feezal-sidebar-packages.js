@@ -55,7 +55,7 @@ class FeezalSidebarPackages extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — matches the .ftab view tab bar
            left of the sidebar (same rule in the other sidebar panels). */
-        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-3); height: 39px; }
         /* height:100% on the panel itself is required — without it the slotted
            sl-tab-panel sizes to its content and part(base) can never scroll. */
         sl-tab-panel { height: 100%; }
@@ -68,28 +68,28 @@ class FeezalSidebarPackages extends LitElement {
             display: inline-block; white-space: nowrap; word-wrap: normal; direction: ltr;
             -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga';
         }
-        .searchbar { display: flex; align-items: center; gap: 6px; margin-bottom: var(--fz-ed-space-2); }
+        .searchbar { display: flex; align-items: center; gap: var(--fz-ed-space-2); margin-bottom: var(--fz-ed-space-2); }
         .searchbar .material-icons { font-size: var(--fz-ed-icon-sm); color: #aaa; flex-shrink: 0; }
-        .searchbar input { flex: 1; min-width: 0; padding: 6px var(--fz-ed-space-2); font: inherit; font-size: var(--fz-ed-font-sm); box-sizing: border-box;
+        .searchbar input { flex: 1; min-width: 0; padding: var(--fz-ed-space-2) var(--fz-ed-space-2); font: inherit; font-size: var(--fz-ed-font-sm); box-sizing: border-box;
             background: var(--feezal-bg-sub, #f5f5f5); color: var(--feezal-color, #333);
             border: 1px solid var(--feezal-border, #d0d0d0); border-radius: var(--fz-ed-radius-sm); outline: none; }
         .searchbar input:focus { border-color: var(--sl-color-primary-600, #0284c7); }
-        h4 { margin: var(--fz-ed-space-3) 0 6px; font-size: var(--fz-ed-font-xs); text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; }
-        .row { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--feezal-border, #e0e0e0); border-radius: var(--fz-ed-radius-md); margin-bottom: 5px; }
-        .row.member { margin-left: 14px; }
+        h4 { margin: var(--fz-ed-space-3) 0 var(--fz-ed-space-2); font-size: var(--fz-ed-font-xs); text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; }
+        .row { display: flex; align-items: center; gap: var(--fz-ed-space-2); padding: var(--fz-ed-space-2); border: 1px solid var(--feezal-border, #e0e0e0); border-radius: var(--fz-ed-radius-md); margin-bottom: var(--fz-ed-space-1); }
+        .row.member { margin-left: var(--fz-ed-space-4); }
         .row .meta { flex: 1; min-width: 0; }
         .row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .row .name a { color: inherit; text-decoration: none; }
-        .row .sub { font-size: 10px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .chip { flex: 0 0 auto; font-size: 9px; padding: 1px 5px; border-radius: var(--fz-ed-radius-lg); background: rgba(2,132,199,0.16); color: var(--sl-color-primary-700, #0369a1); }
-        .badge { flex: 0 0 auto; font-size: 10px; color: var(--sl-color-warning-700, #b45309); }
+        .row .sub { font-size: var(--fz-ed-font-xs); opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .chip { flex: 0 0 auto; font-size: var(--fz-ed-font-xs); padding: 1px var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-lg); background: rgba(2,132,199,0.16); color: var(--sl-color-primary-700, #0369a1); }
+        .badge { flex: 0 0 auto; font-size: var(--fz-ed-font-xs); color: var(--sl-color-warning-700, #b45309); }
         .hint { opacity: 0.6; font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) var(--fz-ed-space-0); line-height: 1.4; }
-        .error { color: var(--sl-color-danger-600, #d32f2f); font-size: var(--fz-ed-font-xs); margin: 6px 0; }
+        .error { color: var(--sl-color-danger-600, #d32f2f); font-size: var(--fz-ed-font-xs); margin: var(--fz-ed-space-2) 0; }
         .reload { display: flex; align-items: center; gap: var(--fz-ed-space-2); background: rgba(2,132,199,0.12); border: 1px solid rgba(2,132,199,0.4);
-            border-radius: var(--fz-ed-radius-md); padding: 6px var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0; font-size: var(--fz-ed-font-xs); }
+            border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2) var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0; font-size: var(--fz-ed-font-xs); }
         .reload .spacer { flex: 1; }
         pre.out { background: rgba(127,127,127,0.10); border: 1px solid var(--feezal-border, rgba(127,127,127,0.28)); border-radius: var(--fz-ed-radius-md);
-            padding: 6px var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0 0; font-size: 10px; max-height: 160px; overflow: auto; white-space: pre-wrap; }
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0 0; font-size: var(--fz-ed-font-xs); max-height: 160px; overflow: auto; white-space: pre-wrap; }
         .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;
             border-radius: 50%; animation: feezal-spin 0.7s linear infinite; }
         @keyframes feezal-spin { to { transform: rotate(360deg); } }

@@ -46,7 +46,7 @@ class FeezalIconInput extends LitElement {
             -webkit-font-smoothing: antialiased;
         }
         .icon-wrap { position: relative; }
-        .icon-wrap sl-input feezal-icon[slot=prefix] { font-size: 18px; opacity: 0.85; }
+        .icon-wrap sl-input feezal-icon[slot=prefix] { font-size: var(--fz-ed-icon-md); opacity: 0.85; }
         /* Same dark theming as the attribute inspector applies to its own
            sl-inputs — ::part rules don't cross shadow roots, so repeat them
            here (otherwise the field goes white on focus in dark mode). */
@@ -67,20 +67,20 @@ class FeezalIconInput extends LitElement {
            edge to the field instead so it grows leftwards, not off-screen. */
         .icon-pop.align-right { left: auto; right: 0; }
         .icon-sets {
-            display: flex; flex-wrap: wrap; gap: var(--fz-ed-space-1); padding: 6px 6px var(--fz-ed-space-1);
+            display: flex; flex-wrap: wrap; gap: var(--fz-ed-space-1); padding: var(--fz-ed-space-2) var(--fz-ed-space-2) var(--fz-ed-space-1);
             border-bottom: 1px solid var(--feezal-border, #eee);
         }
         .icon-grid {
-            padding: 6px; overflow-y: auto;
+            padding: var(--fz-ed-space-2); overflow-y: auto;
             display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--fz-ed-space-0);
         }
         .icon-set-header {
-            grid-column: 1 / -1; font-size: 10px; text-transform: uppercase;
+            grid-column: 1 / -1; font-size: var(--fz-ed-icon-sm); text-transform: uppercase;
             letter-spacing: 0.06em; opacity: 0.55; padding: var(--fz-ed-space-1) var(--fz-ed-space-0) 1px;
             color: var(--feezal-color, #333);
         }
         .icon-empty {
-            padding: 10px var(--fz-ed-space-2); font-size: 12px; opacity: 0.55; font-style: italic;
+            padding: var(--fz-ed-space-3) var(--fz-ed-space-2); font-size: var(--fz-ed-icon-sm); opacity: 0.55; font-style: italic;
             color: var(--feezal-color, #333);
         }
         .icon-tile {

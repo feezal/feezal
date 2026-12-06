@@ -41,23 +41,23 @@ class FeezalSidebarColorRanges extends LitElement {
 
     static styles = [feezalButtons, css`
         :host { display: block; padding: var(--fz-ed-space-3); }
-        .hint { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); margin-bottom: 10px; line-height: 1.5; }
+        .hint { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); margin-bottom: var(--fz-ed-space-3); line-height: 1.5; }
         .card {
             border: 1px solid var(--feezal-border, #ddd); border-radius: var(--fz-ed-radius-md);
             margin-bottom: var(--fz-ed-space-2); overflow: visible;
         }
-        .card-hdr { display: flex; align-items: center; gap: 6px; padding: 6px var(--fz-ed-space-2); }
+        .card-hdr { display: flex; align-items: center; gap: var(--fz-ed-space-2); padding: var(--fz-ed-space-2) var(--fz-ed-space-2); }
         .card-name { font-size: var(--fz-ed-font-md); font-weight: 600; color: var(--feezal-color, #333); cursor: pointer; }
-        .card-type { font-size: 10px; color: var(--feezal-color, #999); text-transform: uppercase; letter-spacing: 0.05em; }
-        .card-usage { font-size: 10px; color: var(--feezal-color, #999); margin-left: auto; }
-        .strip { height: 10px; border-radius: var(--fz-ed-radius-sm); margin: 0 var(--fz-ed-space-2) 6px;
+        .card-type { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #999); text-transform: uppercase; letter-spacing: 0.05em; }
+        .card-usage { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #999); margin-left: auto; }
+        .strip { height: 10px; border-radius: var(--fz-ed-radius-sm); margin: 0 var(--fz-ed-space-2) var(--fz-ed-space-2);
             background-color: var(--feezal-bg-sub, #eee); }
         .rows { padding: 0 var(--fz-ed-space-2) var(--fz-ed-space-2); }
         .row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); }
         .row sl-input { flex: 1; min-width: 0; }
         .row sl-input.num { flex: 0 0 64px; }
         .row-label { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #777); flex: 0 0 auto; width: 64px; }
-        .space-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+        .space-row { display: flex; align-items: center; gap: var(--fz-ed-space-2); margin-bottom: var(--fz-ed-space-2); }
         .space-row sl-select { flex: 1; }
         .rename-input {
             font-size: var(--fz-ed-font-md); font-weight: 600; padding: 1px var(--fz-ed-space-1);
@@ -66,7 +66,7 @@ class FeezalSidebarColorRanges extends LitElement {
         }
         .create-form { border: 1px dashed var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2); margin-bottom: var(--fz-ed-space-2); }
         .create-form .row sl-select { flex: 1; }
-        .create-actions { display: flex; gap: 6px; margin-top: 6px; }
+        .create-actions { display: flex; gap: var(--fz-ed-space-2); margin-top: var(--fz-ed-space-2); }
         sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: var(--fz-ed-font-xs); }
         sl-input::part(base), sl-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }

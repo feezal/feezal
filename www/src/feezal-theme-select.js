@@ -133,11 +133,11 @@ class FeezalThemeSelect extends LitElement {
         .trigger-clear, .option-del { flex-shrink: 0; }
 
         :host { display: block; font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333); position: relative; }
-        .lbl { font-size: var(--fz-ed-font-sm); margin-bottom: 3px; color: var(--sl-input-label-color, inherit); }
+        .lbl { font-size: var(--fz-ed-font-sm); margin-bottom: var(--fz-ed-space-1); color: var(--sl-input-label-color, inherit); }
         .picker { position: relative; }
         .trigger {
             display: flex; align-items: center; gap: var(--fz-ed-space-2); width: 100%;
-            padding: 7px 10px; box-sizing: border-box; cursor: pointer;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3); box-sizing: border-box; cursor: pointer;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
             border: 1px solid var(--feezal-border, #d0d0d0); border-radius: var(--fz-ed-radius-lg);
             font: inherit; text-align: left;
@@ -148,7 +148,7 @@ class FeezalThemeSelect extends LitElement {
             box-shadow: 0 0 0 3px rgba(250,120,0,0.15);
         }
         .trigger-name { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .trigger-arrow { color: var(--feezal-color, #aaa); opacity: 0.5; font-size: 10px; flex-shrink: 0; margin-left: var(--fz-ed-space-0); }
+        .trigger-arrow { color: var(--feezal-color, #aaa); opacity: 0.5; font-size: var(--fz-ed-icon-md); flex-shrink: 0; margin-left: var(--fz-ed-space-0); }
         /* U57: compound swatch — everything sits INSIDE the two-tone chip:
            three big role dots, a divider rule, then a small accent dot. */
         .swatches { display: inline-flex; align-items: center; flex-shrink: 0; }
@@ -163,7 +163,7 @@ class FeezalThemeSelect extends LitElement {
             display: flex; align-items: center; justify-content: center; gap: var(--fz-ed-space-1);
             padding: 0 var(--fz-ed-space-1);
         }
-        .chip-dots { display: flex; align-items: center; gap: 3px; }
+        .chip-dots { display: flex; align-items: center; gap: var(--fz-ed-space-1); }
         .dot {
             width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
             box-shadow: 0 0 0 0.5px rgba(0,0,0,0.3);
@@ -183,8 +183,8 @@ class FeezalThemeSelect extends LitElement {
             max-height: 320px;
         }
         .option {
-            display: flex; align-items: center; gap: 10px;
-            padding: 10px var(--fz-ed-space-3); cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
+            display: flex; align-items: center; gap: var(--fz-ed-space-3);
+            padding: var(--fz-ed-space-3) var(--fz-ed-space-3); cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
             transition: background 0.1s;
         }
         .option + .option { border-top: 1px solid var(--feezal-border, #f0f0f0); }
@@ -319,7 +319,7 @@ class FeezalThemeSelect extends LitElement {
                     ${value && this.emptyOption != null ? html`
                         <button class="fz-btn icon small trigger-clear" title="Back to ${this.emptyOption}"
                             @click="${e => { e.stopPropagation(); this._select(''); }}"><span class="material-icons">close</span></button>` : ''}
-                    <span class="trigger-arrow">${this._open ? '▴' : '▾'}</span>
+                    <feezal-icon class="trigger-arrow" name="${this._open ? 'arrow_drop_up' : 'arrow_drop_down'}"></feezal-icon>
                 </button>
                 ${this._open ? html`
                     <div class="dropdown">

@@ -58,40 +58,40 @@ class FeezalSidebarDebug extends LitElement {
     };
 
     static styles = [feezalButtons, css`
-        :host { display: block; font-size: 12.5px; }
-        .empty { padding: 18px 10px; opacity: 0.6; text-align: center; line-height: 1.5; }
+        :host { display: block; font-size: var(--fz-ed-font-md); }
+        .empty { padding: var(--fz-ed-space-4) var(--fz-ed-space-3); opacity: 0.6; text-align: center; line-height: 1.5; }
         h4 {
-            margin: 0; padding: 9px 10px 5px; font-size: var(--fz-ed-font-xs); font-weight: 700;
+            margin: 0; padding: var(--fz-ed-space-2) var(--fz-ed-space-3) var(--fz-ed-space-1); font-size: var(--fz-ed-font-xs); font-weight: 700;
             text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6;
         }
         .row {
-            display: flex; align-items: baseline; gap: var(--fz-ed-space-2); padding: var(--fz-ed-space-1) 10px;
+            display: flex; align-items: baseline; gap: var(--fz-ed-space-2); padding: var(--fz-ed-space-1) var(--fz-ed-space-3);
             border-top: 1px solid var(--feezal-border, rgba(127, 127, 127, 0.22));
         }
         .topic {
             flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-            font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+            font-family: ui-monospace, Consolas, monospace; font-size: var(--fz-ed-font-sm);
         }
         .count { flex: 0 0 auto; opacity: 0.5; font-size: var(--fz-ed-font-xs); font-variant-numeric: tabular-nums; }
         .value {
-            padding: 0 10px 5px; margin: 0;
+            padding: 0 var(--fz-ed-space-3) var(--fz-ed-space-1); margin: 0;
             font-family: ui-monospace, Consolas, monospace; font-size: var(--fz-ed-font-xs); line-height: 1.45;
             white-space: pre-wrap; word-break: break-all; opacity: 0.85;
         }
         .value.waiting { opacity: 0.45; font-style: italic; font-family: inherit; }
-        .when { flex: 0 0 auto; opacity: 0.5; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+        .when { flex: 0 0 auto; opacity: 0.5; font-size: var(--fz-ed-font-xs); font-variant-numeric: tabular-nums; }
         .tail { max-height: 34vh; overflow-y: auto; }
-        .tail .row { gap: 6px; }
+        .tail .row { gap: var(--fz-ed-space-2); }
         .tail .dir { flex: 0 0 auto; font-weight: 700; opacity: 0.6; }
         .tail .dir.out { color: var(--sl-color-primary-600, #0284c7); }
-        .test { display: flex; gap: 6px; padding: 7px 10px 10px; }
+        .test { display: flex; gap: var(--fz-ed-space-2); padding: var(--fz-ed-space-2) var(--fz-ed-space-3) var(--fz-ed-space-3); }
         .test input {
-            flex: 1; min-width: 0; font: inherit; font-size: var(--fz-ed-font-sm); padding: var(--fz-ed-space-1) 7px;
+            flex: 1; min-width: 0; font: inherit; font-size: var(--fz-ed-font-sm); padding: var(--fz-ed-space-1) var(--fz-ed-space-2);
             border-radius: var(--fz-ed-radius-sm);
             border: 1px solid var(--feezal-border, #ccc);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
         }
-        .note { padding: var(--fz-ed-space-1) 10px 10px; font-size: var(--fz-ed-font-xs); opacity: 0.55; line-height: 1.4; }
+        .note { padding: var(--fz-ed-space-1) var(--fz-ed-space-3) var(--fz-ed-space-3); font-size: var(--fz-ed-font-xs); opacity: 0.55; line-height: 1.4; }
     `];
 
     constructor() {

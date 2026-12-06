@@ -19,10 +19,10 @@
  *     the number has to be lowered here, so the list only ever shrinks.
  *     Inline `style="…"` attributes are not counted.
  *
- * What is left in LEGACY_LITERALS are the values that are NOT on the scale
- * (6px, 10px, 5px, 3px, 10px/15px/12.5px type, …): replacing those moves
- * pixels, so it is done panel by panel with the visual regression set
- * (test-e2e/editor-visual.test.js), not in one sweep.
+ * LEGACY_LITERALS is empty since every panel was moved onto the scale (the
+ * off-scale 6px and 10px rounded up to 8 and 12, the rest to the nearest
+ * step). It stays as the place where a file would have to be listed, with a
+ * number that may only go down — there should be no reason to.
  */
 import {describe, it, expect} from 'vitest';
 import {readFileSync, readdirSync, statSync} from 'fs';
@@ -75,37 +75,8 @@ function literals(src) {
     return found;
 }
 
-// File → number of literal px values still in its stylesheets (2026-12).
-// Lower a number when a file is cleaned up; never raise one.
+// File → number of literal px values still in its stylesheets. Empty, and meant to stay so.
 const LEGACY_LITERALS = {
-    'feezal-ai-chat.js': 40,
-    'feezal-capacitor-dialog.js': 5,
-    'feezal-clippy.js': 2,
-    'feezal-connect-dialog.js': 9,
-    'feezal-connection-overlay.js': 6,
-    'feezal-export-dialog.js': 4,
-    'feezal-generate-dialog.js': 65,
-    'feezal-icon-input.js': 7,
-    'feezal-pwa-icon-dialog.js': 4,
-    'feezal-sidebar-assets.js': 26,
-    'feezal-sidebar-clients.js': 8,
-    'feezal-sidebar-color-ranges.js': 10,
-    'feezal-sidebar-debug.js': 19,
-    'feezal-sidebar-editor.js': 4,
-    'feezal-sidebar-history.js': 2,
-    'feezal-sidebar-inspector-attributes.js': 39,
-    'feezal-sidebar-inspector-conditions.js': 8,
-    'feezal-sidebar-inspector-styles.js': 12,
-    'feezal-sidebar-inspector.js': 10,
-    'feezal-sidebar-layers.js': 20,
-    'feezal-sidebar-packages.js': 16,
-    'feezal-sidebar-themes.js': 27,
-    'feezal-sidebar-viewer.js': 19,
-    'feezal-site-manager.js': 12,
-    'feezal-style-editor-background.js': 3,
-    'feezal-template-editor.js': 2,
-    'feezal-theme-select.js': 7,
-    'feezal-welcome-tour.js': 5,
 };
 
 describe('U116 — editor tokens never reach a dashboard', () => {

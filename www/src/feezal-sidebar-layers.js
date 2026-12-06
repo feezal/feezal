@@ -57,7 +57,7 @@ class FeezalSidebarLayers extends LitElement {
 
         :host {
             display: flex; flex-direction: column; height: 100%;
-            font-size: 12.5px; box-sizing: border-box;
+            font-size: var(--fz-ed-font-md); box-sizing: border-box;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
         }
         /* Same tab chrome as the inspector, so the two sidebar panels read as
@@ -74,16 +74,16 @@ class FeezalSidebarLayers extends LitElement {
         }
         .search { padding: var(--fz-ed-space-2); border-bottom: 1px solid var(--feezal-border, #e0e0e0); }
         .search input {
-            width: 100%; box-sizing: border-box; font: inherit; font-size: 12.5px;
-            padding: 5px var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-sm);
+            width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fz-ed-font-md);
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-sm);
             border: 1px solid var(--feezal-border, #ccc);
             background: var(--feezal-bg-sub, #fff); color: var(--feezal-color, #222);
         }
         .search input:focus { outline: none; border-color: var(--sl-color-primary-500, #0ea5e9); }
         .tree { flex: 1; min-height: 0; overflow-y: auto; }
         .view-row {
-            display: flex; align-items: center; gap: 6px;
-            padding: 6px 9px; cursor: pointer; user-select: none;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2);
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-2); cursor: pointer; user-select: none;
             font-weight: 600;
             background: var(--feezal-bg-sub, #f5f5f5);
             border-bottom: 1px solid var(--feezal-border, #e8e8e8);
@@ -95,13 +95,13 @@ class FeezalSidebarLayers extends LitElement {
             outline: 2px dashed var(--sl-color-primary-500, #0ea5e9);
             outline-offset: -2px;
         }
-        .caret { flex: 0 0 auto; width: 12px; font-size: 10px; opacity: 0.7; }
+        .caret { flex: 0 0 auto; font-size: var(--fz-ed-icon-sm); opacity: 0.7; }
         .view-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .badge { flex: 0 0 auto; font-size: 10.5px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+        .badge { flex: 0 0 auto; font-size: var(--fz-ed-font-xs); opacity: 0.6; font-variant-numeric: tabular-nums; }
         ul { list-style: none; margin: 0; padding: 0; }
         li {
-            display: flex; align-items: center; gap: 7px;
-            padding: 5px 9px 5px 20px; cursor: pointer;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2);
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2) var(--fz-ed-space-1) var(--fz-ed-space-5); cursor: pointer;
             border-left: 3px solid transparent; user-select: none;
         }
         li:hover { background: var(--feezal-btn-hover, rgba(127,127,127,0.12)); }
@@ -130,7 +130,7 @@ class FeezalSidebarLayers extends LitElement {
            code token so it is not mistaken for the label. */
         .fid {
             flex: 0 1 auto; max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--fz-ed-font-xs);
             padding: 0 var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-sm);
             background: color-mix(in srgb, var(--feezal-color, #333) 10%, transparent);
             opacity: 0.85;
@@ -140,7 +140,7 @@ class FeezalSidebarLayers extends LitElement {
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl;
         }
         .lock:hover, .lock.on { opacity: 0.9; }
-        .hint { padding: 6px 10px; opacity: 0.6; font-size: var(--fz-ed-font-xs); line-height: 1.4; }
+        .hint { padding: var(--fz-ed-space-2) var(--fz-ed-space-3); opacity: 0.6; font-size: var(--fz-ed-font-xs); line-height: 1.4; }
 
         /* ── context menu (same look as the canvas one) ────────────────────── */
         .ctx {
@@ -150,12 +150,12 @@ class FeezalSidebarLayers extends LitElement {
             box-shadow: 0 4px 20px rgba(0,0,0,.25);
             font-weight: 400;
         }
-        .ctx-item { padding: 5px 14px; cursor: pointer; white-space: nowrap; }
+        .ctx-item { padding: var(--fz-ed-space-1) var(--fz-ed-space-4); cursor: pointer; white-space: nowrap; }
         .ctx-item:hover:not(.ctx-disabled) { background: var(--sl-color-primary-600, #0284c7); color: #fff; }
         .ctx-item.danger:hover { background: var(--feezal-ctx-danger, #c62828); color: #fff; }
         .ctx-item.ctx-disabled { opacity: 0.4; cursor: default; }
-        .ctx-item.has-sub { position: relative; display: flex; align-items: center; gap: 10px; }
-        .ctx-arrow { margin-left: auto; font-size: 9px; opacity: 0.7; }
+        .ctx-item.has-sub { position: relative; display: flex; align-items: center; gap: var(--fz-ed-space-3); }
+        .ctx-arrow { margin-left: auto; font-size: var(--fz-ed-icon-sm); opacity: 0.7; }
         .ctx-sep { height: 1px; margin: var(--fz-ed-space-1) 0; background: var(--feezal-border, #e0e0e0); }
         /* The flyout is fixed-positioned by _positionSub(), which flips it left
            and caps its height against the viewport (a site can have any number
@@ -650,7 +650,7 @@ class FeezalSidebarLayers extends LitElement {
                     <div class="ctx-item has-sub"
                         @mouseenter="${() => this._openSub('copy')}"
                         @mouseleave="${() => this._scheduleSubClose()}">
-                        Copy to view… <span class="ctx-arrow">▶</span>
+                        Copy to view… <feezal-icon class="ctx-arrow" name="chevron_right"></feezal-icon>
                         ${m.sub === 'copy' ? html`
                             <div class="ctx-sub"
                                 @mouseenter="${() => this._clearSubTimer()}"
@@ -662,7 +662,7 @@ class FeezalSidebarLayers extends LitElement {
                     <div class="ctx-item has-sub"
                         @mouseenter="${() => this._openSub('move')}"
                         @mouseleave="${() => this._scheduleSubClose()}">
-                        Move to view… <span class="ctx-arrow">▶</span>
+                        Move to view… <feezal-icon class="ctx-arrow" name="chevron_right"></feezal-icon>
                         ${m.sub === 'move' ? html`
                             <div class="ctx-sub"
                                 @mouseenter="${() => this._clearSubTimer()}"
@@ -731,7 +731,7 @@ class FeezalSidebarLayers extends LitElement {
                                 @contextmenu="${e => this._onViewContext(e, node)}"
                                 @dragover="${e => this._onViewDragOver(e, node)}"
                                 @drop="${e => this._onViewDrop(e, node)}">
-                                <span class="caret">${node.open ? '▾' : '▸'}</span>
+                                <feezal-icon class="caret" name="${node.open ? 'expand_more' : 'chevron_right'}"></feezal-icon>
                                 <span class="view-name" title="${node.name}">${node.name}</span>
                                 <span class="badge">${node.elements.length}</span>
                             </div>

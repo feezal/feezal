@@ -21,14 +21,14 @@ export const clippyEnabled = () => localStorage.getItem('feezal-clippy') === 'tr
 export const clippyStyles = css`
     .clippy {
         display: flex; align-items: flex-end; justify-content: flex-end; gap: var(--fz-ed-space-2);
-        margin-top: 18px; pointer-events: none; user-select: none;
+        margin-top: var(--fz-ed-space-4); pointer-events: none; user-select: none;
     }
     .clippy-bubble {
         max-width: 190px;
         background: var(--feezal-clippy-bg, #fffbe6);
         color: var(--feezal-clippy-fg, #333);
         border: 1px solid var(--feezal-clippy-border, #e3d9a0);
-        border-radius: var(--fz-ed-radius-lg); padding: var(--fz-ed-space-2) 10px;
+        border-radius: var(--fz-ed-radius-lg); padding: var(--fz-ed-space-2) var(--fz-ed-space-3);
         font-size: var(--fz-ed-font-sm); line-height: 1.35; box-shadow: 0 3px 10px rgba(0,0,0,0.18);
         position: relative;
     }

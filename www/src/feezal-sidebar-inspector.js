@@ -112,7 +112,7 @@ class FeezalSidebarInspector extends LitElement {
         }
         .ctx-item {
             position: relative;
-            padding: 6px var(--fz-ed-space-3) 6px 28px;
+            padding: 0 var(--fz-ed-space-3) 0 var(--fz-ed-space-6); min-height: var(--fz-ed-row-height); box-sizing: border-box;
             cursor: pointer;
             display: flex; align-items: center; gap: var(--fz-ed-space-4);
             white-space: nowrap;
@@ -122,7 +122,7 @@ class FeezalSidebarInspector extends LitElement {
         .ctx-disabled { opacity: 0.4; pointer-events: none; }
         .ctx-sep { height: 1px; background: var(--feezal-border, #ddd); margin: var(--fz-ed-space-1) 0; }
         .ctx-kbd { font-size: var(--fz-ed-font-xs); opacity: 0.65; font-family: monospace; margin-left: auto; }
-        .ctx-arrow { font-size: 10px; opacity: 0.6; margin-left: auto; }
+        .ctx-arrow { font-size: var(--fz-ed-icon-sm); opacity: 0.6; margin-left: auto; }
         .ctx-sub {
             position: absolute; left: calc(100% - 2px); top: -4px;
             background: var(--feezal-bg, #fff);
@@ -148,12 +148,12 @@ class FeezalSidebarInspector extends LitElement {
         .shortcuts-modal {
             background: var(--feezal-bg, #fff); border: 1px solid var(--feezal-border, #ccc);
             border-radius: var(--fz-ed-radius-lg); box-shadow: 0 8px 40px rgba(0,0,0,0.35);
-            padding: 20px var(--fz-ed-space-5); min-width: 340px; max-width: 480px;
+            padding: var(--fz-ed-space-5) var(--fz-ed-space-5); min-width: 340px; max-width: 480px;
             color: var(--feezal-color, #333); position: relative;
         }
-        .shortcuts-modal h3 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
+        .shortcuts-modal h3 { margin: 0 0 var(--fz-ed-space-4); font-size: var(--fz-ed-font-xl); font-weight: 600; }
         .shortcuts-modal table { border-collapse: collapse; width: 100%; font-size: var(--fz-ed-font-md); }
-        .shortcuts-modal td { padding: 5px var(--fz-ed-space-1); }
+        .shortcuts-modal td { padding: var(--fz-ed-space-1) var(--fz-ed-space-1); }
         .shortcuts-modal td:first-child { font-family: monospace; white-space: nowrap; min-width: 140px; opacity: 0.72; }
         .shortcuts-modal tr:not(:last-child) td { border-bottom: 1px solid var(--feezal-border, #eee); }
 
@@ -161,8 +161,8 @@ class FeezalSidebarInspector extends LitElement {
         .switch-toast {
             position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
             z-index: 20001; max-width: 560px;
-            padding: 9px var(--fz-ed-space-4); border-radius: var(--fz-ed-radius-lg); cursor: pointer;
-            font-size: 12.5px; line-height: 1.35;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-4); border-radius: var(--fz-ed-radius-lg); cursor: pointer;
+            font-size: var(--fz-ed-font-md); line-height: 1.35;
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
             border: 1px solid var(--sl-color-primary-400, #38bdf8);
             box-shadow: 0 6px 24px rgba(0,0,0,0.28);
@@ -372,7 +372,7 @@ class FeezalSidebarInspector extends LitElement {
                             <div class="ctx-item"
                                 @mouseenter="${() => this._openCtxSub('align')}"
                                 @mouseleave="${() => this._scheduleCtxSub(null)}">
-                                Align &amp; distribute… <span class="ctx-arrow">▶</span>
+                                Align &amp; distribute… <feezal-icon class="ctx-arrow" name="chevron_right"></feezal-icon>
                                 ${cm.subMenu === 'align' ? html`
                                     <div class="ctx-sub align-sub"
                                         @mouseenter="${() => this._clearCtxSub()}"
@@ -398,7 +398,7 @@ class FeezalSidebarInspector extends LitElement {
                         <div class="ctx-item"
                             @mouseenter="${() => this._openCtxSub('copy')}"
                             @mouseleave="${() => this._scheduleCtxSub(null)}">
-                            Copy to view… <span class="ctx-arrow">▶</span>
+                            Copy to view… <feezal-icon class="ctx-arrow" name="chevron_right"></feezal-icon>
                             ${cm.subMenu === 'copy' ? html`
                                 <div class="ctx-sub"
                                     @mouseenter="${() => this._clearCtxSub()}"
@@ -412,7 +412,7 @@ class FeezalSidebarInspector extends LitElement {
                         <div class="ctx-item"
                             @mouseenter="${() => this._openCtxSub('move')}"
                             @mouseleave="${() => this._scheduleCtxSub(null)}">
-                            Move to view… <span class="ctx-arrow">▶</span>
+                            Move to view… <feezal-icon class="ctx-arrow" name="chevron_right"></feezal-icon>
                             ${cm.subMenu === 'move' ? html`
                                 <div class="ctx-sub"
                                     @mouseenter="${() => this._clearCtxSub()}"
@@ -428,7 +428,7 @@ class FeezalSidebarInspector extends LitElement {
                             <div class="ctx-item"
                                 @mouseenter="${() => this._openCtxSub('switch')}"
                                 @mouseleave="${() => this._scheduleCtxSub(null)}">
-                                Switch family… <span class="ctx-arrow">▶</span>
+                                Switch family… <feezal-icon class="ctx-arrow" name="chevron_right"></feezal-icon>
                                 ${cm.subMenu === 'switch' ? html`
                                     <div class="ctx-sub"
                                         @mouseenter="${() => this._clearCtxSub()}"

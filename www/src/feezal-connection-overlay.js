@@ -143,7 +143,7 @@ class FeezalConnectionOverlay extends LitElement {
         .banner {
             position: absolute; top: 0; left: 0; right: 0;
             display: flex; align-items: center; justify-content: center; gap: var(--fz-ed-space-2);
-            padding: 6px var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); font-weight: 600;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); font-weight: 600;
             color: #fff; background: var(--error-color);
             box-shadow: 0 1px 6px rgba(0,0,0,0.3); pointer-events: auto;
         }
@@ -164,13 +164,13 @@ class FeezalConnectionOverlay extends LitElement {
         .modal {
             background: var(--feezal-bg, #fff);
             color: var(--feezal-color, #1d1d1f);
-            border-radius: var(--fz-ed-radius-lg); padding: var(--fz-ed-space-5) 28px; max-width: 420px; width: calc(100% - 48px);
+            border-radius: var(--fz-ed-radius-lg); padding: var(--fz-ed-space-5) var(--fz-ed-space-6); max-width: 420px; width: calc(100% - 48px);
             box-shadow: 0 12px 48px rgba(0,0,0,0.4); text-align: center;
         }
-        .modal h2 { margin: 0 0 6px; font-size: 18px; }
+        .modal h2 { margin: 0 0 var(--fz-ed-space-2); font-size: var(--fz-ed-icon-md); }
         .modal .status { font-size: var(--fz-ed-font-md); opacity: 0.8; margin: 0 0 var(--fz-ed-space-1); }
-        .modal .safe { font-size: var(--fz-ed-font-sm); opacity: 0.65; margin: 0 0 18px; }
-        .actions { display: flex; gap: 10px; justify-content: center; }
+        .modal .safe { font-size: var(--fz-ed-font-sm); opacity: 0.65; margin: 0 0 var(--fz-ed-space-4); }
+        .actions { display: flex; gap: var(--fz-ed-space-3); justify-content: center; }
         .toast {
             position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
             padding: var(--fz-ed-space-2) var(--fz-ed-space-4); font-size: var(--fz-ed-font-md); font-weight: 600; color: #fff;

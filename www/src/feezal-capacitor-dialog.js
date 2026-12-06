@@ -43,7 +43,7 @@ class FeezalCapacitorDialog extends LitElement {
 
     static styles = [feezalDialogChrome, css`
         sl-dialog { --width: 420px; --sl-z-index-dialog: ${FEEZAL_Z.dialog}; }
-        sl-input { margin-top: 10px; }
+        sl-input { margin-top: var(--fz-ed-space-3); }
         /* Same idiom as the sidebars: pin the input parts to the feezal vars so
            Shoelace's (unthemed) hover/focus state tokens never flash white. */
         sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); }
@@ -57,11 +57,11 @@ class FeezalCapacitorDialog extends LitElement {
            (No :host-context() here — Chromium dropped support for it. And
            [variant="default"], not :not([variant]) — Shoelace reflects the
            default variant onto the attribute.) */
-        .icon-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+        .icon-row { display: flex; align-items: center; gap: var(--fz-ed-space-3); margin-top: var(--fz-ed-space-4); }
         .icon-row img { width: 44px; height: 44px; border-radius: var(--fz-ed-radius-lg); border: 1px solid var(--feezal-border, #ddd); background: #fff; }
-        .icon-row .hint { font-size: 12px; color: var(--feezal-color, #666); line-height: 1.4; }
+        .icon-row .hint { font-size: var(--fz-ed-icon-sm); color: var(--feezal-color, #666); line-height: 1.4; }
         .warn {
-            margin-top: var(--fz-ed-space-3); padding: var(--fz-ed-space-2) 10px; border-radius: var(--fz-ed-radius-md); font-size: var(--fz-ed-font-sm); line-height: 1.5;
+            margin-top: var(--fz-ed-space-3); padding: var(--fz-ed-space-2) var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md); font-size: var(--fz-ed-font-sm); line-height: 1.5;
             background: rgba(180, 83, 9, 0.12); border: 1px solid rgba(180, 83, 9, 0.4);
             color: var(--sl-color-warning-700, #b45309);
         }

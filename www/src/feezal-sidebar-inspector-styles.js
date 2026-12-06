@@ -137,7 +137,7 @@ class FeezalSidebarInspectorStyles extends LitElement {
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
 
         /* ── Add custom CSS property ───────────────────────────────── */
-        .add-prop-wrap { position: relative; margin-top: 10px; border-top: 1px solid var(--feezal-border, #ddd); padding-top: 10px; }
+        .add-prop-wrap { position: relative; margin-top: var(--fz-ed-space-3); border-top: 1px solid var(--feezal-border, #ddd); padding-top: var(--fz-ed-space-3); }
         .add-prop-wrap sl-input::part(base) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); }
         .add-prop-wrap sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
         .add-prop-wrap sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: var(--fz-ed-font-xs); }
@@ -149,7 +149,7 @@ class FeezalSidebarInspectorStyles extends LitElement {
             max-height: 160px; overflow-y: auto; font-size: var(--fz-ed-font-sm); font-family: monospace;
         }
         .prop-list li {
-            padding: var(--fz-ed-space-1) 10px; cursor: pointer;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-3); cursor: pointer;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             color: var(--feezal-color, #333);
         }
@@ -166,7 +166,7 @@ class FeezalSidebarInspectorStyles extends LitElement {
             max-height: 180px; overflow-y: auto; font-size: var(--fz-ed-font-sm); font-family: monospace;
         }
         .var-list li {
-            padding: var(--fz-ed-space-1) 10px; cursor: pointer;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-3); cursor: pointer;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             color: var(--feezal-color, #333);
         }
@@ -176,9 +176,9 @@ class FeezalSidebarInspectorStyles extends LitElement {
 
         /* ── Remove (×) button on custom properties ───────────────── */        .custom-sep {
             flex-basis: 100%;
-            margin-top: 10px;
+            margin-top: var(--fz-ed-space-3);
             border-top: 1px solid var(--feezal-border, #ddd);
-            padding-top: 6px;
+            padding-top: var(--fz-ed-space-2);
         }        
         /* Mixed state (multi-select, values differ across selection) */
         .field.mixed sl-input::part(base),
@@ -188,27 +188,27 @@ class FeezalSidebarInspectorStyles extends LitElement {
         .mode-row { display: flex; margin: var(--fz-ed-space-0) 0 var(--fz-ed-space-1); }
         .bind-block {
             border-left: 2px solid var(--sl-color-primary-600, #0284c7);
-            padding: var(--fz-ed-space-1) 0 var(--fz-ed-space-0) var(--fz-ed-space-2); margin-bottom: 6px;
+            padding: var(--fz-ed-space-1) 0 var(--fz-ed-space-0) var(--fz-ed-space-2); margin-bottom: var(--fz-ed-space-2);
             display: flex; flex-direction: column; gap: var(--fz-ed-space-1);
         }
         .bind-block feezal-topic-input, .bind-block sl-input, .bind-block sl-select { width: 100%; }
         .range-strip {
             display: inline-block; width: 42px; height: 10px; border-radius: var(--fz-ed-radius-xs);
-            vertical-align: middle; margin-right: 6px;
+            vertical-align: middle; margin-right: var(--fz-ed-space-2);
             background-color: var(--feezal-bg-sub, #eee);
         }
 
         /* ── N34: custom style-group editor host ───────────────────── */
         .group-field { margin-top: var(--fz-ed-space-1); }
         .group-label {
-            font-size: var(--sl-input-label-font-size-small, 13px);
+            font-size: var(--fz-ed-font-md);
             color: var(--sl-input-label-color, inherit);
             margin-bottom: var(--fz-ed-space-1);
         }
 
         /* ── Classes selector ───────────────────────────────────────── */
-        .classes-wrap { margin-top: 10px; border-top: 1px solid var(--feezal-border, #ddd); padding-top: 10px; }
-        .classes-header { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #666); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+        .classes-wrap { margin-top: var(--fz-ed-space-3); border-top: 1px solid var(--feezal-border, #ddd); padding-top: var(--fz-ed-space-3); }
+        .classes-header { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #666); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: var(--fz-ed-space-2); }
         .classes-wrap sl-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
         /* Fix dark-mode badge contrast: override Shoelace neutral tokens with explicit feezal vars */
         .classes-wrap sl-select::part(tag) { background: rgba(2,132,199,0.18); border-color: rgba(2,132,199,0.45); }

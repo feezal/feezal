@@ -113,8 +113,8 @@ class FeezalStyleEditorBackground extends LitElement {
         :host { display: block; font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333); }
         .modes { display: flex; margin-bottom: var(--fz-ed-space-2); }
         .modes .fz-btn { flex: 1; }
-        .mixed-note { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #999); opacity: 0.7; margin-bottom: 6px; }
-        .row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: 6px; }
+        .mixed-note { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #999); opacity: 0.7; margin-bottom: var(--fz-ed-space-2); }
+        .row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-2); }
         .row > sl-input, .row > sl-select { flex: 1; min-width: 0; }
         .row label { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #666); flex-shrink: 0; }
         /* U66: alpha-capable swatch (sl-color-picker) */
@@ -175,7 +175,7 @@ class FeezalStyleEditorBackground extends LitElement {
         .var-ac-item:hover, .var-ac-item.active { background: var(--sl-color-primary-500, #0ea5e9); color: #fff; }
         .preview {
             height: 28px; border-radius: var(--fz-ed-radius-sm); border: 1px solid var(--feezal-border, #ccc);
-            margin-bottom: 6px;
+            margin-bottom: var(--fz-ed-space-2);
         }
     `];
 

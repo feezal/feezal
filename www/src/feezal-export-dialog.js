@@ -55,14 +55,14 @@ class FeezalExportDialog extends LitElement {
         .totals b { font-size: var(--fz-ed-font-xl); }
         .totals .est { font-size: var(--fz-ed-font-xs); opacity: 0.6; }
         .rows {
-            margin-top: 10px; display: flex; flex-direction: column; gap: 7px;
+            margin-top: var(--fz-ed-space-3); display: flex; flex-direction: column; gap: var(--fz-ed-space-2);
             /* Scroll the list rather than growing the dialog past the viewport
                when a site pulls in many packages. */
             max-height: 46vh; overflow-y: auto; padding-right: var(--fz-ed-space-1);
         }
         .row { font-size: var(--fz-ed-font-sm); }
         .row .line {
-            display: flex; justify-content: space-between; gap: 10px;
+            display: flex; justify-content: space-between; gap: var(--fz-ed-space-3);
             margin-bottom: var(--fz-ed-space-0);
         }
         .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -79,7 +79,7 @@ class FeezalExportDialog extends LitElement {
         .row.top .bar > div { background: var(--sl-color-primary-600, #0284c7); }
         .row.top .name { font-weight: 600; }
         .warn {
-            padding: var(--fz-ed-space-2) 10px; border-radius: var(--fz-ed-radius-md); font-size: var(--fz-ed-font-sm); line-height: 1.5;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md); font-size: var(--fz-ed-font-sm); line-height: 1.5;
             background: rgba(180, 83, 9, 0.12); border: 1px solid rgba(180, 83, 9, 0.4);
             color: var(--sl-color-warning-700, #b45309);
         }

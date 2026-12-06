@@ -56,15 +56,15 @@ class FeezalConnectDialog extends LitElement {
             --sl-input-height-medium: 2.6rem;
             --sl-input-font-size-medium: 1rem;
         }
-        .intro { font-size: 15px; line-height: 1.5; margin: 0 0 18px; color: var(--feezal-color, #333); }
+        .intro { font-size: var(--fz-ed-font-xl); line-height: 1.5; margin: 0 0 var(--fz-ed-space-4); color: var(--feezal-color, #333); }
         .section { font-size: var(--fz-ed-font-sm); text-transform: uppercase; letter-spacing: .05em;
-            opacity: .6; margin: 18px 0 var(--fz-ed-space-2); }
+            opacity: .6; margin: var(--fz-ed-space-4) 0 var(--fz-ed-space-2); }
         .section .muted { text-transform: none; opacity: .8; }
         .row { display: flex; gap: var(--fz-ed-space-3); align-items: flex-end; flex-wrap: wrap; }
         .row > sl-input { flex: 1 1 160px; }
         .row .proto { flex: 0 0 130px; }
         .row .port { flex: 0 0 110px; }
-        sl-switch { margin-top: var(--fz-ed-space-3); font-size: 15px; }
+        sl-switch { margin-top: var(--fz-ed-space-3); font-size: var(--fz-ed-font-xl); }
         .hint { font-size: var(--fz-ed-font-md); line-height: 1.5; margin: var(--fz-ed-space-2) 0 0; opacity: .85; }
         .hint.warn {
             opacity: 1; padding: var(--fz-ed-space-2) var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md);
@@ -76,8 +76,8 @@ class FeezalConnectDialog extends LitElement {
         /* Connection status — same shape as the Connection sidebar, plus a yellow
            "connecting" state. */
         .status {
-            display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-            font-size: var(--fz-ed-font-lg); margin-top: 6px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-3); flex-wrap: wrap;
+            font-size: var(--fz-ed-font-lg); margin-top: var(--fz-ed-space-2);
         }
         .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--feezal-badge-bg, #9ca3af); flex: 0 0 auto; }
         .dot.ok  { background: #2e9d4f; }
@@ -88,13 +88,13 @@ class FeezalConnectDialog extends LitElement {
         .status-error { color: #e06666; font-size: var(--fz-ed-font-md); margin-top: var(--fz-ed-space-1); word-break: break-word; }
 
         /* TLS cert rows (mirrors the Connection sidebar). */
-        .cert-info-row { display: flex; align-items: center; gap: var(--fz-ed-space-2); margin: 6px 0; font-size: var(--fz-ed-font-lg); }
+        .cert-info-row { display: flex; align-items: center; gap: var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0; font-size: var(--fz-ed-font-lg); }
         .cert-label { color: var(--feezal-color, #333); }
         .cert-badge-ok { color: #2e9d4f; font-weight: 700; }
         .cert-badge-none { opacity: .55; font-size: var(--fz-ed-font-md); }
         .cert-cn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
-        .cert-actions { display: flex; gap: 6px; margin: var(--fz-ed-space-1) 0; flex-wrap: wrap; }
-        .cert-save-row { display: flex; justify-content: flex-end; margin-top: 6px; }
+        .cert-actions { display: flex; gap: var(--fz-ed-space-2); margin: var(--fz-ed-space-1) 0; flex-wrap: wrap; }
+        .cert-save-row { display: flex; justify-content: flex-end; margin-top: var(--fz-ed-space-2); }
         input[type=file] { display: none; }
 
         .footer { display: flex; gap: var(--fz-ed-space-2); align-items: center; }

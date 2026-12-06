@@ -86,7 +86,7 @@ class FeezalTemplateEditor extends LitElement {
         }
         .overlay-header {
             display: flex; align-items: center; gap: var(--fz-ed-space-2);
-            padding: 6px 10px;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3);
             border-bottom: 1px solid var(--feezal-border, #ddd);
             flex-shrink: 0; font-size: var(--fz-ed-font-md); font-weight: 500;
             color: var(--feezal-color, #333);

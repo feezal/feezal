@@ -66,7 +66,7 @@ class FeezalSiteManager extends LitElement {
         .filter-input {
             width: 100%; box-sizing: border-box;
             border: 1px solid #ccc; border-radius: var(--fz-ed-radius-sm);
-            padding: 5px var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none;
         }
         .filter-input:focus { border-color: rgba(250,120,0,0.8); }
         .site-list {
@@ -79,7 +79,7 @@ class FeezalSiteManager extends LitElement {
             min-height: 32px;
         }
         .site-row.active .site-name-link { font-weight: 600; color: rgba(250,120,0,0.9); }
-        .site-row.confirm { background: #fff3f3; flex-wrap: wrap; gap: 6px; }
+        .site-row.confirm { background: #fff3f3; flex-wrap: wrap; gap: var(--fz-ed-space-2); }
         .site-name-link {
             flex: 1; cursor: pointer; padding: var(--fz-ed-space-0) var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-sm);
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -88,11 +88,11 @@ class FeezalSiteManager extends LitElement {
         .row-actions { display: flex; gap: var(--fz-ed-space-0); flex-shrink: 0; }
         .rename-input {
             flex: 1; border: 1px solid #aaa; border-radius: var(--fz-ed-radius-sm);
-            padding: 3px 6px; font-size: var(--fz-ed-font-md); outline: none;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none;
         }
         .rename-input:focus { border-color: rgba(250,120,0,0.8); }
         .confirm-text { flex: 1; font-size: var(--fz-ed-font-sm); color: #c62828; }
-        .empty-msg { padding: 10px var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); color: #999; }
+        .empty-msg { padding: var(--fz-ed-space-3) var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); color: #999; }
         .footer {
             padding: var(--fz-ed-space-2); border-top: 1px solid #eee;
         }
@@ -105,14 +105,14 @@ class FeezalSiteManager extends LitElement {
         }
         dialog::backdrop { background: rgba(0,0,0,0.35); }
         .dialog-inner { padding: var(--fz-ed-space-5); }
-        .dialog-title { font-size: 15px; font-weight: 600; margin-bottom: var(--fz-ed-space-4); }
+        .dialog-title { font-size: var(--fz-ed-font-xl); font-weight: 600; margin-bottom: var(--fz-ed-space-4); }
         .dialog-field { margin-bottom: var(--fz-ed-space-3); }
         .dialog-field label { display: block; font-size: var(--fz-ed-font-sm); color: var(--fz-ed-color-text-muted); margin-bottom: var(--fz-ed-space-1); }
         .dialog-field input, .dialog-field select {
             width: 100%; box-sizing: border-box;
             background: var(--fz-ed-color-surface); color: var(--fz-ed-color-text);
             border: 1px solid var(--fz-ed-color-border-strong); border-radius: var(--fz-ed-radius-sm);
-            padding: 6px var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none;
         }
         .dialog-field input:focus { border-color: rgba(250,120,0,0.8); }
         .dialog-error { color: #c62828; font-size: var(--fz-ed-font-sm); min-height: 16px; margin-bottom: var(--fz-ed-space-2); }
@@ -376,7 +376,7 @@ class FeezalSiteManager extends LitElement {
                 .fsm-filter-row { padding: var(--fz-ed-space-2); border-bottom: 1px solid #eee; }
                 .fsm-filter-input {
                     width: 100%; border: 1px solid #ccc; border-radius: var(--fz-ed-radius-sm);
-                    padding: 5px var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none; font-family: inherit;
+                    padding: var(--fz-ed-space-1) var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none; font-family: inherit;
                 }
                 .fsm-filter-input:focus { border-color: rgba(250,120,0,0.8); }
                 .fsm-site-list { list-style: none; margin: 0; padding: var(--fz-ed-space-1) 0; overflow-y: auto; flex: 1; }
@@ -385,7 +385,7 @@ class FeezalSiteManager extends LitElement {
                     padding: var(--fz-ed-space-1) var(--fz-ed-space-2); gap: var(--fz-ed-space-1); font-size: var(--fz-ed-font-md); min-height: 32px;
                 }
                 .fsm-site-row.active .fsm-name-link { font-weight: 600; color: rgba(250,120,0,0.9); }
-                .fsm-site-row.confirm { background: #fff3f3; flex-wrap: wrap; gap: 6px; }
+                .fsm-site-row.confirm { background: #fff3f3; flex-wrap: wrap; gap: var(--fz-ed-space-2); }
                 .fsm-name-link {
                     flex: 1; cursor: pointer; padding: var(--fz-ed-space-0) var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-sm);
                     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -394,11 +394,11 @@ class FeezalSiteManager extends LitElement {
                 .fsm-row-actions { display: flex; gap: var(--fz-ed-space-0); flex-shrink: 0; }
                 .fsm-rename-input {
                     flex: 1; border: 1px solid #aaa; border-radius: var(--fz-ed-radius-sm);
-                    padding: 3px 6px; font-size: var(--fz-ed-font-md); outline: none; font-family: inherit;
+                    padding: var(--fz-ed-space-1) var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none; font-family: inherit;
                 }
                 .fsm-rename-input:focus { border-color: rgba(250,120,0,0.8); }
                 .fsm-confirm-text { flex: 1; font-size: var(--fz-ed-font-sm); color: #c62828; }
-                .fsm-empty-msg { padding: 10px var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); color: #999; }
+                .fsm-empty-msg { padding: var(--fz-ed-space-3) var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); color: #999; }
                 .fsm-footer { padding: var(--fz-ed-space-2); border-top: 1px solid #eee; }
                 /* ── Dark mode ──────────────────────────────────────────── */
                 .fsm-dropdown.dark { background: #252525; color: rgba(255,255,255,0.85); border-color: #3d3d3d; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }

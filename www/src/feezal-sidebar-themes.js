@@ -111,16 +111,16 @@ class FeezalSidebarThemes extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — matches the .ftab view tab bar
            left of the sidebar (same rule in feezal-sidebar-viewer/-inspector). */
-        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-3); height: 39px; }
         /* height:100% on the panel itself is required — without it the slotted
            sl-tab-panel sizes to its content and part(base) can never scroll. */
         sl-tab-panel { height: 100%; }
         sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: 0; box-sizing: border-box; }
 
-        .section { padding: 14px var(--fz-ed-space-3); }
+        .section { padding: var(--fz-ed-space-4) var(--fz-ed-space-3); }
         .section-label {
             font-size: var(--fz-ed-font-xs); font-weight: 600; color: #888;
-            text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;
+            text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: var(--fz-ed-space-3);
         }
 
         /* Trigger */
@@ -128,10 +128,10 @@ class FeezalSidebarThemes extends LitElement {
 
         .trigger {
             height: 32px;
-            display: flex; align-items: center; gap: 10px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-3);
             width: 100%; box-sizing: border-box;
             border: 1px solid var(--feezal-border, #d0d0d0); border-radius: var(--fz-ed-radius-md);
-            padding: var(--fz-ed-space-2) 10px; background: var(--feezal-bg, white);
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3); background: var(--feezal-bg, white);
             cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
             transition: border-color 0.15s, box-shadow 0.15s;
         }
@@ -142,10 +142,10 @@ class FeezalSidebarThemes extends LitElement {
             box-shadow: 0 0 0 3px rgba(250,120,0,0.15);
         }
         .trigger-name { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .trigger-arrow { color: var(--feezal-color, #aaa); opacity: 0.5; font-size: 10px; flex-shrink: 0; margin-left: var(--fz-ed-space-0); }
+        .trigger-arrow { color: var(--feezal-color, #aaa); opacity: 0.5; font-size: var(--fz-ed-icon-sm); flex-shrink: 0; margin-left: var(--fz-ed-space-0); }
 
         /* Colour swatches */
-        .swatches { display: flex; gap: 3px; flex-shrink: 0; }
+        .swatches { display: flex; gap: var(--fz-ed-space-1); flex-shrink: 0; }
         .swatch {
             width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;
             border: 1px solid rgba(0,0,0,0.12);
@@ -159,8 +159,8 @@ class FeezalSidebarThemes extends LitElement {
         }
 
         .option {
-            display: flex; align-items: center; gap: 10px;
-            padding: 10px var(--fz-ed-space-3); cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
+            display: flex; align-items: center; gap: var(--fz-ed-space-3);
+            padding: var(--fz-ed-space-3) var(--fz-ed-space-3); cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333);
             transition: background 0.1s;
         }
         .option + .option { border-top: 1px solid var(--feezal-border, #f0f0f0); }
@@ -173,23 +173,23 @@ class FeezalSidebarThemes extends LitElement {
         /* ── Colour overrides panel ──────────────────────────────────────── */
         .overrides-section { border-top: 1px solid var(--feezal-border, #e8e8e8); }
         .collapsible-hdr {
-            display: flex; align-items: center; gap: 6px; padding: var(--fz-ed-space-3) var(--fz-ed-space-3) 0;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2); padding: var(--fz-ed-space-3) var(--fz-ed-space-3) 0;
             cursor: pointer; user-select: none;
         }
         .collapsible-hdr .section-label { margin-bottom: 0; }
         .collapsible-hdr:hover .section-label { color: var(--feezal-color, #666); }
         .overrides-badge {
-            font-size: 9px; font-weight: 700; color: white;
-            background: rgba(250,120,0,0.85); border-radius: var(--fz-ed-radius-lg); padding: 1px 5px;
+            font-size: var(--fz-ed-font-xs); font-weight: 700; color: white;
+            background: rgba(250,120,0,0.85); border-radius: var(--fz-ed-radius-lg); padding: 1px var(--fz-ed-space-1);
         }
-        .collapsible-arrow { margin-left: auto; font-size: 10px; opacity: 0.4; }
-        .overrides-body { padding: 10px var(--fz-ed-space-3) var(--fz-ed-space-3); }
+        .collapsible-arrow { margin-left: auto; font-size: var(--fz-ed-icon-sm); opacity: 0.4; }
+        .overrides-body { padding: var(--fz-ed-space-3) var(--fz-ed-space-3) var(--fz-ed-space-3); }
         .overrides-disabled { opacity: 0.35; pointer-events: none; }
         .or-row { display: flex; align-items: flex-end; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); }
         .or-row sl-input { flex: 1; min-width: 0; }
         .or-row sl-input::part(base) { background: var(--feezal-bg,#fff); border-color: var(--feezal-border,#ccc); }
         .or-row sl-input::part(input) { background: var(--feezal-bg,#fff); color: var(--sl-input-color,#333); font-size: var(--fz-ed-font-xs); }
-        .or-row sl-input::part(form-control-label) { color: var(--sl-input-label-color,inherit); font-size: 10px; }
+        .or-row sl-input::part(form-control-label) { color: var(--sl-input-label-color,inherit); font-size: var(--fz-ed-font-xs); }
         .or-color {
             width: 26px; height: 26px; flex-shrink: 0; padding: 1px;
             border: 1px solid var(--feezal-border,#ccc); border-radius: var(--fz-ed-radius-sm);
@@ -210,11 +210,11 @@ class FeezalSidebarThemes extends LitElement {
         }
         .option:hover .option-del { opacity: 0.5; }
         .option-del:hover { opacity: 1 !important; color: #c00; }
-        .option-user { font-size: 9px; opacity: 0.6; flex-shrink: 0; }
+        .option-user { font-size: var(--fz-ed-font-xs); opacity: 0.6; flex-shrink: 0; }
 
         /* ── Save-as-theme panel ─────────────────────────────────── */
         .save-theme-wrap {
-            margin-top: var(--fz-ed-space-3); border-top: 1px solid var(--feezal-border,#e8e8e8); padding-top: 10px;
+            margin-top: var(--fz-ed-space-3); border-top: 1px solid var(--feezal-border,#e8e8e8); padding-top: var(--fz-ed-space-3);
         }
         .save-theme-row { display: flex; gap: var(--fz-ed-space-1); align-items: flex-end; }
         .save-theme-row sl-input { flex: 1; }
@@ -224,7 +224,7 @@ class FeezalSidebarThemes extends LitElement {
         /* ── Classes editor panel ────────────────────────────── */
         .classes-body { padding: var(--fz-ed-space-3); }
         .class-card { margin-bottom: var(--fz-ed-space-2); border: 1px solid var(--feezal-border,#e0e0e0); border-radius: var(--fz-ed-radius-sm); background: var(--feezal-bg,#fff); }
-        .class-card-hdr { display: flex; align-items: center; gap: var(--fz-ed-space-1); padding: 5px var(--fz-ed-space-2); background: var(--feezal-bg-sub,#f7f7f7); border-bottom: 1px solid var(--feezal-border,#e8e8e8); }
+        .class-card-hdr { display: flex; align-items: center; gap: var(--fz-ed-space-1); padding: var(--fz-ed-space-1) var(--fz-ed-space-2); background: var(--feezal-bg-sub,#f7f7f7); border-bottom: 1px solid var(--feezal-border,#e8e8e8); }
         .class-card-name { flex: 1; font-size: var(--fz-ed-font-xs); font-weight: 600; color: var(--feezal-color,#333); font-family: monospace; cursor: pointer; }
         .class-card-name:hover { color: rgba(250,120,0,0.9); }
         .class-name-input {
@@ -234,17 +234,17 @@ class FeezalSidebarThemes extends LitElement {
             outline: none; box-shadow: 0 0 0 2px rgba(250,120,0,0.15);
         }
         .class-props-list { padding: var(--fz-ed-space-1) var(--fz-ed-space-2) var(--fz-ed-space-0); }
-        .prop-row { display: flex; gap: 3px; margin-bottom: 3px; align-items: center; }
-        .prop-key, .prop-val { font-size: var(--fz-ed-font-xs); padding: 3px 5px; border: 1px solid var(--feezal-border,#ccc); border-radius: var(--fz-ed-radius-sm); background: var(--feezal-bg,#fff); color: var(--feezal-color,#333); font-family: monospace; box-sizing: border-box; }
+        .prop-row { display: flex; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); align-items: center; }
+        .prop-key, .prop-val { font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) var(--fz-ed-space-1); border: 1px solid var(--feezal-border,#ccc); border-radius: var(--fz-ed-radius-sm); background: var(--feezal-bg,#fff); color: var(--feezal-color,#333); font-family: monospace; box-sizing: border-box; }
         .prop-key { flex: 0 0 130px; }
         .prop-val { flex: 1; min-width: 0; }
         .class-card.collapsed .class-card-hdr { border-bottom: none; }
-        .class-props-foot { padding: var(--fz-ed-space-0) var(--fz-ed-space-2) 6px; }
+        .class-props-foot { padding: var(--fz-ed-space-0) var(--fz-ed-space-2) var(--fz-ed-space-2); }
         .add-prop-input-wrap { position: relative; }
         .class-add-input {
             width: 100%; box-sizing: border-box; font-size: var(--fz-ed-font-xs); font-family: monospace;
             border: 1px dashed var(--sl-color-primary-300,#7dd3fc); border-radius: var(--fz-ed-radius-sm);
-            padding: 3px 6px; background: var(--feezal-bg,#fff); color: var(--feezal-color,#333); outline: none;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2); background: var(--feezal-bg,#fff); color: var(--feezal-color,#333); outline: none;
         }
         .class-add-input:focus { border-style: solid; border-color: rgba(250,120,0,0.6); }
         .class-add-input::placeholder { opacity: 0.5; }
@@ -256,7 +256,7 @@ class FeezalSidebarThemes extends LitElement {
             max-height: 160px; overflow-y: auto; font-size: var(--fz-ed-font-xs); font-family: monospace;
         }
         .class-prop-list li {
-            padding: 3px var(--fz-ed-space-2); cursor: pointer;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2); cursor: pointer;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             color: var(--feezal-color, #333);
         }
@@ -271,7 +271,7 @@ class FeezalSidebarThemes extends LitElement {
             max-height: 160px; overflow-y: auto; font-size: var(--fz-ed-font-xs); font-family: monospace;
         }
         .class-val-list li {
-            padding: 3px var(--fz-ed-space-2); cursor: pointer;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-2); cursor: pointer;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
             color: var(--feezal-color, #333);
         }

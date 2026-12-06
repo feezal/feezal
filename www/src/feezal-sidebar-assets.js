@@ -69,6 +69,8 @@ class FeezalSidebarAssets extends LitElement {
     };
 
     static styles = [feezalDialogChrome, feezalEmptyState, css`
+        /* The thumbnail size the slider sets on the grid; a default for everything outside it. */
+        :host { --thumb-size: 80px; }
         /* Buttons take their look from the shared sheet; here only where they sit. */
         .tile-menu-btn { position: absolute; top: var(--fz-ed-space-0); right: var(--fz-ed-space-0); display: none; background-color: var(--fz-ed-color-surface); }
         .list-row-menu { visibility: hidden; }
@@ -86,7 +88,7 @@ class FeezalSidebarAssets extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — matches the .ftab view tab bar
            left of the sidebar (same rule in the other sidebar panels). */
-        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-3); height: 39px; }
         sl-tab-panel { height: 100%; }
         /* The panel body is the flex column that used to be the host: header,
            search row, breadcrumb and infobar fixed, the file zone scrolling. */
@@ -97,14 +99,14 @@ class FeezalSidebarAssets extends LitElement {
 
         /* ── Tab-bar action buttons (view mode / mkdir / upload) ─────── */
         .nav-actions {
-            margin-left: auto; align-self: center; margin-right: 6px;
+            margin-left: auto; align-self: center; margin-right: var(--fz-ed-space-2);
             display: flex; align-items: center; gap: var(--fz-ed-space-1); flex-shrink: 0;
         }
         #file-input { display: none; }
 
         /* ── Breadcrumb ──────────────────────────────────────────────── */
         .breadcrumb {
-            display: flex; align-items: center; padding: var(--fz-ed-space-1) 10px; gap: var(--fz-ed-space-0);
+            display: flex; align-items: center; padding: var(--fz-ed-space-1) var(--fz-ed-space-3); gap: var(--fz-ed-space-0);
             flex-shrink: 0; border-bottom: 1px solid var(--feezal-border, #eee);
             flex-wrap: wrap; min-height: 28px;
         }
@@ -116,14 +118,14 @@ class FeezalSidebarAssets extends LitElement {
         .drop-zone {
             flex: 1; overflow-y: auto; padding: var(--fz-ed-space-2);
             display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--thumb-size, 80px), 1fr));
-            gap: 6px; align-content: start;
+            gap: var(--fz-ed-space-2); align-content: start;
         }
         .drop-zone.drag-over { outline: 2px dashed var(--sl-color-primary-500, #0ea5e9); outline-offset: -4px; }
 
         /* ── Tiles ───────────────────────────────────────────────────── */
         .tile {
             display: flex; flex-direction: column; align-items: center; gap: var(--fz-ed-space-1);
-            padding: 6px var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-md); border: 1px solid transparent;
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-md); border: 1px solid transparent;
             cursor: default; position: relative; box-sizing: border-box;
             transition: background 0.1s;
         }
@@ -136,7 +138,8 @@ class FeezalSidebarAssets extends LitElement {
             width: calc(var(--thumb-size, 80px) - 16px); height: calc((var(--thumb-size, 80px) - 16px) * 0.75);
             object-fit: contain; border-radius: var(--fz-ed-radius-sm); display: block;
         }
-        .tile-icon { font-size: calc(var(--thumb-size, 80px) * 0.48); color: var(--feezal-color, #888); line-height: 1; }
+        /* the glyph follows the thumbnail size, which the grid always sets */
+        .tile-icon { font-size: calc(var(--thumb-size) * 0.48); color: var(--feezal-color, #888); line-height: 1; }
         .tile-icon.folder-icon { color: var(--sl-color-primary-500, #0ea5e9); }
 
         .tile-name {
@@ -161,7 +164,7 @@ class FeezalSidebarAssets extends LitElement {
             display: flex; align-items: center; justify-content: center;
         }
         .tile-btn:hover { background: rgba(0,0,0,0.18); }
-        .tile-btn .material-icons { font-size: 13px; color: var(--feezal-color, #555); }
+        .tile-btn .material-icons { font-size: var(--fz-ed-icon-sm); color: var(--feezal-color, #555); }
         .tile-btn.del:hover { background: rgba(220,0,0,0.15); }
         .tile-btn.del .material-icons { color: #c00; }
 
@@ -179,7 +182,7 @@ class FeezalSidebarAssets extends LitElement {
         }
         .ctx-item {
             display: flex; align-items: center; gap: var(--fz-ed-space-2);
-            padding: 7px 14px; font-size: var(--fz-ed-font-md);
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-4); font-size: var(--fz-ed-font-md);
             cursor: pointer; color: var(--feezal-color, #333);
             user-select: none;
         }
@@ -243,19 +246,19 @@ class FeezalSidebarAssets extends LitElement {
 
         /* ── Info bar ────────────────────────────────────────────────── */
         .infobar {
-            padding: var(--fz-ed-space-1) 10px; font-size: var(--fz-ed-font-xs); color: #aaa;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-3); font-size: var(--fz-ed-font-xs); color: #aaa;
             border-top: 1px solid var(--feezal-border, #eee); flex-shrink: 0;
         }
 
         /* ── View mode toggle ────────────────────────────────────────── */
         /* ── Search row ──────────────────────────────────────────────── */
         .search-row {
-            display: flex; align-items: center; gap: 6px;
-            padding: var(--fz-ed-space-2) 10px; border-bottom: 1px solid var(--feezal-border, #eee);
+            display: flex; align-items: center; gap: var(--fz-ed-space-2);
+            padding: var(--fz-ed-space-2) var(--fz-ed-space-3); border-bottom: 1px solid var(--feezal-border, #eee);
             flex-shrink: 0;
         }
         .search-input {
-            flex: 1; padding: 6px var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-sm);
+            flex: 1; padding: var(--fz-ed-space-2) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-sm);
             border: 1px solid var(--feezal-border, #d0d0d0);
             background: var(--feezal-bg-sub, #f5f5f5);
             color: var(--feezal-color, #333); font-size: var(--fz-ed-font-sm); outline: none;
@@ -265,10 +268,10 @@ class FeezalSidebarAssets extends LitElement {
         /* ── Thumb size slider ───────────────────────────────────────── */
         .thumb-slider-row {
             display: flex; align-items: center; gap: var(--fz-ed-space-1);
-            padding: 1px 10px var(--fz-ed-space-0); border-bottom: 1px solid var(--feezal-border, #eee);
+            padding: 1px var(--fz-ed-space-3) var(--fz-ed-space-0); border-bottom: 1px solid var(--feezal-border, #eee);
             flex-shrink: 0;
         }
-        .thumb-slider-row .material-icons { font-size: 12px; color: #aaa; flex-shrink: 0; }
+        .thumb-slider-row .material-icons { font-size: var(--fz-ed-icon-sm); color: #aaa; flex-shrink: 0; }
         .thumb-slider { flex: 1; accent-color: var(--sl-color-primary-600, #0284c7); cursor: pointer; height: 14px; }
 
         /* ── List mode ───────────────────────────────────────────────── */
@@ -277,11 +280,11 @@ class FeezalSidebarAssets extends LitElement {
         }
         .list-row {
             display: flex; align-items: center; gap: var(--fz-ed-space-2);
-            padding: 5px 10px; cursor: default; border-bottom: 1px solid transparent;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-3); cursor: default; border-bottom: 1px solid transparent;
             transition: background 0.1s;
         }
         .list-row:hover { background: var(--feezal-bg-sub, #f0f0f0); }
-        .list-row .material-icons { font-size: 18px; flex-shrink: 0; color: var(--feezal-color, #888); }
+        .list-row .material-icons { font-size: var(--fz-ed-icon-md); flex-shrink: 0; color: var(--feezal-color, #888); }
         .list-row .material-icons.folder-icon { color: var(--sl-color-primary-500, #0ea5e9); }
         .list-row-name { flex: 1; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* visibility:hidden keeps the button in layout so hover never changes row height */        .list-row:hover .list-row-menu { visibility: visible; }
@@ -289,7 +292,7 @@ class FeezalSidebarAssets extends LitElement {
         /* ── Details mode ────────────────────────────────────────────── */
         .details-header {
             display: grid; grid-template-columns: 1fr 60px 70px 90px 20px;
-            padding: 3px 10px; font-size: var(--fz-ed-font-sm); font-weight: 600;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); font-weight: 600;
             color: #aaa; border-bottom: 1px solid var(--feezal-border, #eee);
             flex-shrink: 0;
         }
@@ -298,12 +301,12 @@ class FeezalSidebarAssets extends LitElement {
         .details-header span.sort-active { color: var(--sl-color-primary-600, #0284c7); }
         .detail-row {
             display: grid; grid-template-columns: 1fr 60px 70px 90px 20px;
-            align-items: center; padding: var(--fz-ed-space-1) 10px; font-size: var(--fz-ed-font-md);
+            align-items: center; padding: var(--fz-ed-space-1) var(--fz-ed-space-3); font-size: var(--fz-ed-font-md);
             border-bottom: 1px solid transparent; transition: background 0.1s; cursor: default;
         }
         .detail-row:hover { background: var(--feezal-bg-sub, #f0f0f0); }
-        .detail-row .name-cell { display: flex; align-items: center; gap: 5px; overflow: hidden; }
-        .detail-row .name-cell .material-icons { font-size: 15px; flex-shrink: 0; color: #888; }
+        .detail-row .name-cell { display: flex; align-items: center; gap: var(--fz-ed-space-1); overflow: hidden; }
+        .detail-row .name-cell .material-icons { font-size: var(--fz-ed-icon-sm); flex-shrink: 0; color: #888; }
         .detail-row .name-cell .material-icons.folder-icon { color: var(--sl-color-primary-500, #0ea5e9); }
         .detail-row .cell { color: var(--feezal-color, #666); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* visibility:hidden keeps the cell in the grid so hover never changes row height */
@@ -312,9 +315,9 @@ class FeezalSidebarAssets extends LitElement {
 
         /* ── Error bar ────────────────────────────────────────────────── */
         .error-bar {
-            padding: 5px 10px; font-size: var(--fz-ed-font-sm); color: #c00;
+            padding: var(--fz-ed-space-1) var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); color: #c00;
             background: rgba(220,0,0,0.07); border-bottom: 1px solid rgba(220,0,0,0.18);
-            flex-shrink: 0; display: flex; align-items: center; gap: 6px;
+            flex-shrink: 0; display: flex; align-items: center; gap: var(--fz-ed-space-2);
         }
         .error-bar span { flex: 1; }
 

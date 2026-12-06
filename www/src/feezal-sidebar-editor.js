@@ -52,7 +52,7 @@ class FeezalSidebarEditor extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — matches the .ftab view tab bar
            left of the sidebar (same rule in the other sidebar panels). */
-        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-3); height: 39px; }
         sl-tab-panel { height: 100%; }
         sl-tab-panel::part(base) { height: 100%; overflow-y: auto; padding: 0; box-sizing: border-box; }
         .form { margin: var(--fz-ed-space-3); display: flex; flex-direction: column; gap: var(--fz-ed-space-3); }
@@ -64,7 +64,7 @@ class FeezalSidebarEditor extends LitElement {
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
         .color-label {
             display: flex; flex-direction: column; gap: var(--fz-ed-space-1); flex: 1;
-            font-size: var(--sl-input-label-font-size-small, 12px);
+            font-size: var(--fz-ed-font-sm);
             color: var(--sl-input-label-color, inherit);
         }
         /* U101 — sl-color-picker in place of input[type=color], for the same
@@ -88,10 +88,10 @@ class FeezalSidebarEditor extends LitElement {
         }
         .section-sep { border: none; border-top: 1px solid var(--feezal-border, #e4e4e7); margin: var(--fz-ed-space-1) 0; }
         .section-title {
-            display: flex; align-items: center; gap: 6px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2);
             font-weight: 600; font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333);
         }
-        .section-title .material-icons { font-size: 17px; color: var(--sl-color-primary-600, #0284c7); }
+        .section-title .material-icons { font-size: var(--fz-ed-icon-sm); color: var(--sl-color-primary-600, #0284c7); }
         .ai-actions { display: flex; gap: var(--fz-ed-space-2); }
         .ai-status { font-size: var(--fz-ed-font-xs); min-height: 14px; }
         .ai-status.ok  { color: var(--sl-color-success-600, #2e7d32); }

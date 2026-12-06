@@ -58,7 +58,7 @@ class FeezalSidebarHistory extends LitElement {
         /* 39px content + 2px border = 41px — matches the unified sidebar
            tab bars and the .ftab view tab bar left of the sidebar. */
         .hdr {
-            display: flex; align-items: center; gap: 6px;
+            display: flex; align-items: center; gap: var(--fz-ed-space-2);
             height: 41px; padding: 0 var(--fz-ed-space-3); box-sizing: border-box;
             border-bottom: 2px solid var(--feezal-border, #e4e4e4);
             background: var(--feezal-bg-sub, #f5f5f5);
@@ -83,7 +83,7 @@ class FeezalSidebarHistory extends LitElement {
         .timeline { padding: 0 0 var(--fz-ed-space-4); }
 
         .entry {
-            display: flex; align-items: flex-start; gap: 10px;
+            display: flex; align-items: flex-start; gap: var(--fz-ed-space-3);
             padding: var(--fz-ed-space-2) var(--fz-ed-space-3); position: relative; cursor: default;
         }
         .entry:hover { background: var(--feezal-bg-sub, #f8f8f8); }

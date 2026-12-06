@@ -98,8 +98,8 @@ describe('tree structure', () => {
         expect(viewNames(panel)).toEqual(['main', 'other']);
         // only the current view's elements are rendered
         expect(labels(panel)).toEqual(['in main']);
-        expect(viewRows(panel)[0].querySelector('.caret').textContent.trim()).toBe('▾');
-        expect(viewRows(panel)[1].querySelector('.caret').textContent.trim()).toBe('▸');
+        expect(viewRows(panel)[0].querySelector('.caret').getAttribute('name')).toBe('expand_more');
+        expect(viewRows(panel)[1].querySelector('.caret').getAttribute('name')).toBe('chevron_right');
     });
 
     it('shows the element count per view even while collapsed', async () => {
@@ -458,7 +458,7 @@ describe('context menu', () => {
         rightClick(rows(panel)[0]);
         await until(() => Boolean(ctx(panel)));
         // the views are behind flyouts, not listed flat
-        expect(items(panel)).toEqual(expect.arrayContaining(['Copy to view… ▶', 'Move to view… ▶']));
+        expect(items(panel)).toEqual(expect.arrayContaining(['Copy to view…', 'Move to view…']));
         expect(items(panel)).not.toContain('other');
 
         const moveItem = [...panel.shadowRoot.querySelectorAll('.ctx-item.has-sub')]

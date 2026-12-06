@@ -50,7 +50,7 @@ class FeezalSidebarViewer extends LitElement {
         sl-tab-group::part(nav) { background: var(--feezal-bg-sub, #f5f5f5); }
         /* 39px tab + 2px nav track = 41px — the same height as the .ftab view
            tab bar left of the sidebar, so both header bars share one bottom edge. */
-        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 10px; height: 39px; }
+        sl-tab::part(base) { font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-3); height: 39px; }
         /* height:100% on the panel itself is required — without it the slotted
            sl-tab-panel sizes to its content, part(base)'s 100% resolves against
            that auto height and the panel can never scroll. */
@@ -75,7 +75,7 @@ class FeezalSidebarViewer extends LitElement {
         }
         /* Server↔broker status indicator */
         .bridge-status {
-            display: flex; align-items: center; gap: 7px; margin-top: var(--fz-ed-space-2);
+            display: flex; align-items: center; gap: var(--fz-ed-space-2); margin-top: var(--fz-ed-space-2);
             font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333);
         }
         .bridge-status .uri { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
@@ -91,14 +91,14 @@ class FeezalSidebarViewer extends LitElement {
         }
         /* TLS cert section */
         .cert-info-row {
-            display: flex; align-items: center; gap: 6px; margin-top: var(--fz-ed-space-2);
+            display: flex; align-items: center; gap: var(--fz-ed-space-2); margin-top: var(--fz-ed-space-2);
         }
         .cert-badge-ok {
-            flex-shrink: 0; font-size: 10px; padding: 1px 5px; border-radius: var(--fz-ed-radius-lg);
+            flex-shrink: 0; font-size: var(--fz-ed-font-xs); padding: 1px var(--fz-ed-space-1); border-radius: var(--fz-ed-radius-lg);
             font-weight: 700; background: #dcfce7; color: #16a34a;
         }
         .cert-badge-none {
-            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-0) 6px; border-radius: var(--fz-ed-radius-lg);
+            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-0) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg);
             font-weight: 600; background: #f3f4f6; color: #9ca3af;
         }
         .cert-cn {
@@ -106,29 +106,29 @@ class FeezalSidebarViewer extends LitElement {
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
             font-style: italic;
         }
-        .cert-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-        sl-textarea { width: 100%; margin-top: 6px; }
+        .cert-actions { display: flex; gap: var(--fz-ed-space-2); margin-top: var(--fz-ed-space-2); flex-wrap: wrap; }
+        sl-textarea { width: 100%; margin-top: var(--fz-ed-space-2); }
         sl-textarea::part(textarea) {
             font-family: monospace; font-size: var(--fz-ed-font-xs);
             background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333);
             border-color: var(--feezal-border, #ccc);
         }
-        .cert-save-row { display: flex; justify-content: flex-end; margin-top: 6px; }
+        .cert-save-row { display: flex; justify-content: flex-end; margin-top: var(--fz-ed-space-2); }
         input[type=file] { display: none; }
         /* PWA section */
         sl-switch { margin-top: var(--fz-ed-space-2); --sl-input-label-color: var(--feezal-color, #333); }
         sl-switch::part(label) { font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333); }
         .pwa-hint { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); margin-top: var(--fz-ed-space-1); line-height: 1.4; }
         /* A28 — Security tab */
-        .sec-row { margin: 10px 0; display: flex; flex-direction: column; gap: var(--fz-ed-space-1); }
-        .sec-row-head { display: flex; align-items: baseline; gap: 6px; }
+        .sec-row { margin: var(--fz-ed-space-3) 0; display: flex; flex-direction: column; gap: var(--fz-ed-space-1); }
+        .sec-row-head { display: flex; align-items: baseline; gap: var(--fz-ed-space-2); }
         .sec-label { font-weight: 600; font-size: var(--fz-ed-font-sm); }
-        .sec-hint { font-size: 10px; opacity: 0.55; }
+        .sec-hint { font-size: var(--fz-ed-font-xs); opacity: 0.55; }
         .sec-warning { font-size: var(--fz-ed-font-xs); color: var(--warning-color, #b45309); line-height: 1.4; }
         .sec-chips { display: flex; flex-wrap: wrap; gap: var(--fz-ed-space-1); align-items: center; margin-top: var(--fz-ed-space-0); }
         .sec-chip {
-            display: inline-flex; align-items: center; gap: 3px;
-            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-0) 6px; border-radius: var(--fz-ed-radius-lg);
+            display: inline-flex; align-items: center; gap: var(--fz-ed-space-1);
+            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-0) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg);
             background: var(--feezal-bg-sub, #eee); border: 1px solid var(--feezal-border, #ddd);
         }
         .sec-chip.locked { opacity: 0.75; }
@@ -136,13 +136,13 @@ class FeezalSidebarViewer extends LitElement {
         .sec-violation { display: flex; align-items: center; gap: var(--fz-ed-space-2); font-size: var(--fz-ed-font-xs); margin: var(--fz-ed-space-1) 0; }
         .sec-vhost { font-weight: 600; }
         details > summary { cursor: pointer; margin: var(--fz-ed-space-2) 0 var(--fz-ed-space-1); }
-        .pwa-icon-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+        .pwa-icon-row { display: flex; gap: var(--fz-ed-space-3); align-items: center; margin-top: var(--fz-ed-space-3); }
         .pwa-icon-preview {
             width: 48px; height: 48px; border-radius: var(--fz-ed-radius-lg); flex: 0 0 auto;
             border: 1px solid var(--feezal-border, #ddd); object-fit: cover; background: #fff;
         }
-        .pwa-icon-meta { font-size: 12px; color: var(--feezal-color, #555); }
-        .pwa-icon-actions { display: flex; gap: 6px; margin-top: var(--fz-ed-space-1); }
+        .pwa-icon-meta { font-size: var(--fz-ed-icon-sm); color: var(--feezal-color, #555); }
+        .pwa-icon-actions { display: flex; gap: var(--fz-ed-space-2); margin-top: var(--fz-ed-space-1); }
         /* Confirmation dialog — float above all editor overlays (inspector handles: 20000) */
         #dlg-remove-ca { --sl-z-index-dialog: 20001; }
         /* Dark mode — mirror the pattern used in feezal-app-editor dialogs */

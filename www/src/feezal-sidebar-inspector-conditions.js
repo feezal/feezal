@@ -42,11 +42,11 @@ class FeezalSidebarInspectorConditions extends LitElement {
 
     static styles = [feezalButtons, css`
         :host { display: block; padding: var(--fz-ed-space-2); font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333); }
-        .intro { font-size: var(--fz-ed-font-xs); opacity: 0.65; line-height: 1.45; margin: var(--fz-ed-space-0) var(--fz-ed-space-0) 10px; }
+        .intro { font-size: var(--fz-ed-font-xs); opacity: 0.65; line-height: 1.45; margin: var(--fz-ed-space-0) var(--fz-ed-space-0) var(--fz-ed-space-3); }
         /* U95 — a hand-edited row whose action this selection does not accept:
            the select shows blank, so say why rather than leaving it mysterious. */
-        .warn { font-size: 10.5px; line-height: 1.35; margin-top: 3px; color: #c62828; }
-        .row-card { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: var(--fz-ed-radius-md); padding: 6px; margin-bottom: var(--fz-ed-space-2); }
+        .warn { font-size: var(--fz-ed-font-xs); line-height: 1.35; margin-top: var(--fz-ed-space-1); color: #c62828; }
+        .row-card { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2); margin-bottom: var(--fz-ed-space-2); }
         .row-head { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); }
         .row-num {
             flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
@@ -54,10 +54,10 @@ class FeezalSidebarInspectorConditions extends LitElement {
             display: flex; align-items: center; justify-content: center;
         }
         .row-head .spacer { flex: 1; }
-        .grid { display: flex; gap: 6px; margin-top: 6px; }
+        .grid { display: flex; gap: var(--fz-ed-space-2); margin-top: var(--fz-ed-space-2); }
         .grid > .field { flex: 1; min-width: 0; }
         .field { display: flex; flex-direction: column; gap: var(--fz-ed-space-0); }
-        .field > label { font-size: 10px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.04em; }
+        .field > label { font-size: var(--fz-ed-font-xs); opacity: 0.6; text-transform: uppercase; letter-spacing: 0.04em; }
         sl-input, sl-select { width: 100%; }
         sl-input::part(base), sl-select::part(combobox) {
             background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333);
@@ -73,7 +73,7 @@ class FeezalSidebarInspectorConditions extends LitElement {
             background: var(--feezal-bg, #fff); border: 1px solid var(--feezal-border, #ccc);
             border-radius: var(--fz-ed-radius-sm); box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: var(--fz-ed-font-sm);
         }
-        .completions li { padding: 3px var(--fz-ed-space-2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .completions li { padding: var(--fz-ed-space-1) var(--fz-ed-space-2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .completions li:hover, .completions li.active { background: var(--feezal-btn-hover, rgba(2,132,199,0.12)); }
         sl-checkbox { --sl-input-font-size-small: 11px; }
         sl-checkbox::part(label) { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #333); }
