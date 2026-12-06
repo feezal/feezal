@@ -136,8 +136,41 @@ describe('U121 — the empty view', () => {
     it('hides in source mode', async () => {
         await page.locator('.source-mode-btn').click();
         await expect.poll(() => card().count()).toBe(0);
+        // wait for the source editor itself: leaving source mode applies what it holds
+        await page.waitForFunction(() => Boolean(document.querySelector('feezal-app-editor')._sourceEditor));
         await page.locator('.source-mode-btn').click();
         await card().waitFor();
+    });
+
+    it('source mode can be left again while its editor is still loading', async () => {
+        // The editor (Monaco) is fetched on first use. A second click before it
+        // has arrived used to be swallowed — applying the source needs the
+        // editor — which left the editor stuck in source mode on a slow machine.
+        // Here the editor's own chunk is held back, on a fresh page.
+        await load(SITE);
+        await openView('blank');
+        await card().waitFor();
+        let release;
+        const held = new Promise(resolve => { release = resolve; });
+        await page.route(/\/assets\/(editor\.api|monaco)[^/]*\.js/, async route => { await held; await route.continue().catch(() => {}); });
+        try {
+            await page.locator('.source-mode-btn').click();
+            await expect.poll(() => page.evaluate(() => document.querySelector('feezal-app-editor')._sourceMode)).toBe(true);
+            expect(await page.evaluate(() => Boolean(document.querySelector('feezal-app-editor')._sourceEditor))).toBe(false);
+            await page.locator('.source-mode-btn').click();
+            await expect.poll(() => page.evaluate(() => document.querySelector('feezal-app-editor')._sourceMode)).toBe(false);
+            await card().waitFor();
+        } finally {
+            release();
+            await page.waitForTimeout(300);
+            await page.unroute(/\/assets\/(editor\.api|monaco)[^/]*\.js/);
+        }
+        // the late editor must not come up over the design view
+        await page.waitForTimeout(1500);
+        expect(await page.evaluate(() => {
+            const app = document.querySelector('feezal-app-editor');
+            return {mode: app._sourceMode, editor: Boolean(app._sourceEditor), site: getComputedStyle(document.querySelector('feezal-site')).display};
+        })).toEqual({mode: false, editor: false, site: expect.not.stringMatching('none')});
     });
 });
 

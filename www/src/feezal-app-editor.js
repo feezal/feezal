@@ -2161,7 +2161,13 @@ class FeezalAppEditor extends LitElement {
     // Source view (N15)
 
     async _toggleSourceMode() {
-        if (this._sourceMode) {
+        if (this._sourceMode && !this._sourceEditor) {
+            // Still loading the editor (Monaco is fetched on first use): there
+            // is nothing to apply yet, so just go back. Without this the click
+            // was swallowed — applying needs the editor — and the button
+            // seemed dead until the editor had arrived.
+            this._leaveSourceMode();
+        } else if (this._sourceMode) {
             // Apply edits when returning to design mode. If the HTML has a syntax
             // error, stay in source mode so the user can fix it (markers shown).
             if (this._applySource()) this._leaveSourceMode();
@@ -2204,6 +2210,8 @@ class FeezalAppEditor extends LitElement {
         if (!wrap) return;
 
         const monaco = await loadMonaco();
+        // Source mode was left again while the editor was loading.
+        if (!this._sourceMode) return;
         this._monaco = monaco;
         this._registerSourceCompletions(monaco);
         const theme  = this._darkMode ? 'vs-dark' : 'vs';
