@@ -95,7 +95,30 @@ class FeezalPalette extends LitElement {
             cursor: grab;
             user-select: none;
             touch-action: none;
+            transition:
+                box-shadow var(--fz-ed-duration) var(--fz-ed-ease),
+                border-color var(--fz-ed-duration) var(--fz-ed-ease);
         }
+        /* U119 — a palette item is DRAGGABLE, and says so the way every
+           draggable thing in the editor does: a grip at its leading edge and
+           the grab cursor at rest; under the pointer it LIFTS (a shadow and
+           the accent border) instead of tinting like a button; while it is
+           held the cursor closes. */
+        .element .grip {
+            flex: 0 0 auto;
+            margin: 0 calc(-1 * var(--fz-ed-space-1));
+            font-size: var(--fz-ed-icon-sm);
+            color: var(--fz-ed-color-text-muted);
+            opacity: 0.45;
+            pointer-events: none;
+            transition: opacity var(--fz-ed-duration) var(--fz-ed-ease);
+        }
+        .element:hover {
+            border-color: var(--fz-ed-color-primary);
+            box-shadow: var(--fz-ed-shadow-1);
+        }
+        .element:hover .grip { opacity: 1; }
+        .element:active { cursor: grabbing; box-shadow: var(--fz-ed-shadow-2); }
         .element .tile {
             flex: 0 0 auto;
             display: flex; align-items: center; justify-content: center;
@@ -183,6 +206,7 @@ class FeezalPalette extends LitElement {
                                 data-el="${el.el}"
                                 data-component="${el.component || ''}"
                                 @contextmenu="${el.component ? e => this._componentCtxMenu(e, el.component) : null}">
+                                <feezal-icon class="grip" name="drag_indicator"></feezal-icon>
                                 <span class="tile" style="${el.color ? `background-color:${el.color}` : ''}">
                                     <feezal-icon name="${el.component ? CATEGORY_ICONS.Components : paletteIcon(el)}"></feezal-icon>
                                 </span>
