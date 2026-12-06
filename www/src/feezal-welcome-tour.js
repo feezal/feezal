@@ -2,6 +2,7 @@
 // Copyright (c) 2019-2026 Sebastian Raff — feezal editor
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import {keyed} from 'lit/directives/keyed.js';
 
 /**
@@ -198,7 +199,15 @@ class FeezalWelcomeTour extends LitElement {
         _path: {state: true},   // U73: 'explore' | 'auto' | null (before the fork)
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        /* The tour sits outside the panels the shell feeds its dark palette to;
+           it takes its surface from the editor tokens, so its card and the
+           buttons on it follow the same theme. */
+        :host {
+            --feezal-bg: var(--fz-ed-color-surface);
+            --feezal-border: var(--fz-ed-color-border);
+            --feezal-color: var(--fz-ed-color-text);
+        }
         :host {
             position: fixed;
             inset: 0;
@@ -354,7 +363,6 @@ class FeezalWelcomeTour extends LitElement {
         .fork-label { font-weight: 600; font-size: var(--fz-ed-font-md); color: var(--sl-color-primary-600, #0284c7); }
         .fork-hint { font-size: var(--fz-ed-font-sm); opacity: 0.75; line-height: 1.4; }
         .bailout { margin: 0 0 var(--fz-ed-space-3); }
-        .bailout button.link { opacity: 0.75; }
         .controls { display: flex; align-items: center; gap: var(--fz-ed-space-2); }
         .dots { display: flex; gap: var(--fz-ed-space-1); flex: 1; }
         .dot {
@@ -362,24 +370,7 @@ class FeezalWelcomeTour extends LitElement {
             background: var(--feezal-border, #ccc);
         }
         .dot.on { background: var(--sl-color-primary-600, #0284c7); }
-        button {
-            font: inherit; font-size: var(--fz-ed-font-sm);
-            padding: 5px var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md); cursor: pointer;
-            border: 1px solid var(--feezal-border, #ccc);
-            background: var(--feezal-bg, #fff);
-            color: var(--feezal-color, #333);
-        }
-        button.primary {
-            background: var(--sl-color-primary-600, #0284c7);
-            border-color: var(--sl-color-primary-600, #0284c7);
-            color: #fff;
-        }
-        button.link {
-            border: none; background: none; padding: 5px var(--fz-ed-space-0);
-            opacity: 0.6; text-decoration: underline;
-        }
-        button.link:hover { opacity: 1; }
-    `;
+    `];
 
     constructor() {
         super();
@@ -664,28 +655,28 @@ class FeezalWelcomeTour extends LitElement {
                 ${step.fork ? html`
                     <div class="fork">
                         ${step.fork.map(f => html`
-                            <button class="fork-choice" @click="${() => this._choosePath(f.path)}">
+                            <button class="fz-plain fork-choice" @click="${() => this._choosePath(f.path)}">
                                 <span class="fork-label">${f.label}</span>
                                 <span class="fork-hint">${f.hint}</span>
                             </button>`)}
                     </div>` : ''}
                 ${step.snippet ? html`
-                    <button class="snippet" title="Click to copy"
+                    <button class="fz-plain snippet" title="Click to copy"
                         @click="${() => this._copySnippet(step.snippet)}">
                         <code>${step.snippet}</code>
                         <span class="copy-hint">${this._copied ? 'Copied!' : 'Copy'}</span>
                     </button>` : ''}
                 ${waiting ? html`<p class="waiting">Waiting — the tour continues automatically…</p>` : ''}
                 ${step.bailout ? html`
-                    <p class="bailout"><button class="link" @click="${() => this._bailToEditor()}">No devices yet? Skip to the editor →</button></p>` : ''}
+                    <p class="bailout"><button class="fz-btn text small link" @click="${() => this._bailToEditor()}">No devices yet? Skip to the editor →</button></p>` : ''}
                 <div class="controls">
                     <div class="dots">
                         ${steps.map((_, i) => html`<span class="dot ${i === this._step ? 'on' : ''}"></span>`)}
                     </div>
-                    <button class="link" @click="${() => this.stop()}">Skip tour</button>
-                    ${this._step > 0 ? html`<button @click="${this._back}">Back</button>` : ''}
+                    <button class="fz-btn text small link" @click="${() => this.stop()}">Skip tour</button>
+                    ${this._step > 0 ? html`<button class="fz-btn" @click="${this._back}">Back</button>` : ''}
                     ${step.fork ? '' : html`
-                        <button class="primary" @click="${this._next}">${isLast ? 'Done' : 'Next'}</button>`}
+                        <button class="fz-btn primary" @click="${this._next}">${isLast ? 'Done' : 'Next'}</button>`}
                 </div>
             </div>
         `;

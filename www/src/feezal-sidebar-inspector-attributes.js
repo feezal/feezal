@@ -1,4 +1,5 @@
 ﻿import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import './feezal-editor-tokens.js';
 import {html as staticHtml, unsafeStatic} from 'lit/static-html.js';
 
@@ -69,16 +70,18 @@ class FeezalEditableList extends LitElement {
         _topicOptions: {state: true},   // U104: datalist completions
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        /* Buttons take their look from the shared sheet; here only where they sit. */
+        .add { margin-left: var(--fz-ed-space-1); }
+        .disc-apply, .disc-dismiss, .dp-clear { flex-shrink: 0; }
+
         :host { display: block; }
         .list-label { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #666); display: inline-block; }
-        button.add { background: none; border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm); cursor: pointer; padding: var(--fz-ed-space-0) 6px; margin-left: 6px; color: var(--feezal-color, inherit); }
         ul { list-style: none; margin: var(--fz-ed-space-1) 0; padding: 0; border-bottom: 1px solid var(--feezal-border, #ddd); }
         li { display: flex; align-items: center; gap: var(--fz-ed-space-1); padding: var(--fz-ed-space-1) 0; }
         li.drop-target { box-shadow: inset 0 2px 0 var(--sl-color-primary-600, #0284c7); }
         li input, li select { flex: 1; min-width: 0; padding: var(--fz-ed-space-1); background: var(--feezal-bg, white); color: var(--feezal-color, inherit); border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm); font-size: var(--fz-ed-font-sm); box-sizing: border-box; }
         li sl-color-picker { flex: 0 0 auto; }
-        .del { background: none; border: none; cursor: pointer; color: #c62828; font-size: var(--fz-ed-font-xl); padding: 0 var(--fz-ed-space-1); }
         .drag { cursor: move; color: var(--feezal-color, #999); opacity: 0.6; padding: 0 var(--fz-ed-space-0); user-select: none; }
 
         /* ── U104: expandable rows ─────────────────────────────────────── */
@@ -113,7 +116,7 @@ class FeezalEditableList extends LitElement {
         .raw { width: 100%; box-sizing: border-box; padding: var(--fz-ed-space-1); font-size: var(--fz-ed-font-sm);
             background: var(--feezal-bg, white); color: var(--feezal-color, inherit);
             border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm); }
-    `;
+    `];
 
     constructor() {
         super();
@@ -176,7 +179,7 @@ class FeezalEditableList extends LitElement {
 
         return html`
             <span class="list-label">${this.label}</span>
-            <button class="add" title="Add item" @click="${() => this._add(items)}">+</button>
+            <button class="fz-btn icon small add" title="Add item" @click="${() => this._add(items)}"><span class="material-icons">add</span></button>
             <ul>
                 ${items.map((item, rowIdx) => this._expandable
                     ? this._renderExpandableRow(item, rowIdx, items)
@@ -198,7 +201,7 @@ class FeezalEditableList extends LitElement {
                     @dragstart="${e => this._onDragStart(e, rowIdx)}"
                     @dragend="${() => { this._dragIdx = null; this._dragOver = null; }}">⠿</span>
                 ${this.fields.map(f => this._fieldInput(item, rowIdx, f, items))}
-                <button class="del" title="Remove item" @click="${() => this._remove(rowIdx, items)}">✕</button>
+                <button class="fz-btn icon small danger del" title="Remove item" @click="${() => this._remove(rowIdx, items)}"><span class="material-icons">close</span></button>
             </li>
         `;
     }
@@ -224,8 +227,8 @@ class FeezalEditableList extends LitElement {
                         ${item?.role === 'primary' ? html`<span class="s-primary">primary</span>` : ''}
                         ${tail && tail !== sLabel ? html`<span class="s-tail">${tail}</span>` : ''}
                     </span>
-                    <button class="del" title="Remove item"
-                        @click="${e => { e.stopPropagation(); this._remove(rowIdx, items); }}">✕</button>
+                    <button class="fz-btn icon small danger del" title="Remove item"
+                        @click="${e => { e.stopPropagation(); this._remove(rowIdx, items); }}"><span class="material-icons">close</span></button>
                 </div>
                 ${open ? html`
                     <div class="row-fields">
@@ -478,7 +481,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
     // U39: section names that start collapsed (boilerplate / rarely-touched).
     static DEFAULT_COLLAPSED_SECTIONS = new Set(['availability', 'advanced']);
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: block; margin: var(--fz-ed-space-3); }
         .attr { display: inline-block; width: 100%; vertical-align: top; margin-bottom: var(--fz-ed-space-2); }
         .attr.half { width: calc(50% - 4px); }
@@ -549,14 +552,6 @@ class FeezalSidebarInspectorAttributes extends LitElement {
         .linktarget-wrap { display: flex; flex-direction: column; gap: 3px; }
         .linktarget-head { display: flex; align-items: center; justify-content: space-between; }
         .linktarget-label { font-size: var(--fz-ed-font-sm); color: var(--sl-input-label-color, inherit); display: inline-flex; align-items: center; gap: 3px; }
-        .linktarget-modes { display: inline-flex; border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm); overflow: hidden; }
-        .lt-mode {
-            border: none; background: var(--feezal-bg, #fff); color: var(--feezal-color, #555);
-            font-size: 10px; padding: var(--fz-ed-space-0) var(--fz-ed-space-2); cursor: pointer; line-height: 1.4;
-        }
-        .lt-mode + .lt-mode { border-left: 1px solid var(--feezal-border, #ccc); }
-        .lt-mode:hover { background: var(--feezal-btn-hover, rgba(2,132,199,0.08)); }
-        .lt-mode.active { background: var(--sl-color-primary-600, #0284c7); color: #fff; }
 
         /* ── MQTT topic autocomplete ───────────────────────────────── */
         .topic-wrap { position: relative; }
@@ -624,16 +619,6 @@ class FeezalSidebarInspectorAttributes extends LitElement {
             display: flex; flex-wrap: wrap; gap: var(--fz-ed-space-1); padding: 6px 6px var(--fz-ed-space-1);
             border-bottom: 1px solid var(--feezal-border, #eee);
         }
-        .icon-set-chip {
-            border: 1px solid var(--feezal-border, #ccc); background: none;
-            color: var(--feezal-color, #333); border-radius: var(--fz-ed-radius-lg);
-            font-size: 11px; padding: var(--fz-ed-space-0) var(--fz-ed-space-2); cursor: pointer; line-height: 1.4;
-        }
-        .icon-set-chip:hover { border-color: var(--sl-color-primary-500, #0ea5e9); }
-        .icon-set-chip.active {
-            background: var(--sl-color-primary-600, #0284c7); border-color: var(--sl-color-primary-600, #0284c7);
-            color: #fff;
-        }
         .icon-grid {
             padding: 6px; overflow-y: auto;
             display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--fz-ed-space-0);
@@ -667,15 +652,6 @@ class FeezalSidebarInspectorAttributes extends LitElement {
         }
         .discovery-banner .disc-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .discovery-banner .disc-name { font-weight: 600; }
-        .disc-apply {
-            flex-shrink: 0; background: var(--sl-color-warning-500, #f59e0b); color: #fff;
-            border: none; border-radius: var(--fz-ed-radius-sm); padding: var(--fz-ed-space-0) var(--fz-ed-space-2); cursor: pointer; font-size: var(--fz-ed-font-xs);
-        }
-        .disc-apply:hover { background: var(--sl-color-warning-600, #d97706); }
-        .disc-dismiss {
-            flex-shrink: 0; background: none; border: none; cursor: pointer;
-            color: var(--feezal-color, #888); font-size: var(--fz-ed-font-lg); line-height: 1; padding: 0 var(--fz-ed-space-0);
-        }
         /* ── Auto-discovery device picker (custom inspectors) ───────────── */
         .discovery-picker {
             display: flex; align-items: center; gap: 6px;
@@ -687,10 +663,6 @@ class FeezalSidebarInspectorAttributes extends LitElement {
         .discovery-picker .dp-icon { color: var(--sl-color-warning-500, #f59e0b); font-size: 13px; flex-shrink: 0; }
         .discovery-picker .dp-select { flex: 1; min-width: 0; }
         .discovery-picker .dp-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
-        .discovery-picker .dp-clear {
-            flex-shrink: 0; background: none; border: none; cursor: pointer;
-            color: var(--feezal-color, #888); font-size: var(--fz-ed-font-md); line-height: 1; padding: 0 var(--fz-ed-space-0);
-        }
         .discovery-picker .dp-search-wrap {
             padding: var(--fz-ed-space-1) 6px; border-bottom: 1px solid var(--feezal-border, #e0e0e0);
             position: sticky; top: 0; background: var(--feezal-bg, #fff); z-index: 1;
@@ -701,7 +673,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
             color: var(--feezal-color, #333); font-size: var(--fz-ed-font-sm); outline: none;
         }
         .discovery-picker .dp-search:focus { border-color: var(--sl-color-primary-500, #0ea5e9); }
-    `;
+    `];
 
     constructor() {
         super();
@@ -842,8 +814,8 @@ class FeezalSidebarInspectorAttributes extends LitElement {
             ${this._discoveryMatch ? html`
                 <div class="discovery-banner">
                     <span class="disc-label">⚡ <span class="disc-name">${this._discoveryMatch.name}</span> detected</span>
-                    <button class="disc-apply" @click="${this._onAutoConfig}">Auto-configure</button>
-                    <button class="disc-dismiss" title="Dismiss" @click="${() => { this._discoveryMatch = null; }}">&#x2715;</button>
+                    <button class="fz-btn small primary disc-apply" @click="${this._onAutoConfig}">Auto-configure</button>
+                    <button class="fz-btn icon small disc-dismiss" title="Dismiss" @click="${() => { this._discoveryMatch = null; }}">&#x2715;</button>
                 </div>
             ` : ''}
             ${this._visibleGroups().map(g => this._renderGroup(g))}
@@ -1153,7 +1125,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
                             ${chips.length ? html`
                                 <div class="icon-sets">
                                     ${chips.map(set => html`
-                                        <button class="icon-set-chip ${set === activeSet ? 'active' : ''}"
+                                        <button class="fz-btn small pill icon-set-chip ${set === activeSet ? 'on active' : ''}"
                                             @click="${() => this._selectIconSet(set)}">${set === 'all' ? 'All' : set}</button>
                                     `)}
                                 </div>
@@ -1171,7 +1143,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
                                         const entry = flat[tileIndex];
                                         const isCursor = tileIndex === this._iconCursor;
                                         return html`
-                                            <button class="icon-tile ${entry.value === value ? 'active' : ''} ${isCursor ? 'cursor' : ''}"
+                                            <button class="fz-plain icon-tile ${entry.value === value ? 'on active' : ''} ${isCursor ? 'cursor' : ''}"
                                                 title="${entry.value}"
                                                 @click="${() => this._selectIcon(entry.value, idx)}">
                                                 ${group.set === 'material' && !entry.preview
@@ -1266,9 +1238,9 @@ class FeezalSidebarInspectorAttributes extends LitElement {
                 <div class="linktarget-wrap">
                     <div class="linktarget-head">
                         <span class="linktarget-label">${labelAttr}${elem.help ? html` <span class="help-icon" @mouseenter="${e => this._showHelp(e, elem.help)}" @mouseleave="${() => this._hideHelp()}">i</span>` : ''}</span>
-                        <span class="linktarget-modes">
-                            <button class="lt-mode ${mode === 'url' ? 'active' : ''}" @click="${() => setMode('url')}">URL</button>
-                            <button class="lt-mode ${mode === 'view' ? 'active' : ''}" @click="${() => setMode('view')}">View</button>
+                        <span class="linktarget-modes fz-btn-group">
+                            <button class="fz-btn small lt-mode ${mode === 'url' ? 'on active' : ''}" @click="${() => setMode('url')}">URL</button>
+                            <button class="fz-btn small lt-mode ${mode === 'view' ? 'on active' : ''}" @click="${() => setMode('view')}">View</button>
                         </span>
                     </div>
                     ${mode === 'view' ? html`
@@ -2142,7 +2114,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
                         >${this._discoveryOptionLabel(c)}</sl-option>`)}
                     ${!matches.length ? html`<sl-option value="" disabled>No matches for \u201c${this._discoveryFilter}\u201d</sl-option>` : ''}
                 </sl-select>
-                ${linkedId ? html`<button class="dp-clear" title="Unlink device" @click="${this._onClearDiscovery}">&#x2715;</button>` : ''}
+                ${linkedId ? html`<button class="fz-btn icon small dp-clear" title="Unlink device" @click="${this._onClearDiscovery}">&#x2715;</button>` : ''}
             </div>
         `;
     }
@@ -2183,7 +2155,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
                         >${g.name} — ${g.entities.length} values</sl-option>`)}
                     ${!matches.length ? html`<sl-option value="" disabled>No matches for “${this._discoveryFilter}”</sl-option>` : ''}
                 </sl-select>
-                ${linkedId ? html`<button class="dp-clear" title="Unlink device" @click="${this._onClearDiscovery}">&#x2715;</button>` : ''}
+                ${linkedId ? html`<button class="fz-btn icon small dp-clear" title="Unlink device" @click="${this._onClearDiscovery}">&#x2715;</button>` : ''}
             </div>
         `;
     }

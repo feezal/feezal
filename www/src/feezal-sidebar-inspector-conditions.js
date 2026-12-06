@@ -1,6 +1,7 @@
 /* global feezal */
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import '@shoelace-style/shoelace/dist/components/input/input.js';
 import '@shoelace-style/shoelace/dist/components/select/select.js';
 import '@shoelace-style/shoelace/dist/components/option/option.js';
@@ -39,7 +40,7 @@ class FeezalSidebarInspectorConditions extends LitElement {
         _styleDrafts:      {state: true},   // rowIdx → [[key, value], …] keyless style rows being edited
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: block; padding: var(--fz-ed-space-2); font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333); }
         .intro { font-size: var(--fz-ed-font-xs); opacity: 0.65; line-height: 1.45; margin: var(--fz-ed-space-0) var(--fz-ed-space-0) 10px; }
         /* U95 — a hand-edited row whose action this selection does not accept:
@@ -53,13 +54,6 @@ class FeezalSidebarInspectorConditions extends LitElement {
             display: flex; align-items: center; justify-content: center;
         }
         .row-head .spacer { flex: 1; }
-        .ib {
-            flex: 0 0 auto; width: 24px; height: 26px; border: none; background: none; cursor: pointer;
-            color: var(--feezal-color, #555); border-radius: var(--fz-ed-radius-sm); font-size: var(--fz-ed-font-lg);
-        }
-        .ib:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.07)); }
-        .ib:disabled { opacity: 0.3; cursor: default; }
-        .ib.danger:hover { color: #c62828; }
         .grid { display: flex; gap: 6px; margin-top: 6px; }
         .grid > .field { flex: 1; min-width: 0; }
         .field { display: flex; flex-direction: column; gap: var(--fz-ed-space-0); }
@@ -69,11 +63,6 @@ class FeezalSidebarInspectorConditions extends LitElement {
             background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333);
         }
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--feezal-color, #333); }
-        .btn {
-            border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border-radius: var(--fz-ed-radius-sm); padding: var(--fz-ed-space-1) 10px; font: inherit; font-size: var(--fz-ed-font-xs); cursor: pointer;
-        }
-        .btn:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.06)); }
         .style-row { display: flex; gap: var(--fz-ed-space-1); align-items: center; margin-top: var(--fz-ed-space-1); }
         .style-row sl-input { flex: 1; min-width: 0; }
         /* ── MQTT topic autocomplete (same pattern as the Attributes tab) ── */
@@ -88,7 +77,7 @@ class FeezalSidebarInspectorConditions extends LitElement {
         .completions li:hover, .completions li.active { background: var(--feezal-btn-hover, rgba(2,132,199,0.12)); }
         sl-checkbox { --sl-input-font-size-small: 11px; }
         sl-checkbox::part(label) { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #333); }
-    `;
+    `];
 
     constructor() {
         super();
@@ -334,11 +323,11 @@ class FeezalSidebarInspectorConditions extends LitElement {
                                 @sl-change="${e => { const es = this._displayStyleEntries(row, i).map(en => [...en]); es[si][0] = e.target.value; this._commitStyleEntries(i, es); }}"></sl-input>
                             <sl-input size="small" autocomplete="off" placeholder="value" .value="${v}"
                                 @sl-change="${e => { const es = this._displayStyleEntries(row, i).map(en => [...en]); es[si][1] = e.target.value; this._commitStyleEntries(i, es); }}"></sl-input>
-                            <button class="ib danger" title="Remove style property"
-                                @click="${() => { const es = this._displayStyleEntries(row, i).map(en => [...en]); es.splice(si, 1); this._commitStyleEntries(i, es); }}">✕</button>
+                            <button class="fz-btn icon small danger ib" title="Remove style property"
+                                @click="${() => { const es = this._displayStyleEntries(row, i).map(en => [...en]); es.splice(si, 1); this._commitStyleEntries(i, es); }}"><span class="material-icons">close</span></button>
                         </div>`)}
                     <div style="margin-top:4px">
-                        <button class="btn" @click="${() => this._addStyleDraft(i)}">+ style property</button>
+                        <button class="fz-btn small btn" @click="${() => this._addStyleDraft(i)}"><span class="material-icons">add</span>Style property</button>
                     </div>
                 </div>`;
         }
@@ -407,9 +396,9 @@ class FeezalSidebarInspectorConditions extends LitElement {
                     <div class="row-head">
                         <span class="row-num">${i + 1}</span>
                         <span class="spacer"></span>
-                        <button class="ib" title="Move up" ?disabled="${i === 0}" @click="${() => this._move(i, -1)}">▲</button>
-                        <button class="ib" title="Move down" ?disabled="${i === rows.length - 1}" @click="${() => this._move(i, 1)}">▼</button>
-                        <button class="ib danger" title="Remove condition" @click="${() => this._remove(i)}">✕</button>
+                        <button class="fz-btn icon small ib" title="Move up" ?disabled="${i === 0}" @click="${() => this._move(i, -1)}"><span class="material-icons">arrow_upward</span></button>
+                        <button class="fz-btn icon small ib" title="Move down" ?disabled="${i === rows.length - 1}" @click="${() => this._move(i, 1)}"><span class="material-icons">arrow_downward</span></button>
+                        <button class="fz-btn icon small danger ib" title="Remove condition" @click="${() => this._remove(i)}"><span class="material-icons">close</span></button>
                     </div>
                     <div class="field topic-wrap">
                         <label>subscribe</label>
@@ -462,7 +451,7 @@ class FeezalSidebarInspectorConditions extends LitElement {
                     ${this._actionFields(row, i)}
                 </div>
             `)}
-            <button class="btn" @click="${this._add}">+ Add condition</button>
+            <button class="fz-btn small btn" @click="${this._add}"><span class="material-icons">add</span>Add condition</button>
         `;
     }
 }

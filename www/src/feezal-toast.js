@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import {repeat} from 'lit/directives/repeat.js';
 
 /**
@@ -30,7 +31,7 @@ class FeezalToast extends LitElement {
         _items: {state: true},
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host {
             position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
             z-index: 20050;                 /* above dialogs (20002), below the connection overlay */
@@ -52,24 +53,11 @@ class FeezalToast extends LitElement {
         .toast.warning { border-left-color: var(--warning-color, #f59e0b); }
         .toast.danger  { border-left-color: var(--error-color, #dc2626); }
         .msg { flex: 1; white-space: pre-wrap; word-break: break-word; }
-        button {
-            font: inherit; font-size: var(--fz-ed-font-sm); font-weight: 600; cursor: pointer;
-            padding: var(--fz-ed-space-1) 10px; border-radius: var(--fz-ed-radius-sm); flex: 0 0 auto;
-            background: transparent; color: inherit;
-            border: 1px solid var(--feezal-border, #d0d0d0);
-        }
-        button:hover {
-            background: var(--feezal-btn-hover, rgba(0, 0, 0, 0.06));
-            border-color: var(--feezal-btn-hover-border, var(--sl-color-primary-300, #7dd3fc));
-            color: var(--feezal-btn-hover-color, inherit);
-        }
-        .close { border: 0; opacity: 0.6; font-size: 15px; line-height: 1; padding: var(--fz-ed-space-0) var(--fz-ed-space-1); }
-        .close:hover { opacity: 1; background: transparent; border: 0; }
         @media (prefers-reduced-motion: no-preference) {
             .toast { animation: rise 0.16s ease-out; }
             @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
         }
-    `;
+    `];
 
     constructor() {
         super();
@@ -113,8 +101,8 @@ class FeezalToast extends LitElement {
             <div class="toast ${t.variant}" role="${t.variant === 'danger' ? 'alert' : 'status'}">
                 <span class="msg">${t.message}</span>
                 ${t.action ? html`
-                    <button @click="${() => { this.dismiss(t.id); t.action.run(); }}">${t.action.label}</button>` : ''}
-                <button class="close" title="Dismiss" @click="${() => this.dismiss(t.id)}">✕</button>
+                    <button class="fz-btn small" @click="${() => { this.dismiss(t.id); t.action.run(); }}">${t.action.label}</button>` : ''}
+                <button class="fz-btn icon small close" title="Dismiss" @click="${() => this.dismiss(t.id)}"><span class="material-icons">close</span></button>
             </div>`)}`;
     }
 }

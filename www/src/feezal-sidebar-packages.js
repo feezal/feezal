@@ -1,6 +1,7 @@
 /* global feezal */
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
 import '@shoelace-style/shoelace/dist/components/tab/tab.js';
@@ -44,7 +45,7 @@ class FeezalSidebarPackages extends LitElement {
         _dirty:     {state: true},   // something changed → offer reload
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: flex; flex-direction: column; height: 100%; overflow: hidden; font-size: var(--fz-ed-font-sm);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333); box-sizing: border-box; }
         sl-tab-group { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -72,12 +73,6 @@ class FeezalSidebarPackages extends LitElement {
             background: var(--feezal-bg-sub, #f5f5f5); color: var(--feezal-color, #333);
             border: 1px solid var(--feezal-border, #d0d0d0); border-radius: var(--fz-ed-radius-sm); outline: none; }
         .searchbar input:focus { border-color: var(--sl-color-primary-600, #0284c7); }
-        .btn { border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border-radius: var(--fz-ed-radius-sm); padding: var(--fz-ed-space-1) 9px; font: inherit; font-size: var(--fz-ed-font-xs); cursor: pointer; white-space: nowrap; }
-        .btn:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.06)); }
-        .btn.primary { background: var(--sl-color-primary-600, #0284c7); border-color: var(--sl-color-primary-600, #0284c7); color: #fff; }
-        .btn.danger:hover { color: #c62828; border-color: #c62828; }
-        .btn:disabled { opacity: 0.5; cursor: default; }
         h4 { margin: var(--fz-ed-space-3) 0 6px; font-size: var(--fz-ed-font-xs); text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.6; }
         .row { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--feezal-border, #e0e0e0); border-radius: var(--fz-ed-radius-md); margin-bottom: 5px; }
         .row.member { margin-left: 14px; }
@@ -97,7 +92,7 @@ class FeezalSidebarPackages extends LitElement {
         .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;
             border-radius: 50%; animation: feezal-spin 0.7s linear infinite; }
         @keyframes feezal-spin { to { transform: rotate(360deg); } }
-    `;
+    `];
 
     constructor() {
         super();
@@ -218,7 +213,7 @@ class FeezalSidebarPackages extends LitElement {
                 <input placeholder="Search npm for feezal packages…" .value="${this._query}"
                     @input="${e => { this._query = e.target.value; }}"
                     @keydown="${e => { if (e.key === 'Enter') this._search(); }}">
-                <button class="btn" ?disabled="${this._busy === 'search'}" @click="${this._search}">
+                <button class="fz-btn small btn" ?disabled="${this._busy === 'search'}" @click="${this._search}">
                     ${this._busy === 'search' ? html`<span class="spin"></span>` : 'Search'}
                 </button>
             </div>
@@ -229,7 +224,7 @@ class FeezalSidebarPackages extends LitElement {
                 <div class="reload">
                     <span>Reload to load the changed packages.</span>
                     <span class="spacer"></span>
-                    <button class="btn primary" @click="${() => location.reload()}">Reload</button>
+                    <button class="fz-btn small primary btn" @click="${() => location.reload()}">Reload</button>
                 </div>` : ''}
 
             ${results.length ? html`
@@ -260,7 +255,7 @@ class FeezalSidebarPackages extends LitElement {
                     <div class="sub">${r.version} · ${r.description || r.author || ''}</div>
                 </div>
                 <span class="chip">${typeLabel(r.type)}</span>
-                <button class="btn primary" ?disabled="${!!this._busy}" @click="${() => this._install(r)}">
+                <button class="fz-btn small primary btn" ?disabled="${!!this._busy}" @click="${() => this._install(r)}">
                     ${busy ? html`<span class="spin"></span>` : 'Install'}
                 </button>
             </div>`;
@@ -277,9 +272,9 @@ class FeezalSidebarPackages extends LitElement {
                     <div class="sub">${p.version} · ${typeLabel(p.type)}</div>
                 </div>
                 ${outdated ? html`<span class="badge" title="Update available">→ ${p.latest}</span>` : ''}
-                ${outdated ? html`<button class="btn" ?disabled="${!!this._busy}" @click="${() => this._update(p)}">
+                ${outdated ? html`<button class="fz-btn small btn" ?disabled="${!!this._busy}" @click="${() => this._update(p)}">
                     ${busy ? html`<span class="spin"></span>` : 'Update'}</button>` : ''}
-                <button class="btn danger" ?disabled="${!!this._busy}"
+                <button class="fz-btn small text danger btn" ?disabled="${!!this._busy}"
                     title="${isBundle ? 'Removes the set and its member elements' : ''}"
                     @click="${() => this._remove(p)}">
                     ${busy ? html`<span class="spin"></span>` : 'Remove'}

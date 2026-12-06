@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import {RubberBand} from './feezal-canvas-rubberband.js';   // A38
 import {isCanvasElement, stripCanvasZIndex, stackingSiblings, stackingState,
@@ -64,7 +65,9 @@ class FeezalSidebarInspector extends LitElement {
         _shortcutsOpen: {state: true}
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        .shortcuts-close { position: absolute; top: var(--fz-ed-space-2); right: var(--fz-ed-space-2); }
+
         :host { display: flex; flex-direction: column; height: 100%; background-color: var(--feezal-bg, white); box-sizing: border-box; }
         sl-tab-group { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         sl-tab-group::part(base) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -149,12 +152,6 @@ class FeezalSidebarInspector extends LitElement {
         .shortcuts-modal td { padding: 5px var(--fz-ed-space-1); }
         .shortcuts-modal td:first-child { font-family: monospace; white-space: nowrap; min-width: 140px; opacity: 0.72; }
         .shortcuts-modal tr:not(:last-child) td { border-bottom: 1px solid var(--feezal-border, #eee); }
-        .shortcuts-close {
-            position: absolute; top: 10px; right: 12px;
-            border: none; background: none; cursor: pointer; font-size: 18px;
-            color: var(--feezal-color, #666); line-height: 1; padding: var(--fz-ed-space-0);
-        }
-        .shortcuts-close:hover { color: #c00; }
 
         /* E115: transient Switch-family report (never silently lossy). */
         .switch-toast {
@@ -170,7 +167,7 @@ class FeezalSidebarInspector extends LitElement {
 
         /* U46: opt-in paperclip assistant, shared with the source-mode popup. */
         ${clippyStyles}
-    `;
+    `];
 
     constructor() {
         super();
@@ -474,7 +471,7 @@ class FeezalSidebarInspector extends LitElement {
             ${this._shortcutsOpen ? html`
                 <div class="shortcuts-overlay" @click="${() => this._shortcutsOpen = false}">
                     <div class="shortcuts-modal" @click="${e => e.stopPropagation()}">
-                        <button class="shortcuts-close" @click="${() => this._shortcutsOpen = false}">×</button>
+                        <button title="Close" class="fz-btn icon small shortcuts-close" @click="${() => this._shortcutsOpen = false}"><span class="material-icons">close</span></button>
                         <h3>Keyboard Shortcuts</h3>
                         <table>
                             <tr><td>Delete</td><td>Delete selected elements</td></tr>

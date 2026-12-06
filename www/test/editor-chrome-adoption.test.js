@@ -52,15 +52,17 @@ describe('N43 — shared dialog chrome', () => {
 
     it('no migrated dialog re-declares the shared button-hover rule', () => {
         for (const f of DIALOGS) {
-            expect(read(f), f).not.toContain("sl-button[variant='default']::part(base):hover");
+            expect(read(f), f).not.toMatch(/sl-button[^{]*::part\(base\):hover/);
         }
     });
 
     it('the shared sheet covers the states Shoelace does NOT derive', () => {
-        const chrome = read('feezal-editor-chrome.js');
+        // the chrome contains the editor's button sheet (U117), which owns the
+        // button rules; the input rules live in the chrome itself
+        const chrome = read('feezal-editor-chrome.js') + read('feezal-editor-buttons.js');
         // the recurring bug is exactly these three: hover on a default button,
         // and the input background on hover AND focus
-        expect(chrome).toContain("sl-button[variant='default']::part(base):hover");
+        expect(chrome).toContain("sl-button[variant='default']:not([disabled])::part(base):hover");
         expect(chrome).toContain('--sl-input-background-color-hover');
         expect(chrome).toContain('--sl-input-background-color-focus');
     });
@@ -69,6 +71,8 @@ describe('N43 — shared dialog chrome', () => {
         const offenders = readdirSync(srcDir)
             .filter(f => f.endsWith('.js'))
             .filter(f => !DIALOGS.includes(f) && !LEGACY_UNMIGRATED.includes(f))
+            // the shared sheets themselves: they style Shoelace controls, they render none
+            .filter(f => !['feezal-editor-chrome.js', 'feezal-editor-buttons.js'].includes(f))
             .filter(f => {
                 const src = read(f);
                 const usesShoelaceControls = /<sl-(input|select|button|textarea|checkbox|switch)\b/.test(src);

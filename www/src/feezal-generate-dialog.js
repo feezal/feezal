@@ -150,16 +150,6 @@ class FeezalGenerateDialog extends LitElement {
 
         /* ── devices stage ──────────────────────────────────────────────── */
         .dev-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-        .families { display: inline-flex; border-radius: var(--fz-ed-radius-lg); overflow: hidden; border: 1px solid var(--feezal-tile-border, #e2e8f0); }
-        .families button {
-            font: inherit; font-size: var(--fz-ed-font-md); padding: 6px 13px; border: 0; cursor: pointer;
-            background: var(--feezal-tile-bg, #f8fafc); color: inherit;
-            border-right: 1px solid var(--feezal-tile-border, #e2e8f0);
-        }
-        .families button:last-child { border-right: 0; }
-        .families button.sel {
-            background: var(--sl-color-primary-600, #0284c7); color: #fff; font-weight: 600;
-        }
         .dev-head sl-input { flex: 1; min-width: 160px; }
         .dev-count { font-size: 12.5px; opacity: .7; margin-left: auto; white-space: nowrap; }
 
@@ -243,15 +233,6 @@ class FeezalGenerateDialog extends LitElement {
         .room-drag:active { cursor: grabbing; }
         .room-icon { width: 132px; flex: 0 0 auto; }
         .room-name { width: 200px; flex: 0 0 auto; }
-        .room-btn {
-            display: inline-flex; align-items: center; justify-content: center;
-            width: 26px; height: 26px; padding: 0; border-radius: var(--fz-ed-radius-md); cursor: pointer;
-            border: 1px solid transparent; background: transparent; color: inherit; opacity: .8;
-        }
-        .room-btn:hover:not([disabled]) { background: var(--feezal-tile-hover, #eff6ff); opacity: 1; }
-        .room-btn[disabled] { opacity: .25; cursor: default; }
-        .room-btn .material-icons { font-size: 18px; }
-        .room-btn.room-x:hover { color: var(--sl-color-danger-600, #dc2626); }
         .room-empty { padding: var(--fz-ed-space-4); text-align: center; opacity: .6; font-size: 12.5px; }
         .room-add { display: flex; align-items: center; gap: var(--fz-ed-space-2); }
         .room-add sl-input { flex: 1; }
@@ -1606,12 +1587,12 @@ class FeezalGenerateDialog extends LitElement {
     _renderTiles() {
         return html`
             <div class="tiles">
-                <button class="tile" @click="${this._chooseDevices}">
+                <button class="fz-plain tile" @click="${this._chooseDevices}">
                     <span class="material-icons">grid_view</span>
                     <span class="t-title">Devices</span>
                     <span class="t-sub">One pre-wired element per discovered device, dropped onto the current view in a grid.</span>
                 </button>
-                <button class="tile" @click="${this._chooseAppOnNewSite}">
+                <button class="fz-plain tile" @click="${this._chooseAppOnNewSite}">
                     <span class="material-icons">dashboard</span>
                     <span class="t-title">App</span>
                     <span class="t-sub">A Menu view with per-room (or per-function) sub-views wired into a navigation app — created as a new site.</span>
@@ -1625,9 +1606,9 @@ class FeezalGenerateDialog extends LitElement {
         const count = this._selectableCount();
         return html`
             <div class="dev-head">
-                <div class="families">
+                <div class="families fz-btn-group">
                     ${fams.map(f => html`
-                        <button class="${f === this._family ? 'sel' : ''}" @click="${() => { this._family = f; }}">
+                        <button class="fz-btn small ${f === this._family ? 'on sel' : ''}" @click="${() => { this._family = f; }}">
                             ${FAMILY_LABELS[f] || f}
                         </button>`)}
                 </div>
@@ -1665,16 +1646,16 @@ class FeezalGenerateDialog extends LitElement {
             <div class="app-setup">
                 <div class="setup-row">
                     <span class="setup-label">Group by</span>
-                    <div class="families">
-                        <button class="${this._axis === 'room' ? 'sel' : ''}" @click="${() => { this._axis = 'room'; }}">By room</button>
-                        <button class="${this._axis === 'function' ? 'sel' : ''}" @click="${() => { this._axis = 'function'; }}">By function</button>
+                    <div class="families fz-btn-group">
+                        <button class="fz-btn small ${this._axis === 'room' ? 'on sel' : ''}" @click="${() => { this._axis = 'room'; }}">By room</button>
+                        <button class="fz-btn small ${this._axis === 'function' ? 'on sel' : ''}" @click="${() => { this._axis = 'function'; }}">By function</button>
                     </div>
                 </div>
                 <div class="setup-row family-row">
                     <span class="setup-label">Family</span>
                     <div class="fam-gallery">
                         ${fams.map(f => html`
-                            <button class="fam-card ${f === this._family ? 'sel' : ''}"
+                            <button class="fz-plain fam-card ${f === this._family ? 'sel' : ''}"
                                 title="${FAMILY_LABELS[f] || f}" @click="${() => { this._family = f; }}">
                                 ${FAMILY_SHOTS[f]
                                     ? html`<img class="fam-shot" src="${FAMILY_SHOTS[f]}" alt="${FAMILY_LABELS[f]} preview" loading="lazy">`
@@ -1732,9 +1713,9 @@ class FeezalGenerateDialog extends LitElement {
                             : r.guessed ? html`<span class="r-badge" title="Guessed from device names — no explicit area">guessed</span>`
                             : r.area ? html`<span class="r-badge area" title="From an explicit area (Home Assistant suggested_area / device group) — taken verbatim">area</span>` : ''}
                         <span class="spacer"></span>
-                        <button class="room-btn" title="Move up" ?disabled="${i === 0}" @click="${() => this._moveRoom(i, -1)}"><span class="material-icons">arrow_upward</span></button>
-                        <button class="room-btn" title="Move down" ?disabled="${i === rooms.length - 1}" @click="${() => this._moveRoom(i, 1)}"><span class="material-icons">arrow_downward</span></button>
-                        <button class="room-btn room-x" title="Remove room" @click="${() => this._removeRoom(i)}"><span class="material-icons">close</span></button>
+                        <button class="fz-btn icon small room-btn" title="Move up" ?disabled="${i === 0}" @click="${() => this._moveRoom(i, -1)}"><span class="material-icons">arrow_upward</span></button>
+                        <button class="fz-btn icon small room-btn" title="Move down" ?disabled="${i === rooms.length - 1}" @click="${() => this._moveRoom(i, 1)}"><span class="material-icons">arrow_downward</span></button>
+                        <button class="fz-btn icon small danger room-btn room-x" title="Remove room" @click="${() => this._removeRoom(i)}"><span class="material-icons">close</span></button>
                     </div>`)
                     : html`<div class="room-empty">No rooms yet — add one below, or every device lands in “Unassigned”.</div>`}
             </div>

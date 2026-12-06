@@ -1,6 +1,7 @@
 /* global feezal */
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import {repeat} from 'lit/directives/repeat.js';
 
 import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
@@ -49,7 +50,9 @@ class FeezalSidebarLayers extends LitElement {
         _revision: {state: true},
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        .lock { flex: 0 0 auto; opacity: 0.35; }
+
         :host {
             display: flex; flex-direction: column; height: 100%;
             font-size: 12.5px; box-sizing: border-box;
@@ -136,10 +139,6 @@ class FeezalSidebarLayers extends LitElement {
             flex: 0 1 auto; max-width: 40%; opacity: 0.55; font-size: var(--fz-ed-font-xs);
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl;
         }
-        .lock {
-            flex: 0 0 auto; border: 0; background: none; cursor: pointer; padding: var(--fz-ed-space-0);
-            color: inherit; opacity: 0.35; font-size: var(--fz-ed-font-sm); line-height: 1;
-        }
         .lock:hover, .lock.on { opacity: 0.9; }
         .hint { padding: 6px 10px; opacity: 0.6; font-size: var(--fz-ed-font-xs); line-height: 1.4; }
 
@@ -168,7 +167,7 @@ class FeezalSidebarLayers extends LitElement {
             box-shadow: 0 4px 20px rgba(0,0,0,.25);
         }
         .ctx-sub .ctx-item { overflow: hidden; text-overflow: ellipsis; }
-    `;
+    `];
 
     constructor() {
         super();
@@ -706,8 +705,8 @@ class FeezalSidebarLayers extends LitElement {
                 <span class="label" title="${type}">${this._label(el)}</span>
                 ${feezalId ? html`<span class="fid" title="feezal-id: ${feezalId}">#${feezalId}</span>` : ''}
                 ${topic ? html`<span class="topic" title="${topic}">${topic}</span>` : ''}
-                <button class="lock ${locked ? 'on' : ''}" title="${locked ? 'Unlock' : 'Lock'}"
-                    @click="${e => this._toggleLock(e, el)}">${locked ? '🔒' : '🔓'}</button>
+                <button class="fz-btn icon small lock ${locked ? 'on' : ''}" title="${locked ? 'Unlock' : 'Lock'}"
+                    @click="${e => this._toggleLock(e, el)}"><span class="material-icons">${locked ? 'lock' : 'lock_open'}</span></button>
             </li>`;
     }
 

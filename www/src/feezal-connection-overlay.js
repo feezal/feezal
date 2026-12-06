@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 /**
  * feezal-connection-overlay (U60)
@@ -137,7 +138,7 @@ class FeezalConnectionOverlay extends LitElement {
         if (typeof window !== 'undefined') window.location.reload();
     }
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { position: fixed; inset: 0; z-index: 100000; pointer-events: none; }
         .banner {
             position: absolute; top: 0; left: 0; right: 0;
@@ -170,24 +171,13 @@ class FeezalConnectionOverlay extends LitElement {
         .modal .status { font-size: var(--fz-ed-font-md); opacity: 0.8; margin: 0 0 var(--fz-ed-space-1); }
         .modal .safe { font-size: var(--fz-ed-font-sm); opacity: 0.65; margin: 0 0 18px; }
         .actions { display: flex; gap: 10px; justify-content: center; }
-        .actions button {
-            font: inherit; font-size: var(--fz-ed-font-md); font-weight: 600; cursor: pointer;
-            padding: var(--fz-ed-space-2) var(--fz-ed-space-4); border-radius: var(--fz-ed-radius-md); border: 1px solid var(--feezal-border, #d0d0d0);
-            background: var(--feezal-bg-sub, #f2f2f2); color: var(--feezal-color, #1d1d1f);
-        }
-        .actions button:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.06)); }
-        .actions button.primary {
-            background: var(--primary-color);
-            border-color: var(--primary-color); color: #fff;
-        }
-        .actions button.primary:hover { filter: brightness(1.1); }
         .toast {
             position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
             padding: var(--fz-ed-space-2) var(--fz-ed-space-4); font-size: var(--fz-ed-font-md); font-weight: 600; color: #fff;
             background: #2e7d32; border-radius: var(--fz-ed-radius-md); box-shadow: 0 2px 10px rgba(0,0,0,0.3);
             pointer-events: auto;
         }
-    `;
+    `];
 
     render() {
         if (this._toast) {
@@ -213,8 +203,8 @@ class FeezalConnectionOverlay extends LitElement {
                     <p class="status">Reconnecting… (${this._elapsed}s${attempts})</p>
                     <p class="safe">Your unsaved edits stay in this browser — deploy once the connection returns.</p>
                     <div class="actions">
-                        <button class="primary" @click="${this._retry}">Retry now</button>
-                        <button @click="${this._reload}">Reload app</button>
+                        <button class="fz-btn primary" @click="${this._retry}">Retry now</button>
+                        <button class="fz-btn" @click="${this._reload}">Reload app</button>
                     </div>
                 </div>
             </div>`;

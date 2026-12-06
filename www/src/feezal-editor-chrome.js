@@ -1,5 +1,6 @@
 import {css} from 'lit';
 import './feezal-editor-tokens.js';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 /**
  * N43 — shared editor chrome: the Shoelace theming every editor dialog needs,
@@ -28,7 +29,8 @@ import './feezal-editor-tokens.js';
  *
  * `feezalDialogChrome` — rules that must live inside the component's own
  * shadow root because they target Shoelace `::part()`s (unreachable from the
- * app shell): the default-button hover, input part backgrounds incl. the
+ * app shell): the editor's one button style (feezal-editor-buttons.js, which
+ * it contains), input part backgrounds incl. the
  * hover/focus states Shoelace does not derive, and the label/placeholder
  * colours.
  *
@@ -60,14 +62,8 @@ export const FEEZAL_Z = {
  */
 export const feezalDialogChrome = css`
     /* ── Buttons ──────────────────────────────────────────────────────────
-       A non-primary sl-button hovers to a light Shoelace neutral, which reads
-       as white in dark mode. The variant property reflects to an attribute,
-       so buttons with no explicit variant match this selector too. */
-    sl-button[variant='default']::part(base):hover {
-        background-color: var(--feezal-btn-hover, var(--sl-color-primary-50, #f0f9ff));
-        border-color: var(--feezal-btn-hover-border, var(--sl-color-primary-300, #7dd3fc));
-        color: var(--feezal-btn-hover-color, var(--sl-color-primary-700, #0369a1));
-    }
+       One definition for the whole editor, native and Shoelace alike (U117). */
+    ${feezalButtons}
 
     /* ── Inputs ───────────────────────────────────────────────────────────
        Shoelace does NOT derive the hover/focus background from the resting

@@ -32,7 +32,9 @@
  * The properties are set on `:root` (like the base theme) rather than on the
  * editor's host, so a component mounted on its own — a browser test, a dialog
  * moved to <body> — still resolves them. Dark values apply inside
- * `feezal-app-editor.dark`, the class the editor already toggles.
+ * `feezal-app-editor.dark`, the class the editor already toggles, and inside
+ * `.fz-ed-dark`, for editor UI that is rendered outside the editor's host (a
+ * popup moved to <body>).
  */
 
 /** The spacing scale. `0` is for hairline gaps only; layout uses 1…6. */
@@ -99,7 +101,7 @@ ${px('icon', ICON)}
     --fz-ed-duration: 120ms;
     --fz-ed-ease: ease-out;
 }
-feezal-app-editor.dark {
+feezal-app-editor.dark, .fz-ed-dark {
     --fz-ed-color-surface: #2e2e2e;
     --fz-ed-color-surface-sub: #262626;
     --fz-ed-color-border: #3d3d3d;

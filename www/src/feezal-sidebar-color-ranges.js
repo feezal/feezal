@@ -1,6 +1,7 @@
 /* global feezal */
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
 import '@shoelace-style/shoelace/dist/components/select/select.js';
@@ -38,7 +39,7 @@ class FeezalSidebarColorRanges extends LitElement {
         _dlgConfirm: {state: true},  // {message, resolve} | null — styled confirm
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: block; padding: var(--fz-ed-space-3); }
         .hint { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #888); margin-bottom: 10px; line-height: 1.5; }
         .card {
@@ -46,24 +47,16 @@ class FeezalSidebarColorRanges extends LitElement {
             margin-bottom: var(--fz-ed-space-2); overflow: visible;
         }
         .card-hdr { display: flex; align-items: center; gap: 6px; padding: 6px var(--fz-ed-space-2); }
-        .card-toggle { background: none; border: none; cursor: pointer; color: var(--feezal-color, #888); padding: 0 var(--fz-ed-space-0); }
         .card-name { font-size: var(--fz-ed-font-md); font-weight: 600; color: var(--feezal-color, #333); cursor: pointer; }
         .card-type { font-size: 10px; color: var(--feezal-color, #999); text-transform: uppercase; letter-spacing: 0.05em; }
         .card-usage { font-size: 10px; color: var(--feezal-color, #999); margin-left: auto; }
-        .card-del { background: none; border: none; cursor: pointer; color: #c62828; font-size: 15px; padding: 0 var(--fz-ed-space-1); }
         .strip { height: 10px; border-radius: var(--fz-ed-radius-sm); margin: 0 var(--fz-ed-space-2) 6px;
             background-color: var(--feezal-bg-sub, #eee); }
         .rows { padding: 0 var(--fz-ed-space-2) var(--fz-ed-space-2); }
         .row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); }
         .row sl-input { flex: 1; min-width: 0; }
         .row sl-input.num { flex: 0 0 64px; }
-        .row .del { background: none; border: none; cursor: pointer; color: #c62828; font-size: var(--fz-ed-font-lg); padding: 0 var(--fz-ed-space-0); }
         .row-label { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #777); flex: 0 0 auto; width: 64px; }
-        .add-btn, .new-btn {
-            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) 10px; border: 1px dashed var(--feezal-border, #ccc);
-            background: none; cursor: pointer; border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #666);
-        }
-        .add-btn:hover, .new-btn:hover { border-color: var(--sl-color-primary-600, #0284c7); color: var(--sl-color-primary-600, #0284c7); }
         .space-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
         .space-row sl-select { flex: 1; }
         .rename-input {
@@ -74,11 +67,6 @@ class FeezalSidebarColorRanges extends LitElement {
         .create-form { border: 1px dashed var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2); margin-bottom: var(--fz-ed-space-2); }
         .create-form .row sl-select { flex: 1; }
         .create-actions { display: flex; gap: 6px; margin-top: 6px; }
-        .create-actions button {
-            font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) 10px; border: 1px solid var(--feezal-border, #ccc);
-            background: none; cursor: pointer; border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #666);
-        }
-        .create-actions button.primary { border-color: var(--sl-color-primary-600, #0284c7); color: var(--sl-color-primary-600, #0284c7); }
         sl-input::part(form-control-label) { color: var(--sl-input-label-color, inherit); font-size: var(--fz-ed-font-xs); }
         sl-input::part(base), sl-select::part(combobox) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); color: var(--feezal-color, #333); }
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--sl-input-color, #333); }
@@ -93,12 +81,7 @@ class FeezalSidebarColorRanges extends LitElement {
             --sl-z-index-dialog: 10000;
         }
         sl-dialog::part(panel) { color: var(--feezal-color, #333); }
-        sl-dialog sl-button[variant="default"]::part(base) {
-            background: var(--feezal-bg-sub, #f5f5f5);
-            border-color: var(--feezal-border, #d0d0d0);
-            color: var(--feezal-color, #333);
-        }
-    `;
+    `];
 
     constructor() {
         super();
@@ -250,7 +233,7 @@ class FeezalSidebarColorRanges extends LitElement {
                     class="${swatch ? '' : 'unresolved'}" .value="${swatch}"
                     @sl-change="${e => this._setRowColor(range, listKey, index, normalizeHexa(e.target.value))}">
                 </sl-color-picker>
-                <button class="del" title="Remove"
+                <button class="fz-btn icon small danger del" title="Remove"
                     ?disabled="${range[listKey].length <= 1}"
                     @click="${() => this._patch(range.name, r => {
                         if (r[listKey].length <= 1) return r;
@@ -288,11 +271,11 @@ class FeezalSidebarColorRanges extends LitElement {
                         return r;
                     })}">
                 </sl-color-picker>
-                <button class="del" title="Remove"
+                <button class="fz-btn icon small danger del" title="Remove"
                     @click="${() => this._patch(range.name, r => {
                         r.map = Object.fromEntries(Object.entries(r.map).filter(([k]) => k !== key));
                         return r;
-                    })}">×</button>
+                    })}"><span class="material-icons">close</span></button>
             </div>`;
     }
 
@@ -318,7 +301,7 @@ class FeezalSidebarColorRanges extends LitElement {
         return html`
             <div class="card">
                 <div class="card-hdr">
-                    <button class="card-toggle" @click="${() => {
+                    <button title="Expand or collapse" class="fz-btn icon small card-toggle" @click="${() => {
                         const s = new Set(this._collapsed);
                         s.has(range.name) ? s.delete(range.name) : s.add(range.name);
                         this._collapsed = s;
@@ -336,18 +319,18 @@ class FeezalSidebarColorRanges extends LitElement {
                     `}
                     <span class="card-type">${range.type}</span>
                     <span class="card-usage">${used ? `${used} in use` : ''}</span>
-                    <button class="card-del" title="Delete range" @click="${() => this._delete(range.name)}">×</button>
+                    <button class="fz-btn icon small danger card-del" title="Delete range" @click="${() => this._delete(range.name)}"><span class="material-icons">close</span></button>
                 </div>
                 <div class="strip" style="background-image: ${rangeSwatchGradient(range)}"></div>
                 ${collapsed ? '' : html`
                     <div class="rows">
                         ${range.type === 'bands' ? html`
                             ${range.bands.map((b, i) => this._colorRow(range, 'bands', b, i, 'from'))}
-                            <button class="add-btn" @click="${() => this._patch(range.name, r => {
+                            <button class="fz-btn small add-btn" @click="${() => this._patch(range.name, r => {
                                 const last = r.bands[r.bands.length - 1];
                                 r.bands = [...r.bands, {from: last.from + 10, color: last.color}];
                                 return r;
-                            })}">+ band</button>
+                            })}"><span class="material-icons">add</span>Band</button>
                         ` : ''}
                         ${range.type === 'gradient' ? html`
                             <div class="space-row">
@@ -359,21 +342,21 @@ class FeezalSidebarColorRanges extends LitElement {
                                 </sl-select>
                             </div>
                             ${range.stops.map((s, i) => this._colorRow(range, 'stops', s, i, 'at'))}
-                            <button class="add-btn" @click="${() => this._patch(range.name, r => {
+                            <button class="fz-btn small add-btn" @click="${() => this._patch(range.name, r => {
                                 const last = r.stops[r.stops.length - 1];
                                 r.stops = [...r.stops, {at: last.at + 10, color: last.color}];
                                 return r;
-                            })}">+ stop</button>
+                            })}"><span class="material-icons">add</span>Stop</button>
                         ` : ''}
                         ${range.type === 'enum' ? html`
                             ${Object.keys(range.map).map((k, i) => this._enumRow(range, k, i))}
-                            <button class="add-btn" @click="${() => this._patch(range.name, r => {
+                            <button class="fz-btn small add-btn" @click="${() => this._patch(range.name, r => {
                                 let k = 'value';
                                 let n = 1;
                                 while (k in r.map) k = 'value' + n++;
                                 r.map = {...r.map, [k]: '#888888'};
                                 return r;
-                            })}">+ value</button>
+                            })}"><span class="material-icons">add</span>Value</button>
                         ` : ''}
                         ${this._defaultRow(range)}
                     </div>
@@ -423,14 +406,14 @@ class FeezalSidebarColorRanges extends LitElement {
                         </sl-select>
                     </div>
                     <div class="create-actions">
-                        <button class="primary"
+                        <button class="fz-btn small primary"
                             ?disabled="${!this._creating.name.trim() || this._ranges.some(r => r.name === this._creating.name.trim())}"
                             @click="${() => this._create()}">Create</button>
-                        <button @click="${() => this._creating = null}">Cancel</button>
+                        <button class="fz-btn small" @click="${() => this._creating = null}">Cancel</button>
                     </div>
                 </div>
             ` : html`
-                <button class="new-btn" @click="${() => this.startCreate()}">+ New colour range</button>
+                <button class="fz-btn small block new-btn" @click="${() => this.startCreate()}"><span class="material-icons">add</span>New colour range</button>
             `}
 
             <sl-dialog label="Delete colour range"

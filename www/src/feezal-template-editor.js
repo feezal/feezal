@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import {loadMonaco, syncMonacoStyles} from './feezal-monaco-loader.js';
 
 /**
@@ -41,7 +42,7 @@ class FeezalTemplateEditor extends LitElement {
         _expanded: {state: true}
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: block; }
 
         .label-row {
@@ -50,12 +51,6 @@ class FeezalTemplateEditor extends LitElement {
             margin-bottom: var(--fz-ed-space-1);
         }
         .label-row span { flex: 1; }
-        .icon-btn {
-            background: none; border: none; cursor: pointer; padding: var(--fz-ed-space-0) var(--fz-ed-space-1);
-            border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #555); font-size: 14px;
-            line-height: 1; display: flex; align-items: center;
-        }
-        .icon-btn:hover { background: rgba(0,0,0,0.08); }
         .material-icons {
             font-family: 'Material Icons';
             font-weight: normal; font-style: normal;
@@ -64,7 +59,6 @@ class FeezalTemplateEditor extends LitElement {
             -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga';
             -webkit-font-smoothing: antialiased;
         }
-        .icon-btn .material-icons { font-size: var(--fz-ed-icon-sm); }
 
         .editor-wrap {
             position: relative;
@@ -100,7 +94,7 @@ class FeezalTemplateEditor extends LitElement {
         }
         .overlay-header span { flex: 1; }
         .overlay-editor { flex: 1; min-height: 0; }
-    `;
+    `];
 
     constructor() {
         super();
@@ -171,7 +165,7 @@ class FeezalTemplateEditor extends LitElement {
         return html`
             <div class="label-row">
                 <span>${this.label}</span>
-                <button class="icon-btn" title="Expand editor" @click="${this._toggleExpand}">
+                <button class="fz-btn icon small icon-btn" title="Expand editor" @click="${this._toggleExpand}">
                     <span class="material-icons">open_in_full</span>
                 </button>
             </div>
@@ -183,7 +177,7 @@ class FeezalTemplateEditor extends LitElement {
             ${this._expanded ? html`
                 <div class="overlay" @keydown="${this._onOverlayKeydown}">
                     <div class="overlay-header">
-                        <button class="icon-btn" title="Return to embedded editor" @click="${this._toggleExpand}">
+                        <button class="fz-btn icon small icon-btn" title="Return to embedded editor" @click="${this._toggleExpand}">
                             <span class="material-icons">close_fullscreen</span>
                         </button>
                         <span>${this.label}</span>

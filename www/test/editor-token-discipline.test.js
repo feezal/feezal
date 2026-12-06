@@ -65,7 +65,11 @@ function literals(src) {
     for (const block of src.matchAll(blocks)) {
         for (const decl of (block[1] || block[2] || '').matchAll(/([\w-]+)\s*:\s*([^;{}]+)/g)) {
             if (!SIZED.test(decl[1])) continue;
-            for (const lit of decl[2].matchAll(/(?<![\w.])-?\d*\.?\d+px\b/g)) found.push(`${decl[1]}: ${lit[0]}`);
+            for (const lit of decl[2].matchAll(/(?<![\w.])-?\d*\.?\d+px\b/g)) {
+                // ±1px is a hairline (a border's width worth of overlap), not a step of a scale
+                if (/^-?1px$/.test(lit[0])) continue;
+                found.push(`${decl[1]}: ${lit[0]}`);
+            }
         }
     }
     return found;
@@ -74,38 +78,38 @@ function literals(src) {
 // File → number of literal px values still in its stylesheets (2026-12).
 // Lower a number when a file is cleaned up; never raise one.
 const LEGACY_LITERALS = {
-    'feezal-ai-chat.js': 47,
-    'feezal-app-editor.js': 56,
+    'feezal-ai-chat.js': 40,
+    'feezal-app-editor.js': 40,
     'feezal-capacitor-dialog.js': 5,
     'feezal-clippy.js': 2,
-    'feezal-connect-dialog.js': 11,
+    'feezal-connect-dialog.js': 9,
     'feezal-connection-overlay.js': 6,
     'feezal-export-dialog.js': 4,
     'feezal-footer.js': 1,
-    'feezal-generate-dialog.js': 72,
-    'feezal-icon-input.js': 9,
+    'feezal-generate-dialog.js': 65,
+    'feezal-icon-input.js': 7,
     'feezal-palette.js': 5,
     'feezal-pwa-icon-dialog.js': 4,
-    'feezal-sidebar-assets.js': 35,
+    'feezal-sidebar-assets.js': 26,
     'feezal-sidebar-clients.js': 8,
-    'feezal-sidebar-color-ranges.js': 14,
-    'feezal-sidebar-debug.js': 20,
-    'feezal-sidebar-editor.js': 5,
-    'feezal-sidebar-history.js': 9,
-    'feezal-sidebar-inspector-attributes.js': 46,
-    'feezal-sidebar-inspector-conditions.js': 9,
-    'feezal-sidebar-inspector-styles.js': 14,
-    'feezal-sidebar-inspector.js': 11,
+    'feezal-sidebar-color-ranges.js': 10,
+    'feezal-sidebar-debug.js': 19,
+    'feezal-sidebar-editor.js': 4,
+    'feezal-sidebar-history.js': 2,
+    'feezal-sidebar-inspector-attributes.js': 39,
+    'feezal-sidebar-inspector-conditions.js': 8,
+    'feezal-sidebar-inspector-styles.js': 12,
+    'feezal-sidebar-inspector.js': 10,
     'feezal-sidebar-layers.js': 22,
-    'feezal-sidebar-packages.js': 18,
-    'feezal-sidebar-themes.js': 34,
-    'feezal-sidebar-viewer.js': 22,
-    'feezal-site-manager.js': 23,
-    'feezal-style-editor-background.js': 5,
-    'feezal-template-editor.js': 3,
-    'feezal-theme-select.js': 8,
-    'feezal-toast.js': 5,
-    'feezal-welcome-tour.js': 7,
+    'feezal-sidebar-packages.js': 16,
+    'feezal-sidebar-themes.js': 27,
+    'feezal-sidebar-viewer.js': 19,
+    'feezal-site-manager.js': 12,
+    'feezal-style-editor-background.js': 3,
+    'feezal-template-editor.js': 2,
+    'feezal-theme-select.js': 7,
+    'feezal-toast.js': 3,
+    'feezal-welcome-tour.js': 5,
 };
 
 describe('U116 — editor tokens never reach a dashboard', () => {
@@ -152,7 +156,7 @@ describe('U116 — tokens are defined once and used bare', () => {
     });
 
     it('light and dark define the same colour roles', () => {
-        const [light, dark] = EDITOR_TOKENS_CSS.split('feezal-app-editor.dark');
+        const [light, dark] = EDITOR_TOKENS_CSS.split('feezal-app-editor.dark, .fz-ed-dark');
         const roles = css => [...css.matchAll(/(--fz-ed-color-[\w-]+)\s*:/g)].map(m => m[1]);
         const lightOnly = new Set(['--fz-ed-color-primary-text', '--fz-ed-color-danger-fill', '--fz-ed-color-danger-fill-hover']);
         expect(roles(dark).sort()).toEqual(roles(light).filter(r => !lightOnly.has(r)).sort());

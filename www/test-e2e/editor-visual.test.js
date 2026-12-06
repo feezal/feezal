@@ -284,11 +284,14 @@ for (const mode of ['light', 'dark']) {
             await page.keyboard.type('switch');
             await settle();
             await parkMouse();
-            await shot('palette-filter', mode, 'feezal-palette');
-            await filter.click();
-            await page.keyboard.press('Control+A');
-            await page.keyboard.press('Delete');
-            await settle();
+            try {
+                await shot('palette-filter', mode, 'feezal-palette');
+            } finally {
+                await filter.click();
+                await page.keyboard.press('Control+A');
+                await page.keyboard.press('Delete');
+                await settle();
+            }
         });
 
         it('canvas with a selection and the view tabs', async () => {
@@ -311,8 +314,11 @@ for (const mode of ['light', 'dark']) {
             await page.locator('feezal-sidebar-inspector').getByText('Styles', {exact: true}).first().click();
             await parkMouse();
             await settle();
-            await shot('inspector-styles', mode, '#sidebar-panels');
-            await page.locator('feezal-sidebar-inspector').getByText('Attributes', {exact: true}).first().click();
+            try {
+                await shot('inspector-styles', mode, '#sidebar-panels');
+            } finally {
+                await page.locator('feezal-sidebar-inspector').getByText('Attributes', {exact: true}).first().click();
+            }
         });
 
         for (const [name, title] of SIDEBARS) {
@@ -328,16 +334,18 @@ for (const mode of ['light', 'dark']) {
             await openSidebar('Inspector');
             await number(0).click({button: 'right'});
             await settle();
-            await shot('context-menu', mode, '#container-view');
-            await reset();
+            try { await shot('context-menu', mode, '#container-view'); } finally { await reset(); }
         });
 
         it('site menu', async () => {
             await page.locator('feezal-site-manager').click();
             await settle();
-            await shot('site-menu', mode, {x: 180, y: 0, width: 420, height: 320});
-            await reset();
-            await page.mouse.click(VIEWPORT.width / 2, 700);
+            try {
+                await shot('site-menu', mode, {x: 180, y: 0, width: 420, height: 320});
+            } finally {
+                await reset();
+                await page.mouse.click(VIEWPORT.width / 2, 700);
+            }
         });
 
         it('deploy menu', async () => {
@@ -347,6 +355,7 @@ for (const mode of ['light', 'dark']) {
         });
 
         it('dialog: export', async () => {
+            if (!await page.locator('.action-menu-item').count()) await page.locator('#btn-deploy-caret').click();
             // The real report lists the bundle's packages and sizes — it follows
             // every code change. The dialog's look is what is compared.
             await page.route('**/bundle-report', route => route.fulfill({
@@ -357,41 +366,51 @@ for (const mode of ['light', 'dark']) {
             await page.waitForSelector('feezal-export-dialog sl-dialog[open]');
             await page.waitForSelector('feezal-export-dialog .totals');
             await settle(500);
-            await shot('dialog-export', mode);
-            await page.unroute('**/bundle-report');
-            await reset();
-            await settle(400);
+            try {
+                await shot('dialog-export', mode);
+            } finally {
+                await page.unroute('**/bundle-report');
+                await reset();
+                await settle(400);
+            }
         });
 
         it('dialog: generate', async () => {
             await page.locator('.generate-btn').click();
             await page.waitForSelector('feezal-generate-dialog sl-dialog[open]');
             await settle(500);
-            await shot('dialog-generate', mode);
-            await reset();
-            await settle(400);
+            try { await shot('dialog-generate', mode); } finally { await reset(); await settle(400); }
         });
 
         it('dialog: keyboard shortcuts', async () => {
             await page.locator('#toolbar [title^="Keyboard"]').click();
             await settle(500);
-            await shot('dialog-shortcuts', mode);
-            await reset();
-            await settle(400);
+            try { await shot('dialog-shortcuts', mode); } finally { await reset(); await settle(400); }
         });
 
         it('button states: hover and focus in the top bar', async () => {
             await page.locator('#toolbar [title^="Paste"]').hover();
             await settle();
-            await shot('state-topbar-hover', mode, '#menu');
-            await parkMouse();
+            try {
+                await shot('state-topbar-hover', mode, '#menu');
+            } finally {
+                await parkMouse();
+            }
+            // Keyboard focus: tab away from the button and back onto it.
             await page.locator('#toolbar [title^="Paste"]').focus();
             await page.keyboard.press('Tab');
             await page.keyboard.press('Shift+Tab');
             await settle();
-            await shot('state-topbar-focus', mode, '#menu');
-            await page.evaluate(() => document.activeElement?.blur?.());
-            await reset();
+            try {
+                await shot('state-topbar-focus', mode, '#menu');
+            } finally {
+                await page.evaluate(() => {
+                    let a = document.activeElement;
+                    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+                    a?.blur?.();
+                });
+                await reset();
+            }
         });
 
         it('palette item under the pointer', async () => {
@@ -411,8 +430,7 @@ for (const mode of ['light', 'dark']) {
         it('empty view in the layers sidebar', async () => {
             await openSidebar('Layers');
             await parkMouse();
-            await shot('empty-layers', mode, '#sidebar-panels');
-            await openSidebar('Inspector');
+            try { await shot('empty-layers', mode, '#sidebar-panels'); } finally { await openSidebar('Inspector'); }
         });
 
         it('first run: a site that has nothing yet', async () => {

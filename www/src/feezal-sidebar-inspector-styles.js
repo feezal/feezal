@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
 import '@shoelace-style/shoelace/dist/components/select/select.js';
@@ -111,7 +112,9 @@ class FeezalSidebarInspectorStyles extends LitElement {
         this._varPos = {top: 0, left: 0, width: 200};
     }
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        .remove-btn { flex-shrink: 0; }
+
         :host { display: block; margin: var(--fz-ed-space-3); }
         .fields-wrap { display: flex; flex-wrap: wrap; gap: 0 var(--fz-ed-space-1); }
         .field { position: relative; margin-bottom: var(--fz-ed-space-2); width: 100%; }
@@ -176,35 +179,13 @@ class FeezalSidebarInspectorStyles extends LitElement {
             margin-top: 10px;
             border-top: 1px solid var(--feezal-border, #ddd);
             padding-top: 6px;
-        }        .remove-btn {
-            flex-shrink: 0;
-            width: 20px; height: 30px;
-            border: none; background: none; cursor: pointer;
-            color: var(--feezal-color, #666);
-            font-size: 15px; line-height: 1;
-            padding: 0; border-radius: var(--fz-ed-radius-sm);
-            opacity: 0.4; transition: opacity 0.1s, color 0.1s;
-        }
-        .remove-btn:hover { opacity: 1; color: #c00; }
-
+        }        
         /* Mixed state (multi-select, values differ across selection) */
         .field.mixed sl-input::part(base),
         .field.mixed sl-select::part(combobox) { opacity: 0.75; }
 
         /* ── U65: colour-binding mode (Static · Subscribe · Range) ───────── */
-        .mode-row { display: flex; gap: 0; margin: var(--fz-ed-space-0) 0 var(--fz-ed-space-1); }
-        .mode-row button {
-            font-size: 10px; padding: var(--fz-ed-space-0) var(--fz-ed-space-2); cursor: pointer;
-            border: 1px solid var(--feezal-border, #ccc); background: none;
-            color: var(--feezal-color, #777); line-height: 1.4;
-        }
-        .mode-row button:first-child { border-radius: var(--fz-ed-radius-sm) 0 0 var(--fz-ed-radius-sm); }
-        .mode-row button:last-child { border-radius: 0 var(--fz-ed-radius-sm) var(--fz-ed-radius-sm) 0; }
-        .mode-row button + button { border-left: none; }
-        .mode-row button.active {
-            background: var(--sl-color-primary-600, #0284c7);
-            border-color: var(--sl-color-primary-600, #0284c7); color: #fff;
-        }
+        .mode-row { display: flex; margin: var(--fz-ed-space-0) 0 var(--fz-ed-space-1); }
         .bind-block {
             border-left: 2px solid var(--sl-color-primary-600, #0284c7);
             padding: var(--fz-ed-space-1) 0 var(--fz-ed-space-0) var(--fz-ed-space-2); margin-bottom: 6px;
@@ -234,7 +215,7 @@ class FeezalSidebarInspectorStyles extends LitElement {
         .classes-wrap sl-select::part(tag__content) { color: var(--feezal-color, #333); }
         .classes-wrap sl-select::part(tag__remove-button) { color: var(--feezal-color, #555); }
         .classes-empty { font-size: var(--fz-ed-font-xs); color: var(--feezal-color,#999); opacity: 0.6; }
-    `;
+    `];
 
     connectedCallback() {
         super.connectedCallback();
@@ -383,8 +364,8 @@ class FeezalSidebarInspectorStyles extends LitElement {
                             </sl-color-picker>
                         ` : ''}
                         ${item.custom ? html`
-                            <button class="remove-btn" title="Remove property"
-                                @click="${() => this._removeStyle(idx)}">×</button>
+                            <button class="fz-btn icon small danger remove-btn" title="Remove property"
+                                @click="${() => this._removeStyle(idx)}"><span class="material-icons">close</span></button>
                         ` : ''}
                     </div>
                     ${item.color && item.property.startsWith('--') ? this._renderColorBinding(item) : ''}
@@ -464,9 +445,9 @@ class FeezalSidebarInspectorStyles extends LitElement {
         const ranges = getSiteColorRanges();
         const modes = [['static', 'Static'], ['subscribe', 'Subscribe'], ['range', 'Range']];
         return html`
-            <div class="mode-row">
+            <div class="mode-row fz-btn-group">
                 ${modes.map(([mode, label]) => html`
-                    <button class="${binding.mode === mode ? 'active' : ''}"
+                    <button class="fz-btn small ${binding.mode === mode ? 'on active' : ''}"
                         title="${mode === 'static' ? 'A fixed colour or theme var'
                             : mode === 'subscribe' ? 'The MQTT payload IS the colour (hex, rgb(), a colour name, or var(--…))'
                             : 'Map a value through a named site colour range'}"

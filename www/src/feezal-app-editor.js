@@ -1,5 +1,6 @@
-import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import './feezal-editor-tokens.js';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 // Shoelace light theme — must be imported before any sl-* component renders.
 // Defines all CSS custom properties that Shoelace components depend on.
@@ -163,7 +164,7 @@ class FeezalAppEditor extends LitElement {
         _componentDeleteInfo: {state: true} // U32: delete-with-instances dialog {name, count, views}
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         /* U100 — the editor is not responsive down to arbitrary widths, and
            pretending otherwise produced a degraded layout (the sidebar tab items
            misbehaving) rather than an honest scrollbar. Below this floor the
@@ -200,7 +201,7 @@ class FeezalAppEditor extends LitElement {
             line-height: 42px;
         }
         #menu-center {
-            flex-grow: 1; display: flex; flex-direction: row; height: 42px;
+            flex-grow: 1; display: flex; flex-direction: row; align-items: center; height: 42px;
         }
         #menu-right { display: flex; align-items: center; padding: 0 var(--fz-ed-space-0); overflow: hidden; box-sizing: border-box; }
         /* Toolbar segment above the AI panel column: keeps #menu-right and the
@@ -211,7 +212,6 @@ class FeezalAppEditor extends LitElement {
            #ai-panel, which have no padding) and shift the chevron + inspector
            button left of the sidebar border. */
         #menu-ai-space { display: flex; align-items: center; justify-content: flex-end; padding: 0 6px; box-sizing: border-box; }
-        .icon-btn.active { background: rgba(0,0,0,0.1); }
 
         /* AI assistant panel — a flex column at the right of #container (U9).
            It takes its own space so the canvas shrinks rather than being covered. */
@@ -225,13 +225,6 @@ class FeezalAppEditor extends LitElement {
         #ai-resize:hover { background: var(--sl-color-primary-600, #0284c7); }
         :host(.dark) #ai-resize { background: #3d3d3d; }
         #ai-panel feezal-ai-chat { flex: 1; min-width: 0; }
-        .nav-btn {
-            flex: 0 0 auto; background: none; border: none; cursor: pointer; color: #666;
-            padding: 6px 5px; font-size: 20px; line-height: 1; border-radius: var(--fz-ed-radius-sm);
-            display: flex; align-items: center;
-        }
-        .nav-btn:hover { color: #333; background: rgba(0,0,0,0.07); }
-        .nav-btn.active { color: #333; background: rgba(0,0,0,0.1); }
         /* U97 — the two chrome strips the canvas has to make room for: the 42px
            top bar and the footer. Named once so the footer's height lives in a
            single place; #container measures against both. */
@@ -250,7 +243,14 @@ class FeezalAppEditor extends LitElement {
         }
         /* feezal-site is the slotted canvas; give it all remaining height after the tab bar */
         ::slotted(feezal-site) { flex: 1; min-height: 0; }
-        #container-view-menu { display: flex; }
+        /* The bar draws the surface and the 2px separator once; its controls
+           (scroll buttons, search, add) are plain buttons on top of it. */
+        #container-view-menu {
+            display: flex;
+            background: var(--fz-ed-color-surface-sub);
+            box-shadow: inset 0 -2px 0 var(--fz-ed-color-border);
+        }
+        :host(.dark) #container-view-menu { background: #2e2e2e; box-shadow: inset 0 -2px 0 #444; }
         /* Custom folder-aware view tab bar (U8) */
         #view-tabs {
             flex: 1; min-width: 0; display: flex; align-items: stretch;
@@ -365,22 +365,11 @@ class FeezalAppEditor extends LitElement {
         .view-ctx-label { padding: var(--fz-ed-space-1) 14px var(--fz-ed-space-0); font-size: var(--fz-ed-font-xs); text-transform: uppercase; letter-spacing: .04em; opacity: .55; }
         .ctx-icon { font-size: var(--fz-ed-icon-sm); opacity: .7; }
         /* Tab bar scroll / search chrome */
-        .tab-nav-btn {
-            flex: 0 0 auto; background: #f5f5f5; border: none; cursor: pointer;
-            color: #555; width: 24px; padding: 0;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 15px; font-weight: 600;
-            border-bottom: 2px solid var(--sl-color-neutral-200, #d4d4d8);
-        }
-        .tab-nav-btn:disabled { color: #bbb; cursor: default; }
-        .tab-nav-btn:not([disabled]):hover { background: #e0e0e0; }
-        #btn-view-search {
-            flex: 0 0 auto; background: #f5f5f5; border: none; cursor: pointer;
-            color: #555; padding: 0 var(--fz-ed-space-1);
-            display: flex; align-items: center;
-            border-bottom: 2px solid var(--sl-color-neutral-200, #d4d4d8);
-        }
-        #btn-view-search:hover { background: #e0e0e0; }
+        /* The tab bar's controls are plain icon buttons (U117); the bar itself
+           draws the surface and the separator they sit on. */
+        .tab-nav-btn { align-self: center; margin: 0 var(--fz-ed-space-0); }
+        .tab-nav-btn[hidden] { display: none; }
+        #btn-view-search { align-self: center; margin: 0 var(--fz-ed-space-0); }
         /* Inline search field that replaces the tab list when open */
         #view-search {
             flex: 1; min-width: 0; display: flex; flex-direction: column;
@@ -412,21 +401,12 @@ class FeezalAppEditor extends LitElement {
             background: #f5f5f5;
             border-bottom: 2px solid var(--sl-color-neutral-200, #d4d4d8);
         }
-        .icon-btn {
-            background: none; border: none; cursor: pointer; color: #444;
-            padding: 0; font-size: var(--fz-ed-icon-md); line-height: 1; margin: auto var(--fz-ed-space-0);
-            border-radius: var(--fz-ed-radius-sm); display: flex; align-items: center; justify-content: center;
-            width: 32px; height: 32px; flex-shrink: 0;
-        }
-        /* U93: a labeled toolbar button — icon plus text. Deliberately still a
-           flat icon-btn rather than a solid pill like Deploy/View: Generate and
-           Source are toolbar actions, not the bar's primary calls to action. */
-        .icon-btn.labeled { width: auto; padding: 0 10px; gap: 6px; font-size: 13px; font-weight: 600; }
-        .icon-btn.labeled .material-icons { font-size: var(--fz-ed-icon-md); }
-        .icon-btn:hover { background: rgba(0,0,0,0.07); }
-        .icon-btn:disabled { opacity: 0.35; cursor: default; }
-        .icon-btn.dark { color: #555; }
-        .icon-btn.dark:hover { background: rgba(0,0,0,0.08); }
+        /* U117 — every button of the shell takes its look from the shared
+           button sheet (feezal-editor-buttons.js); what stays here is where a
+           button sits. The icon-btn class survives as a hook without a style. */
+        .icon-btn { margin: 0 var(--fz-ed-space-0); }
+        .shortcuts-btn { margin-left: var(--fz-ed-space-4); }
+        .generate-btn, .source-mode-btn { align-self: center; flex: 0 0 auto; margin: 0 var(--fz-ed-space-0); }
         .material-icons {
             font-family: 'Material Icons';
             font-weight: normal;
@@ -441,45 +421,13 @@ class FeezalAppEditor extends LitElement {
         }
         #toolbar { display: flex; flex-grow: 1; align-items: center; }
         /* ── Unified Deploy split button ────────────────────────────────────── */
-        #btn-deploy-wrap {
-            display: flex; align-items: center; margin: auto 6px; margin-top: 4.5px;
-        }
-        #btn-deploy-main {
-            height: 32px; padding: 0 var(--fz-ed-space-3);
-            background: #666; border: none; cursor: pointer;
-            border-radius: var(--fz-ed-radius-sm) 0 0 var(--fz-ed-radius-sm);
-            color: white; font-weight: 600; font-size: var(--fz-ed-font-md);
-            display: flex; align-items: center; gap: 6px;
-            border-right: 1px solid rgba(255,255,255,0.22);
-            transition: background 0.15s;
-        }
-        #btn-deploy-caret {
-            height: 32px; width: 26px; padding: 0;
-            background: #666; border: none; cursor: pointer;
-            border-radius: 0 var(--fz-ed-radius-sm) var(--fz-ed-radius-sm) 0;
-            color: white; display: flex; align-items: center; justify-content: center;
-            transition: background 0.15s;
-        }
-        #btn-deploy-main.has-changes,
-        #btn-deploy-caret.has-changes { background: var(--sl-color-primary-600); }
-        #btn-deploy-main:not([disabled]):hover,
-        #btn-deploy-caret:not([disabled]):hover { filter: brightness(1.12); }
-        #btn-deploy-main:disabled,
-        #btn-deploy-caret:disabled { opacity: 0.65; cursor: default; }
-        /* Standalone View button — same shape as Deploy, left of it. */
-        #btn-view {
-            height: 32px; padding: 0 var(--fz-ed-space-3); margin: auto 0; margin-top: 4.5px;
-            background: #666; border: none; cursor: pointer; border-radius: var(--fz-ed-radius-sm);
-            color: white; font-weight: 600; font-size: var(--fz-ed-font-md);
-            display: flex; align-items: center; gap: 6px; transition: filter 0.15s;
-        }
-        #btn-view .material-icons { font-size: 18px; }
-        #btn-view:hover { filter: brightness(1.12); }
+        #btn-deploy-wrap { align-self: center; margin: 0 var(--fz-ed-space-2); }
+        #btn-deploy-caret { width: 26px; padding: 0; }
+        #btn-view { align-self: center; }
         /* U93 — MQTT connection state, as a badge on the sidebar tab that opens
            the Connection settings. It used to be a separate top-bar button;
            riding on the tab keeps it visible at all times (its whole purpose is
            passive at-a-glance status) while folding two controls into one. */
-        .icon-btn.mqtt-badged { position: relative; }
         .mqtt-badge {
             position: absolute; right: 3px; top: 4px;
             width: 8px; height: 8px; border-radius: 50%;
@@ -515,11 +463,6 @@ class FeezalAppEditor extends LitElement {
             color: rgba(255,255,255,0.85); box-shadow: 0 4px 20px rgba(0,0,0,.5);
         }
         :host(.dark) .action-menu-sep { background: #3d3d3d; }
-        .spinner {
-            width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3);
-            border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
         #sidebar-panels {
             flex: 0 0 auto; overflow: hidden;
             display: flex; flex-direction: column; height: 100%;
@@ -735,27 +678,6 @@ class FeezalAppEditor extends LitElement {
         :host(.dark) #componentrenamedialog::part(panel),
         :host(.dark) #componentmappingdialog::part(panel),
         :host(.dark) #componentdeletedialog::part(panel) { color: rgba(255,255,255,0.88); }
-        /* Default (neutral) sl-button inside dark dialogs: subtle dark grey, gentle hover. */
-        :host(.dark) #viewdialog sl-button:not([variant])::part(base),
-        :host(.dark) #deletedialog sl-button:not([variant])::part(base),
-        :host(.dark) #exporterrordialog sl-button:not([variant])::part(base),
-        :host(.dark) #folderdialog sl-button:not([variant])::part(base),
-        :host(.dark) #componentdialog sl-button:not([variant])::part(base),
-        :host(.dark) #componentrenamedialog sl-button:not([variant])::part(base),
-        :host(.dark) #componentmappingdialog sl-button:not([variant])::part(base),
-        :host(.dark) #componentdeletedialog sl-button:not([variant])::part(base) {
-            background-color: #3a3a3a; border-color: #555; color: rgba(255,255,255,0.8);
-        }
-        :host(.dark) #viewdialog sl-button:not([variant])::part(base):hover,
-        :host(.dark) #deletedialog sl-button:not([variant])::part(base):hover,
-        :host(.dark) #exporterrordialog sl-button:not([variant])::part(base):hover,
-        :host(.dark) #folderdialog sl-button:not([variant])::part(base):hover,
-        :host(.dark) #componentdialog sl-button:not([variant])::part(base):hover,
-        :host(.dark) #componentrenamedialog sl-button:not([variant])::part(base):hover,
-        :host(.dark) #componentmappingdialog sl-button:not([variant])::part(base):hover,
-        :host(.dark) #componentdeletedialog sl-button:not([variant])::part(base):hover {
-            background-color: #4a4a4a; border-color: #666; color: rgba(255,255,255,0.95);
-        }
         /* sl-input inside dark dialog — ::part() overrides so background/text are readable */
         :host(.dark) #viewdialog sl-input::part(base),
         :host(.dark) #folderdialog sl-input::part(base),
@@ -780,14 +702,6 @@ class FeezalAppEditor extends LitElement {
             border-bottom-color: #333;
         }
         :host(.dark) #menu-left { color: var(--sl-color-primary-400); }
-        :host(.dark) .icon-btn { color: rgba(255,255,255,0.78); }
-        :host(.dark) .icon-btn:hover { background: rgba(255,255,255,0.1); }
-        :host(.dark) .icon-btn.active { background: rgba(255,255,255,0.2); }
-        :host(.dark) .icon-btn.dark { color: rgba(255,255,255,0.78); }
-        :host(.dark) .icon-btn.dark:hover { background: rgba(255,255,255,0.1); }
-        :host(.dark) .nav-btn { color: rgba(255,255,255,0.6); }
-        :host(.dark) .nav-btn:hover { color: white; background: rgba(255,255,255,0.12); }
-        :host(.dark) .nav-btn.active { color: white; background: rgba(255,255,255,0.22); }
         :host(.dark) #sidebar-resize { background: #3d3d3d; }
         :host(.dark) #sidebar-resize:hover { background: rgba(2,132,199,0.5); }
         :host(.dark) #view-tabs { background: #2e2e2e; box-shadow: inset 0 -2px 0 #3d3d3d; }
@@ -799,14 +713,6 @@ class FeezalAppEditor extends LitElement {
         :host(.dark) .ftab.folder:hover { background: rgba(255,255,255,0.1); }
         :host(.dark) .ftab.folder.contains-active { color: var(--sl-color-primary-400, #38bdf8); }
         :host(.dark) .ftab .ftab-nub { border-color: rgba(255,255,255,0.3); }
-        :host(.dark) .tab-nav-btn {
-            background: #2e2e2e; color: rgba(255,255,255,0.6); border-bottom-color: #444;
-        }
-        :host(.dark) .tab-nav-btn:not([disabled]):hover { background: #3a3a3a; }
-        :host(.dark) #btn-view-search {
-            background: #2e2e2e; color: rgba(255,255,255,0.6); border-bottom-color: #444;
-        }
-        :host(.dark) #btn-view-search:hover { background: #3a3a3a; }
         :host(.dark) #add-view { background: #2e2e2e; border-bottom-color: #444; }
         :host(.dark) #view-search { background: #2e2e2e; border-bottom-color: #444; }
         :host(.dark) #view-search-input { background: #222; color: rgba(255,255,255,0.9); border-color: #555; }
@@ -924,8 +830,6 @@ class FeezalAppEditor extends LitElement {
             display: flex; flex-direction: column;
         }
         #source-editor { flex: 1; min-height: 0; position: relative; overflow: hidden; }
-        .source-mode-btn { flex: 0 0 auto; }
-        .source-mode-btn.active { background: rgba(2,132,199,0.18) !important; color: var(--sl-color-primary-600, #0284c7) !important; }
 
         /* ── Monaco source-mode shortcuts modal ───────────────────────── */
         .source-help-overlay {
@@ -945,12 +849,7 @@ class FeezalAppEditor extends LitElement {
         .source-help-modal td { padding: 5px var(--fz-ed-space-1); }
         .source-help-modal td:first-child { font-family: monospace; white-space: nowrap; min-width: 150px; opacity: 0.72; }
         .source-help-modal tr:not(:last-child) td { border-bottom: 1px solid var(--feezal-border, #eee); }
-        .source-help-close {
-            position: absolute; top: 10px; right: 12px;
-            background: none; border: none; cursor: pointer;
-            font-size: 20px; line-height: 1; color: var(--feezal-color, #888);
-        }
-        .source-help-close:hover { color: #c00; }
+        .source-help-close { position: absolute; top: var(--fz-ed-space-2); right: var(--fz-ed-space-2); }
         /* U46: opt-in paperclip assistant — shared markup + styles (feezal-clippy.js)
            so the canvas-mode and source-mode popups can never drift. Dark values
            are piped through --feezal-clippy-* below. */
@@ -965,8 +864,6 @@ class FeezalAppEditor extends LitElement {
             box-shadow: 0 10px 40px rgba(0,0,0,0.6);
         }
         :host(.dark) .source-help-modal tr:not(:last-child) td { border-bottom-color: #3d3d3d; }
-        :host(.dark) .source-help-close { color: rgba(255,255,255,0.6); }
-        :host(.dark) .source-help-close:hover { color: #ff6b6b; }
 
         /* Source-mode syntax-error badge in the top bar */
         .source-error-badge {
@@ -977,8 +874,8 @@ class FeezalAppEditor extends LitElement {
             padding: 3px 9px; border-radius: var(--fz-ed-radius-sm);
             white-space: nowrap; cursor: default;
         }
-        .source-error-badge .material-icons { font-size: 15px; }
-    `;
+        .source-error-badge .material-icons { font-size: var(--fz-ed-icon-sm); }
+    `];
 
     constructor() {
         super();
@@ -1164,7 +1061,7 @@ class FeezalAppEditor extends LitElement {
                     </span>` : ''}
                 </div>
                 <div id="menu-center">
-                    <button class="icon-btn" title="${this.paletteVisible ? 'Hide palette' : 'Show palette'}"
+                    <button class="fz-btn icon icon-btn" title="${this.paletteVisible ? 'Hide palette' : 'Show palette'}"
                         style="${this._sourceMode ? 'visibility:hidden' : ''}"
                         @click="${this._collapsePalette}">
                         <span class="material-icons">${this.paletteVisible ? 'chevron_left' : 'chevron_right'}</span>
@@ -1175,23 +1072,23 @@ class FeezalAppEditor extends LitElement {
                     <feezal-site-manager .darkMode="${this._darkMode}"></feezal-site-manager>
 
                     <div id="toolbar">
-                        <button class="icon-btn" title="Copy (Ctrl+C)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._clickCopy}"><span class="material-icons">content_copy</span></button>
-                        <button class="icon-btn" title="Paste (Ctrl+V)" @click="${this._clickPaste}"><span class="material-icons">content_paste</span></button>
-                        <button class="icon-btn" title="Cut (Ctrl+X)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._clickCut}"><span class="material-icons">content_cut</span></button>
-                        <button class="icon-btn" title="Delete (Del)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._delete}"><span class="material-icons">delete</span></button>
-                        <button class="icon-btn" title="Undo (Ctrl+Z)" ?disabled="${!hasHistory && !this._sourceMode}" @click="${this._undo}"><span class="material-icons">undo</span></button>
-                        <button class="icon-btn" title="Redo (Ctrl+Shift+Z)" ?disabled="${!this._redo.length && !this._sourceMode}" @click="${this._redoStep}"><span class="material-icons">redo</span></button>
-                        <button class="icon-btn" style="margin-left:20px;font-size:15px;font-weight:600" title="Keyboard shortcuts (Ctrl+I)" @click="${this._openShortcuts}">?</button>
+                        <button class="fz-btn icon icon-btn" title="Copy (Ctrl+C)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._clickCopy}"><span class="material-icons">content_copy</span></button>
+                        <button class="fz-btn icon icon-btn" title="Paste (Ctrl+V)" @click="${this._clickPaste}"><span class="material-icons">content_paste</span></button>
+                        <button class="fz-btn icon icon-btn" title="Cut (Ctrl+X)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._clickCut}"><span class="material-icons">content_cut</span></button>
+                        <button class="fz-btn icon icon-btn" title="Delete (Del)" ?disabled="${this.viewSelected && !this._sourceMode}" @click="${this._delete}"><span class="material-icons">delete</span></button>
+                        <button class="fz-btn icon icon-btn" title="Undo (Ctrl+Z)" ?disabled="${!hasHistory && !this._sourceMode}" @click="${this._undo}"><span class="material-icons">undo</span></button>
+                        <button class="fz-btn icon icon-btn" title="Redo (Ctrl+Shift+Z)" ?disabled="${!this._redo.length && !this._sourceMode}" @click="${this._redoStep}"><span class="material-icons">redo</span></button>
+                        <button class="fz-btn icon icon-btn shortcuts-btn" title="Keyboard shortcuts (Ctrl+I)" @click="${this._openShortcuts}"><span class="material-icons">help_outline</span></button>
                     </div>
 
-                    <button class="icon-btn labeled generate-btn" title="Generate elements from discovery"
+                    <button class="fz-btn text generate-btn" title="Generate elements from discovery"
                         style="${this._sourceMode ? 'visibility:hidden' : ''}"
                         @click="${this._openGenerate}">
                         <span class="material-icons">auto_awesome</span>
                         Generate
                     </button>
 
-                    <button class="icon-btn labeled source-mode-btn ${this._sourceMode ? 'active' : ''}"
+                    <button class="fz-btn text source-mode-btn ${this._sourceMode ? 'on active' : ''}"
                         title="${this._sourceMode ? 'Design mode (Ctrl+Shift+U)' : 'Source mode (Ctrl+Shift+U)'}"
                         ?disabled="${this._sourceMode && !!this._sourceError}"
                         @click="${this._toggleSourceMode}">
@@ -1204,24 +1101,24 @@ class FeezalAppEditor extends LitElement {
                             <span class="material-icons">error</span> Syntax error
                         </span>` : ''}
 
-                    <div id="btn-deploy-wrap">
+                    <div id="btn-deploy-wrap" class="fz-btn-group">
                         <button id="btn-deploy-main"
-                            class="${this.changes ? 'has-changes' : ''}"
+                            class="fz-btn ${this.changes ? 'primary has-changes' : ''} ${this.deploying ? 'loading' : ''}"
+                            title="Deploy (Ctrl+S)"
                             ?disabled="${this.deploying || (this._sourceMode && !!this._sourceError)}"
                             @click="${this._deploy}">
-                            ${this.deploying
-                                ? html`<div class="spinner"></div>`
-                                : html`<span class="material-icons">upload_file</span>`}
+                            <span class="material-icons">upload_file</span>
                             Deploy
                         </button>
                         <button id="btn-deploy-caret"
-                            class="${this.changes ? 'has-changes' : ''}"
+                            class="fz-btn ${this.changes ? 'primary has-changes' : ''}"
+                            title="More: export, mobile app"
                             ?disabled="${this.deploying || (this._sourceMode && !!this._sourceError)}"
                             @click="${this._toggleActionMenu}">
                             <span class="material-icons">arrow_drop_down</span>
                         </button>
                     </div>
-                    <button id="btn-view" title="Open the viewer in a new tab" @click="${this._view}">
+                    <button id="btn-view" class="fz-btn" title="Open the viewer in a new tab" @click="${this._view}">
                         <span class="material-icons">tv</span>
                         View
                     </button>
@@ -1242,12 +1139,12 @@ class FeezalAppEditor extends LitElement {
                     <feezal-toast></feezal-toast>
 
                     ${this._aiConfigured && this._sourceMode && !this._aiPanelOpen ? html`
-                        <button class="icon-btn" title="AI assistant"
+                        <button class="fz-btn icon icon-btn" title="AI assistant"
                             @click="${() => this._setAiPanelOpen(true)}">
                             <span class="material-icons">android</span>
                         </button>` : ''}
 
-                    <button class="icon-btn" title="${this.sidebarVisible ? 'Hide sidebar' : 'Show sidebar'}"
+                    <button class="fz-btn icon icon-btn" title="${this.sidebarVisible ? 'Hide sidebar' : 'Show sidebar'}"
                         style="${this._sourceMode ? 'visibility:hidden' : ''}"
                         @click="${this._collapseSidebar}">
                         <span class="material-icons">${this.sidebarVisible ? 'chevron_right' : 'chevron_left'}</span>
@@ -1256,22 +1153,22 @@ class FeezalAppEditor extends LitElement {
 
                 <div id="menu-right" style="${this.sidebarVisible ? `flex: 0 0 ${this._sidebarWidth}px` : 'display:none'}">
                     ${this._sourceMode ? '' : html`
-                        <button class="icon-btn ${this.sidebar === 'inspector' ? 'active' : ''}" title="Inspector" @click="${() => this._setSidebar('inspector')}"><span class="material-icons">tune</span></button>
-                        <button class="icon-btn ${this.sidebar === 'layers' ? 'active' : ''}" title="Layers — every view and its elements" @click="${() => this._setSidebar('layers')}"><span class="material-icons">layers</span></button>
-                        <button class="icon-btn ${this.sidebar === 'themes' ? 'active' : ''}" title="Theme" @click="${() => this._setSidebar('themes')}"><span class="material-icons">palette</span></button>
+                        <button class="fz-btn icon icon-btn ${this.sidebar === 'inspector' ? 'on active' : ''}" title="Inspector" @click="${() => this._setSidebar('inspector')}"><span class="material-icons">tune</span></button>
+                        <button class="fz-btn icon icon-btn ${this.sidebar === 'layers' ? 'on active' : ''}" title="Layers — every view and its elements" @click="${() => this._setSidebar('layers')}"><span class="material-icons">layers</span></button>
+                        <button class="fz-btn icon icon-btn ${this.sidebar === 'themes' ? 'on active' : ''}" title="Theme" @click="${() => this._setSidebar('themes')}"><span class="material-icons">palette</span></button>
                         ${(() => { const d = this._mqttDot(); return html`
-                        <button class="icon-btn mqtt-badged ${this.sidebar === 'viewer' ? 'active' : ''}"
+                        <button class="fz-btn icon icon-btn mqtt-badged ${this.sidebar === 'viewer' ? 'on active' : ''}"
                             title="Site Settings — ${d.label}"
                             @click="${() => this._setSidebar('viewer')}">
                             <span class="material-icons">cast</span>
                             <span class="mqtt-badge ${d.cls}"></span>
                         </button>`; })()}
-                        <button class="icon-btn ${this.sidebar === 'assets' ? 'active' : ''}" title="Assets" @click="${() => this._setSidebar('assets')}"><span class="material-icons">perm_media</span></button>
-                        <button class="icon-btn ${this.sidebar === 'packages' ? 'active' : ''}" title="Packages" @click="${() => this._setSidebar('packages')}"><span class="material-icons">widgets</span></button>
-                        <button class="icon-btn ${this.sidebar === 'history' ? 'active' : ''}" title="Version history" @click="${() => this._setSidebar('history')}"><span class="material-icons">history</span></button>
-                        <button class="icon-btn ${this.sidebar === 'editor' ? 'active' : ''}" title="Editor Settings" @click="${() => this._setSidebar('editor')}"><span class="material-icons">build</span></button>
+                        <button class="fz-btn icon icon-btn ${this.sidebar === 'assets' ? 'on active' : ''}" title="Assets" @click="${() => this._setSidebar('assets')}"><span class="material-icons">perm_media</span></button>
+                        <button class="fz-btn icon icon-btn ${this.sidebar === 'packages' ? 'on active' : ''}" title="Packages" @click="${() => this._setSidebar('packages')}"><span class="material-icons">widgets</span></button>
+                        <button class="fz-btn icon icon-btn ${this.sidebar === 'history' ? 'on active' : ''}" title="Version history" @click="${() => this._setSidebar('history')}"><span class="material-icons">history</span></button>
+                        <button class="fz-btn icon icon-btn ${this.sidebar === 'editor' ? 'on active' : ''}" title="Editor Settings" @click="${() => this._setSidebar('editor')}"><span class="material-icons">build</span></button>
                         ${this._aiConfigured && !this._aiPanelOpen ? html`
-                            <button class="icon-btn" style="margin-left:auto" title="AI assistant"
+                            <button class="fz-btn icon icon-btn" style="margin-left:auto" title="AI assistant"
                                 @click="${() => this._setAiPanelOpen(true)}">
                                 <span class="material-icons">android</span>
                             </button>` : ''}
@@ -1280,7 +1177,7 @@ class FeezalAppEditor extends LitElement {
 
                 ${this._aiConfigured && this._aiPanelOpen
                     ? html`<div id="menu-ai-space" style="flex:0 0 ${this._aiPanelWidth}px">
-                        <button class="icon-btn active" title="AI assistant"
+                        <button class="fz-btn icon on icon-btn active" title="AI assistant"
                             @click="${() => this._setAiPanelOpen(false)}">
                             <span class="material-icons">android</span>
                         </button>
@@ -1293,10 +1190,10 @@ class FeezalAppEditor extends LitElement {
                 <div id="container-view">
                     <div id="container-view-menu" style="${this._sourceMode ? 'display:none' : ''}">
                         <!-- Scroll left — hidden while search is open -->
-                        <button class="tab-nav-btn" title="Scroll left"
+                        <button class="fz-btn icon small tab-nav-btn" title="Scroll left"
                             ?hidden="${this._searchOpen}"
                             ?disabled="${!this._canScrollLeft}"
-                            @click="${this._scrollTabsLeft}">‹</button>
+                            @click="${this._scrollTabsLeft}"><span class="material-icons">chevron_left</span></button>
 
                         <!-- Tab group — hidden while search is open -->
                         <div id="view-tabs"
@@ -1347,10 +1244,10 @@ class FeezalAppEditor extends LitElement {
                         </div>
 
                         <!-- Scroll right — hidden while search is open -->
-                        <button class="tab-nav-btn" title="Scroll right"
+                        <button class="fz-btn icon small tab-nav-btn" title="Scroll right"
                             ?hidden="${this._searchOpen}"
                             ?disabled="${!this._canScrollRight}"
-                            @click="${this._scrollTabsRight}">›</button>
+                            @click="${this._scrollTabsRight}"><span class="material-icons">chevron_right</span></button>
 
                         <!-- Inline search field — shown when search is open -->
                         ${this._searchOpen ? html`
@@ -1374,17 +1271,17 @@ class FeezalAppEditor extends LitElement {
                             </div>` : html``}
 
                         <!-- Search toggle (always visible) -->
-                        <button id="btn-view-search"
+                        <button id="btn-view-search" class="fz-btn icon"
                             title="${this._searchOpen ? 'Close search' : 'Search views'}"
                             @click="${this._toggleSearch}">
                             <span class="material-icons">${this._searchOpen ? 'close' : 'search'}</span>
                         </button>
 
                         <div id="add-view">
-                            <button class="icon-btn dark" title="New folder" @click="${this._createFolder}">
+                            <button class="fz-btn icon icon-btn" title="New folder" @click="${this._createFolder}">
                                 <span class="material-icons">create_new_folder</span>
                             </button>
-                            <button class="icon-btn dark" title="Add view" @click="${this._addView}">
+                            <button class="fz-btn icon icon-btn" title="Add view" @click="${this._addView}">
                                 <span class="material-icons">note_add</span>
                             </button>
                         </div>
@@ -1687,7 +1584,7 @@ class FeezalAppEditor extends LitElement {
             ${this._sourceHelpOpen ? html`
                 <div class="source-help-overlay" @click="${() => this._sourceHelpOpen = false}">
                     <div class="source-help-modal" @click="${e => e.stopPropagation()}">
-                        <button class="source-help-close" @click="${() => this._sourceHelpOpen = false}">×</button>
+                        <button class="fz-btn icon small source-help-close" title="Close" @click="${() => this._sourceHelpOpen = false}"><span class="material-icons">close</span></button>
                         <h3>Source Editor Shortcuts</h3>
                         <table>
                             <tr><td>Ctrl+F</td><td>Find</td></tr>

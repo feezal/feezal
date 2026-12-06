@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 /**
  * feezal-theme-select (U53 · U57)
@@ -128,7 +129,9 @@ class FeezalThemeSelect extends LitElement {
         _sampled:    {state: true},
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        .trigger-clear, .option-del { flex-shrink: 0; }
+
         :host { display: block; font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333); position: relative; }
         .lbl { font-size: var(--fz-ed-font-sm); margin-bottom: 3px; color: var(--sl-input-label-color, inherit); }
         .picker { position: relative; }
@@ -146,12 +149,6 @@ class FeezalThemeSelect extends LitElement {
         }
         .trigger-name { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .trigger-arrow { color: var(--feezal-color, #aaa); opacity: 0.5; font-size: 10px; flex-shrink: 0; margin-left: var(--fz-ed-space-0); }
-        .trigger-clear {
-            border: none; background: none; color: var(--feezal-color, #888);
-            font-size: var(--fz-ed-font-md); line-height: 1; cursor: pointer; padding: 0 var(--fz-ed-space-0); flex-shrink: 0;
-            opacity: 0.6;
-        }
-        .trigger-clear:hover { opacity: 1; }
         /* U57: compound swatch — everything sits INSIDE the two-tone chip:
            three big role dots, a divider rule, then a small accent dot. */
         .swatches { display: inline-flex; align-items: center; flex-shrink: 0; }
@@ -196,12 +193,7 @@ class FeezalThemeSelect extends LitElement {
         .option-name   { flex: 1; }
         .option-user   { flex-shrink: 0; opacity: 0.6; }
         .option-check  { color: rgba(250,120,0,0.9); font-size: var(--fz-ed-font-lg); flex-shrink: 0; }
-        .option-del {
-            border: none; background: none; color: var(--feezal-color, #888);
-            font-size: var(--fz-ed-font-lg); cursor: pointer; padding: 0 var(--fz-ed-space-0); flex-shrink: 0;
-        }
-        .option-del:hover { color: var(--error-color, #d32f2f); }
-    `;
+    `];
 
     constructor() {
         super();
@@ -321,12 +313,12 @@ class FeezalThemeSelect extends LitElement {
         return html`
             ${this.label ? html`<div class="lbl">${this.label}</div>` : ''}
             <div class="picker">
-                <button class="trigger" @click="${this._toggleOpen}">
+                <button class="fz-plain trigger" @click="${this._toggleOpen}">
                     ${this._renderSwatch(current.cls)}
                     <span class="trigger-name">${current.label}</span>
                     ${value && this.emptyOption != null ? html`
-                        <button class="trigger-clear" title="Back to ${this.emptyOption}"
-                            @click="${e => { e.stopPropagation(); this._select(''); }}">✕</button>` : ''}
+                        <button class="fz-btn icon small trigger-clear" title="Back to ${this.emptyOption}"
+                            @click="${e => { e.stopPropagation(); this._select(''); }}"><span class="material-icons">close</span></button>` : ''}
                     <span class="trigger-arrow">${this._open ? '▴' : '▾'}</span>
                 </button>
                 ${this._open ? html`
@@ -339,8 +331,8 @@ class FeezalThemeSelect extends LitElement {
                                 ${o.user ? html`<span class="option-user">✏</span>` : ''}
                                 ${o.cls === value ? html`<span class="option-check">✓</span>` : ''}
                                 ${o.user ? html`
-                                    <button class="option-del" title="Delete theme"
-                                        @click="${e => this._deleteTheme(o.cls, e)}">×</button>` : ''}
+                                    <button class="fz-btn icon small danger option-del" title="Delete theme"
+                                        @click="${e => this._deleteTheme(o.cls, e)}"><span class="material-icons">close</span></button>` : ''}
                             </div>`)}
                     </div>` : ''}
             </div>`;

@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
 import '@shoelace-style/shoelace/dist/components/select/select.js';
@@ -108,20 +109,10 @@ class FeezalStyleEditorBackground extends LitElement {
         this._varAc = {open: false, target: null, value: '', matches: [], cursor: -1, pos: null};
     }
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: block; font-size: var(--fz-ed-font-sm); color: var(--feezal-color, #333); }
-        .modes { display: flex; gap: var(--fz-ed-space-0); margin-bottom: var(--fz-ed-space-2); }
-        .modes button {
-            flex: 1; padding: var(--fz-ed-space-1) 0; font-size: var(--fz-ed-font-xs); cursor: pointer;
-            border: 1px solid var(--feezal-border, #ccc);
-            background: var(--feezal-bg, #fff); color: var(--feezal-color, #333);
-            border-radius: var(--fz-ed-radius-sm);
-        }
-        .modes button.active {
-            background: var(--sl-color-primary-600, #0284c7);
-            border-color: var(--sl-color-primary-600, #0284c7);
-            color: #fff;
-        }
+        .modes { display: flex; margin-bottom: var(--fz-ed-space-2); }
+        .modes .fz-btn { flex: 1; }
         .mixed-note { font-size: var(--fz-ed-font-xs); color: var(--feezal-color, #999); opacity: 0.7; margin-bottom: 6px; }
         .row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: 6px; }
         .row > sl-input, .row > sl-select { flex: 1; min-width: 0; }
@@ -144,18 +135,18 @@ class FeezalStyleEditorBackground extends LitElement {
         .anchor-grid {
             display: grid; grid-template-columns: repeat(3, 20px); gap: var(--fz-ed-space-0); flex-shrink: 0;
         }
-        .anchor-grid button {
+        .anchor-grid .anchor {
             width: 20px; height: 20px; padding: 0; cursor: pointer;
             border: 1px solid var(--feezal-border, #ccc);
             background: var(--feezal-bg, #fff); border-radius: var(--fz-ed-radius-xs);
             display: flex; align-items: center; justify-content: center;
         }
-        .anchor-grid button::after {
+        .anchor-grid .anchor::after {
             content: ''; width: 6px; height: 6px; border-radius: 50%;
             background: var(--feezal-color, #999); opacity: 0.35;
         }
-        .anchor-grid button.active { border-color: var(--sl-color-primary-600, #0284c7); }
-        .anchor-grid button.active::after { background: var(--sl-color-primary-600, #0284c7); opacity: 1; }
+        .anchor-grid .anchor.active { border-color: var(--sl-color-primary-600, #0284c7); }
+        .anchor-grid .anchor.active::after { background: var(--sl-color-primary-600, #0284c7); opacity: 1; }
 
         /* gradient stops */
         .stop-row { display: flex; align-items: center; gap: var(--fz-ed-space-1); margin-bottom: var(--fz-ed-space-1); flex-wrap: wrap; }
@@ -182,22 +173,11 @@ class FeezalStyleEditorBackground extends LitElement {
         }
         .var-ac-item { padding: var(--fz-ed-space-1) var(--fz-ed-space-2); cursor: pointer; white-space: nowrap; }
         .var-ac-item:hover, .var-ac-item.active { background: var(--sl-color-primary-500, #0ea5e9); color: #fff; }
-        .stop-btn {
-            width: 20px; height: 24px; padding: 0; border: none; background: none; cursor: pointer;
-            color: var(--feezal-color, #666); font-size: var(--fz-ed-font-md); border-radius: var(--fz-ed-radius-sm); opacity: 0.6;
-        }
-        .stop-btn:hover { opacity: 1; }
-        .stop-btn:disabled { opacity: 0.15; cursor: default; }
-        .add-stop {
-            border: 1px dashed var(--feezal-border, #ccc); background: none; cursor: pointer;
-            color: var(--feezal-color, #666); font-size: var(--fz-ed-font-xs); border-radius: var(--fz-ed-radius-sm);
-            padding: 3px var(--fz-ed-space-2); margin-bottom: 6px;
-        }
         .preview {
             height: 28px; border-radius: var(--fz-ed-radius-sm); border: 1px solid var(--feezal-border, #ccc);
             margin-bottom: 6px;
         }
-    `;
+    `];
 
     willUpdate(changed) {
         if (changed.has('elements')) this._readFromElement();
@@ -467,9 +447,9 @@ class FeezalStyleEditorBackground extends LitElement {
     render() {
         return html`
             ${this._mixed ? html`<div class="mixed-note">— values vary across the selection; edits apply to all —</div>` : ''}
-            <div class="modes">
+            <div class="modes fz-btn-group">
                 ${['solid', 'image', 'gradient'].map(m => html`
-                    <button class="${this._mode === m ? 'active' : ''}"
+                    <button class="fz-btn small ${this._mode === m ? 'on active' : ''}"
                         @click="${() => this._setMode(m)}">${m[0].toUpperCase() + m.slice(1)}</button>
                 `)}
             </div>
@@ -600,7 +580,7 @@ class FeezalStyleEditorBackground extends LitElement {
                 <label>position</label>
                 <div class="anchor-grid">
                     ${ANCHORS.map(a => html`
-                        <button title="${a}" class="${this._position === a ? 'active' : ''}"
+                        <button title="${a}" class="fz-plain anchor ${this._position === a ? 'active' : ''}"
                             @click="${() => { this._position = a; this._posCustom = ''; this._emitCurrent(); }}"></button>
                     `)}
                 </div>
@@ -662,15 +642,15 @@ class FeezalStyleEditorBackground extends LitElement {
                         @sl-change="${e => this._stopChanged(i, {pos: Math.max(0, Math.min(100, parseFloat(e.target.value) || 0))})}">
                         <span slot="suffix">%</span>
                     </sl-input>
-                    <button class="stop-btn" title="Move up" ?disabled="${i === 0}"
-                        @click="${() => this._moveStop(i, -1)}">↑</button>
-                    <button class="stop-btn" title="Move down" ?disabled="${i === this._stops.length - 1}"
-                        @click="${() => this._moveStop(i, 1)}">↓</button>
-                    <button class="stop-btn" title="Remove stop" ?disabled="${this._stops.length <= 2}"
+                    <button class="fz-btn icon small stop-btn" title="Move up" ?disabled="${i === 0}"
+                        @click="${() => this._moveStop(i, -1)}"><span class="material-icons">arrow_upward</span></button>
+                    <button class="fz-btn icon small stop-btn" title="Move down" ?disabled="${i === this._stops.length - 1}"
+                        @click="${() => this._moveStop(i, 1)}"><span class="material-icons">arrow_downward</span></button>
+                    <button class="fz-btn icon small stop-btn" title="Remove stop" ?disabled="${this._stops.length <= 2}"
                         @click="${() => this._removeStop(i)}">×</button>
                 </div>`;
             })}
-            <button class="add-stop" @click="${() => this._addStop()}">+ add stop</button>
+            <button class="fz-btn small add-stop" @click="${() => this._addStop()}"><span class="material-icons">add</span>Add stop</button>
         `;
     }
 }

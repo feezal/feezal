@@ -179,7 +179,7 @@ static styles = [feezalDialogChrome, css`
 `];
 ```
 
-`feezalDialogChrome` carries the default-`sl-button` hover, the input hover/focus **backgrounds** (Shoelace does NOT derive them from the resting bg — the #1 repeat offender), select/combobox surfaces, and label/help-text colours. `www/test/editor-chrome-adoption.test.js` is the **ratchet**: a new `www/src` component that renders Shoelace controls without importing the chrome fails CI. Pre-N43 panels are listed there as `LEGACY_UNMIGRATED` — migrating one (and deleting its line) is always welcome.
+`feezalDialogChrome` carries the editor's button sheet (see *Editor buttons* below), the input hover/focus **backgrounds** (Shoelace does NOT derive them from the resting bg — the #1 repeat offender), select/combobox surfaces, and label/help-text colours. `www/test/editor-chrome-adoption.test.js` is the **ratchet**: a new `www/src` component that renders Shoelace controls without importing the chrome fails CI. Pre-N43 panels are listed there as `LEGACY_UNMIGRATED` — migrating one (and deleting its line) is always welcome.
 
 Still your job when adding a dialog:
 1. **Register the tag in the `:host(.dark)` token blocks in `feezal-app-editor.js`** (search `:host(.dark) feezal-generate-dialog`). Those supply the *values* (`--feezal-bg/-border/-color`, `--sl-color-neutral-*`, `--sl-input-*`, `--sl-panel-background-color`, `--feezal-btn-hover*`); the shared sheet only *consumes* them.
@@ -205,6 +205,32 @@ font-size: var(--fz-ed-font-md);
 - Use them **bare** (no fallback) and import the token file — directly, or through `feezal-editor-chrome.js` / `feezal-editor-buttons.js`.
 - **They never reach a dashboard**: nothing under `www/packages/` and no module of the viewer bundle may contain `--fz-ed-`, and the token file never defines a `--sl-*` or a theme variable. Elements keep to the canonical theme variables below.
 - `www/test/editor-token-discipline.test.js` enforces all of it and is a **ratchet**: a new editor file may not contain literal px values for padding / margin / gap / border-radius / font-size; the older files are listed with the number they still carry (the off-scale values), which may only go down. Replacing an off-scale value moves pixels — do it with the visual regression set (`www/test-e2e/editor-visual.test.js`) and refresh its baselines in the same commit.
+
+---
+
+## Editor buttons (`fz-btn`)
+
+The editor has **one** button style, in `www/src/feezal-editor-buttons.js`. Compose it (`feezalDialogChrome` already contains it) and say what the button is — never style a button in a component:
+
+```js
+import {feezalButtons} from './feezal-editor-buttons.js';
+static styles = [feezalButtons, css`…`];
+```
+
+```html
+<button class="fz-btn primary">Deploy</button>       <!-- the ONE action a surface exists for -->
+<button class="fz-btn">Cancel</button>               <!-- default: any other labelled action -->
+<button class="fz-btn text">Generate</button>        <!-- low emphasis, in bars and rows -->
+<button class="fz-btn danger">Delete</button>        <!-- confirming a destructive action -->
+<button class="fz-btn icon" title="Undo"><span class="material-icons">undo</span></button>
+```
+
+- Modifiers: `small` (24px, panels and rows; default 32px), `on` (a toggle that is on), `loading`, `block`, `pill`; `fz-btn-group` joins buttons into a split button or a segmented control.
+- **An icon-only button always has a `title`.** Glyphs are Material Icons (`<span class="material-icons">`), never a Unicode character (`×`, `✕`, `+`, `‹`).
+- `sl-button` is themed by the same sheet and looks the same; use it where Shoelace's form integration helps.
+- A component adds **where a button sits** (margin, position, flex) — not its colours, border, padding, font or hover. A `<button>` that is a card, a tile, a row or a tab to the eye takes `fz-plain` (reset + focus ring) and is styled by the component.
+- States are the same everywhere: hover and pressed **tint**, keyboard focus is the accent ring, disabled is 40 % opacity. (Clickable things tint; only draggable things lift.)
+- `www/test/editor-button-discipline.test.js` fails on a `<button>` without `fz-btn`/`fz-plain`, an icon button without a title, a stylesheet that selects the bare `button` element or re-styles `fz-btn`/an `sl-button` base, and a component that renders buttons without composing the sheet.
 
 ---
 

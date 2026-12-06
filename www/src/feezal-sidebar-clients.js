@@ -1,6 +1,7 @@
 /* global feezal */
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import {encodeOptionValue, decodeOptionValue} from '@feezal/feezal-element/feezal-option-value.js';   // B128
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
@@ -27,7 +28,7 @@ class FeezalSidebarClients extends LitElement {
         _cmdBase: {state: true},   // site subscribe topic (command tree; '' = commands unavailable)
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host {
             display: block; height: 100%; padding: 10px; font-size: var(--fz-ed-font-sm);
             color: var(--feezal-color, #333); background: var(--feezal-bg, #fff);
@@ -55,7 +56,7 @@ class FeezalSidebarClients extends LitElement {
         sl-input::part(input) { background: var(--feezal-bg, #fff); color: var(--feezal-color, #333); }
         .field { display: flex; flex-direction: column; gap: var(--fz-ed-space-0); }
         .field > label { font-size: 10px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.04em; }
-    `;
+    `];
 
     constructor() {
         super();

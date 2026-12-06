@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/select/select.js';
 import '@shoelace-style/shoelace/dist/components/option/option.js';
@@ -43,7 +44,7 @@ class FeezalSidebarEditor extends LitElement {
         _aiBusy:     {state: true}
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: flex; flex-direction: column; height: 100%; background-color: var(--feezal-bg, white); box-sizing: border-box; overflow: hidden; }
         sl-tab-group { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         sl-tab-group::part(base) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -92,17 +93,10 @@ class FeezalSidebarEditor extends LitElement {
         }
         .section-title .material-icons { font-size: 17px; color: var(--sl-color-primary-600, #0284c7); }
         .ai-actions { display: flex; gap: var(--fz-ed-space-2); }
-        .ai-actions .btn {
-            border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff);
-            color: var(--feezal-color, #333); border-radius: var(--fz-ed-radius-md); padding: 5px var(--fz-ed-space-3);
-            font-size: var(--fz-ed-font-sm); cursor: pointer; font: inherit;
-        }
-        .ai-actions .btn.primary { background: var(--sl-color-primary-600, #0284c7); border-color: var(--sl-color-primary-600, #0284c7); color: #fff; }
-        .ai-actions .btn:disabled { opacity: .5; cursor: default; }
         .ai-status { font-size: var(--fz-ed-font-xs); min-height: 14px; }
         .ai-status.ok  { color: var(--sl-color-success-600, #2e7d32); }
         .ai-status.err { color: var(--sl-color-danger-600, #d32f2f); }
-    `;
+    `];
 
     constructor() {
         super();
@@ -297,7 +291,7 @@ class FeezalSidebarEditor extends LitElement {
                 <hr class="section-sep">
                 <div class="section-title"><span class="material-icons">tour</span> Help</div>
                 <div class="ai-actions">
-                    <button class="btn"
+                    <button class="fz-btn small btn"
                         @click="${() => this.dispatchEvent(new CustomEvent('feezal-start-tour', {bubbles: true, composed: true}))}">
                         Show welcome tour
                     </button>
@@ -337,10 +331,10 @@ class FeezalSidebarEditor extends LitElement {
                     <div class="section-title"><span class="material-icons">dns</span> Server</div>
                     <div class="ai-actions">
                         ${this._caps.restart ? html`
-                            <button class="btn" ?disabled="${this._serverBusy}"
+                            <button class="fz-btn small btn" ?disabled="${this._serverBusy}"
                                 @click="${this._restartServer}">Restart</button>` : ''}
                         ${this._caps.selfUpdate ? html`
-                            <button class="btn" ?disabled="${this._serverBusy}"
+                            <button class="fz-btn small btn" ?disabled="${this._serverBusy}"
                                 @click="${this._updateServer}">Update…</button>` : ''}
                     </div>
                     <div class="ai-status ${this._serverStatus.startsWith('err') ? 'err' : 'ok'}">${this._serverStatus.replace(/^(ok|err):/, '')}</div>
@@ -390,8 +384,8 @@ class FeezalSidebarEditor extends LitElement {
                         @sl-input="${e => { this._aiNumCtx = e.target.value; }}">
                     </sl-input>` : ''}
                 <div class="ai-actions">
-                    <button class="btn primary" ?disabled="${this._aiBusy}" @click="${this._saveAi}">Save</button>
-                    <button class="btn" ?disabled="${this._aiBusy}" @click="${this._testAi}">Test connection</button>
+                    <button class="fz-btn small primary btn" ?disabled="${this._aiBusy}" @click="${this._saveAi}">Save</button>
+                    <button class="fz-btn small btn" ?disabled="${this._aiBusy}" @click="${this._testAi}">Test connection</button>
                 </div>
                 ${this._aiStatus ? html`<div class="ai-status ${this._aiStatus.startsWith('ok:') ? 'ok' : 'err'}">${this._aiStatus.slice(this._aiStatus.indexOf(':') + 1)}</div>` : ''}
             </div>

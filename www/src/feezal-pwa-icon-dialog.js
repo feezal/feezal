@@ -2,6 +2,7 @@
 import './feezal-editor-tokens.js';
 import interact from 'interactjs';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
 import '@shoelace-style/shoelace/dist/components/button/button.js';
@@ -27,7 +28,7 @@ class FeezalPwaIconDialog extends LitElement {
         _color:   {state: true},
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         sl-dialog { --width: 460px; --sl-z-index-dialog: 20002; }
         .stage-wrap { display: flex; justify-content: center; }
         .stage {
@@ -57,7 +58,7 @@ class FeezalPwaIconDialog extends LitElement {
         .pv.masked canvas { border-radius: 50%; }
         .warning { color: var(--sl-color-warning-700, #b45309); font-size: var(--fz-ed-font-sm); margin-top: var(--fz-ed-space-2); }
         .error { color: var(--sl-color-danger-600, #d32f2f); font-size: var(--fz-ed-font-sm); margin-top: var(--fz-ed-space-2); }
-    `;
+    `];
 
     constructor() {
         super();

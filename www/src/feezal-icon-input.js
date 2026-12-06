@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import '@shoelace-style/shoelace/dist/components/input/input.js';
 import MATERIAL_ICONS from './material-design-icons.js';
 import {iconSets} from './feezal-icon.js';
@@ -34,7 +35,7 @@ class FeezalIconInput extends LitElement {
         _alignRight: {state: true},
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: block; }
         .material-icons {
             font-family: 'Material Icons';
@@ -69,16 +70,6 @@ class FeezalIconInput extends LitElement {
             display: flex; flex-wrap: wrap; gap: var(--fz-ed-space-1); padding: 6px 6px var(--fz-ed-space-1);
             border-bottom: 1px solid var(--feezal-border, #eee);
         }
-        .icon-set-chip {
-            border: 1px solid var(--feezal-border, #ccc); background: none;
-            color: var(--feezal-color, #333); border-radius: var(--fz-ed-radius-lg);
-            font-size: 11px; padding: var(--fz-ed-space-0) var(--fz-ed-space-2); cursor: pointer; line-height: 1.4;
-        }
-        .icon-set-chip:hover { border-color: var(--sl-color-primary-500, #0ea5e9); }
-        .icon-set-chip.active {
-            background: var(--sl-color-primary-600, #0284c7); border-color: var(--sl-color-primary-600, #0284c7);
-            color: #fff;
-        }
         .icon-grid {
             padding: 6px; overflow-y: auto;
             display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--fz-ed-space-0);
@@ -101,7 +92,7 @@ class FeezalIconInput extends LitElement {
         .icon-tile.active { background: rgba(2,132,199,0.18); }
         .icon-tile.cursor { outline: 2px solid var(--sl-color-primary-500, #0ea5e9); outline-offset: -2px; }
         .icon-tile .material-icons, .icon-tile feezal-icon { font-size: var(--fz-ed-icon-md); }
-    `;
+    `];
 
     constructor() {
         super();
@@ -221,7 +212,7 @@ class FeezalIconInput extends LitElement {
                         ${chips.length ? html`
                             <div class="icon-sets">
                                 ${chips.map(set => html`
-                                    <button class="icon-set-chip ${set === activeSet ? 'active' : ''}"
+                                    <button class="fz-btn small pill icon-set-chip ${set === activeSet ? 'on active' : ''}"
                                         @click="${() => this._selectSet(set)}">${set === 'all' ? 'All' : set}</button>
                                 `)}
                             </div>
@@ -239,7 +230,7 @@ class FeezalIconInput extends LitElement {
                                     const entry = flat[tileIndex];
                                     const isCursor = tileIndex === this._cursor;
                                     return html`
-                                        <button class="icon-tile ${entry.value === this.value ? 'active' : ''} ${isCursor ? 'cursor' : ''}"
+                                        <button class="fz-plain icon-tile ${entry.value === this.value ? 'on active' : ''} ${isCursor ? 'cursor' : ''}"
                                             title="${entry.value}"
                                             @click="${() => this._select(entry.value)}">
                                             ${group.set === 'material' && !entry.preview

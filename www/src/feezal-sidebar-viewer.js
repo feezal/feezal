@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
 import '@shoelace-style/shoelace/dist/components/tab/tab.js';
@@ -39,7 +40,9 @@ class FeezalSidebarViewer extends LitElement {
         _bridge:      {state: true},   // server↔broker status {connected, uri, lastError} | null
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        .cert-remove-btn, .sec-chip-x { flex-shrink: 0; }
+
         :host { display: flex; flex-direction: column; height: 100%; background-color: var(--feezal-bg, white); box-sizing: border-box; }
         sl-tab-group { flex: 1; min-height: 0; display: flex; flex-direction: column; }
         sl-tab-group::part(base) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -103,13 +106,6 @@ class FeezalSidebarViewer extends LitElement {
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
             font-style: italic;
         }
-        .cert-remove-btn {
-            flex-shrink: 0; background: none; border: none; cursor: pointer;
-            padding: var(--fz-ed-space-0) 5px; border-radius: var(--fz-ed-radius-sm); font-size: var(--fz-ed-font-md); line-height: 1;
-            color: var(--feezal-color, #666); opacity: 0.45;
-            transition: opacity 0.15s, background 0.15s, color 0.15s;
-        }
-        .cert-remove-btn:hover { opacity: 1; background: rgba(200,0,0,0.08); color: #c62828; }
         .cert-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
         sl-textarea { width: 100%; margin-top: 6px; }
         sl-textarea::part(textarea) {
@@ -136,8 +132,6 @@ class FeezalSidebarViewer extends LitElement {
             background: var(--feezal-bg-sub, #eee); border: 1px solid var(--feezal-border, #ddd);
         }
         .sec-chip.locked { opacity: 0.75; }
-        .sec-chip.suggest { cursor: pointer; }
-        .sec-chip-x { border: none; background: none; cursor: pointer; padding: 0 1px; color: inherit; }
         .sec-add { min-width: 170px; flex: 1; }
         .sec-violation { display: flex; align-items: center; gap: var(--fz-ed-space-2); font-size: var(--fz-ed-font-xs); margin: var(--fz-ed-space-1) 0; }
         .sec-vhost { font-weight: 600; }
@@ -165,10 +159,7 @@ class FeezalSidebarViewer extends LitElement {
         }
         :host-context(.dark) #dlg-remove-ca::part(panel) { color: rgba(255,255,255,0.88); }
         :host-context(.dark) #dlg-remove-ca p { color: rgba(255,255,255,0.85); }
-        :host-context(.dark) #dlg-remove-ca sl-button:not([variant])::part(base) {
-            background-color: #3a3a3a; border-color: #555; color: rgba(255,255,255,0.8);
-        }
-    `;
+    `];
 
     constructor() {
         super();
@@ -386,10 +377,8 @@ class FeezalSidebarViewer extends LitElement {
                 <span style="font-size:13px;color:var(--feezal-color,#333)">${label}</span>
                 ${present ? html`
                     <span class="cert-badge-ok">✓</span>
-                    <button class="cert-remove-btn" title="Remove ${label.toLowerCase()}"
-                        @click="${() => this._removeCert(type)}">
-                        ✕
-                    </button>
+                    <button class="fz-btn icon small danger cert-remove-btn" title="Remove ${label.toLowerCase()}"
+                        @click="${() => this._removeCert(type)}"><span class="material-icons">close</span></button>
                 ` : html`
                     <span class="cert-badge-none">none</span>
                     <sl-button size="small" ?loading="${this._certBusy}"
@@ -516,10 +505,8 @@ class FeezalSidebarViewer extends LitElement {
                                 <span class="cert-cn" title="${this._certStatus.caCn || ''}">
                                     ${this._certStatus.caCn || 'CA certificate'}
                                 </span>
-                                <button class="cert-remove-btn" title="Remove CA certificate"
-                                    @click="${() => this.renderRoot.querySelector('#dlg-remove-ca').show()}">
-                                    ✕
-                                </button>
+                                <button class="fz-btn icon small danger cert-remove-btn" title="Remove CA certificate"
+                                    @click="${() => this.renderRoot.querySelector('#dlg-remove-ca').show()}"><span class="material-icons">close</span></button>
                             </div>
                         ` : html`
                             <div class="cert-info-row">
@@ -1037,7 +1024,7 @@ class FeezalSidebarViewer extends LitElement {
                         ${brokerChip ? html`<span class="sec-chip locked" title="Your broker — always allowed">🔒 ${brokerChip}</span>` : ''}
                         ${a.hosts.map(h => html`
                             <span class="sec-chip">${h}
-                                <button class="sec-chip-x" @click="${() => this._removeCspHost(key, h)}">×</button>
+                                <button title="Remove" class="fz-btn icon small sec-chip-x" @click="${() => this._removeCspHost(key, h)}"><span class="material-icons">close</span></button>
                             </span>`)}
                         <sl-input size="small" class="sec-add" placeholder="host, *.example.com or https://host"
                             @keydown="${e => { if (e.key === 'Enter') this._addCspHost(key, e.target); }}"
@@ -1069,7 +1056,7 @@ class FeezalSidebarViewer extends LitElement {
                     <div class="section-label">Found in your dashboard</div>
                     <div class="sec-chips">
                         ${scanned.map(s => html`
-                            <button class="sec-chip suggest"
+                            <button class="fz-btn small pill suggest"
                                 title="Used by an element on this site — allow for ${s.aspect}"
                                 @click="${() => this._setCspAspect(s.aspect, {mode: 'hosts',
                                     hosts: [...this._cspAspect(s.aspect).hosts, s.host]})}">

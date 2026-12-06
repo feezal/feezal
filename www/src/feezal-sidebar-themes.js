@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
 import '@shoelace-style/shoelace/dist/components/button/button.js';
@@ -96,7 +97,10 @@ class FeezalSidebarThemes extends LitElement {
         _valAutoState:    {state: true},   // { cls, key, input, matches, cursor, top, left, width } | null
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        /* Buttons take their look from the shared sheet; here only where they sit. */
+        .or-clear { opacity: 0; flex-shrink: 0; }
+
         :host {
             display: flex; flex-direction: column;
             height: 100%; background: var(--feezal-bg, white); box-sizing: border-box; overflow: hidden;
@@ -195,12 +199,6 @@ class FeezalSidebarThemes extends LitElement {
         .or-color::-webkit-color-swatch-wrapper { padding: 0; }
         .or-color::-webkit-color-swatch { border: none; border-radius: var(--fz-ed-radius-xs); }
         .or-color:disabled { opacity: 0.4; cursor: not-allowed; }
-        .or-clear {
-            flex-shrink: 0; border: none; background: none; cursor: pointer;
-            font-size: 15px; color: var(--feezal-color,#999); padding: 0 var(--fz-ed-space-0);
-            opacity: 0; transition: opacity 0.1s, color 0.1s;
-            align-self: flex-end; height: 26px; line-height: 26px;
-        }
         .or-row:hover .or-clear, .or-clear.or-active { opacity: 0.5; }
         .or-clear.or-active:hover { opacity: 1; color: #c00; }
 
@@ -222,13 +220,6 @@ class FeezalSidebarThemes extends LitElement {
         .save-theme-row sl-input { flex: 1; }
         .save-theme-row sl-input::part(base) { background: var(--feezal-bg,#fff); border-color: var(--feezal-border,#ccc); }
         .save-theme-row sl-input::part(input) { background: var(--feezal-bg,#fff); color: var(--sl-input-color,#333); font-size: var(--fz-ed-font-sm); }
-        .save-theme-btn {
-            flex-shrink: 0; border: 1px solid var(--feezal-border,#ccc); background: var(--feezal-bg,#fff);
-            color: var(--feezal-color,#333); cursor: pointer; border-radius: var(--fz-ed-radius-sm);
-            font-size: var(--fz-ed-font-xs); padding: 3px var(--fz-ed-space-2); height: 28px; white-space: nowrap; align-self: flex-end;
-        }
-        .save-theme-btn:hover { border-color: rgba(250,120,0,0.6); color: rgba(250,120,0,0.9); }
-        .new-class-btn:hover { border-color: rgba(250,120,0,0.6); color: rgba(250,120,0,0.9); }
 
         /* ── Classes editor panel ────────────────────────────── */
         .classes-body { padding: var(--fz-ed-space-3); }
@@ -242,19 +233,11 @@ class FeezalSidebarThemes extends LitElement {
             padding: 1px var(--fz-ed-space-1); background: var(--feezal-bg,#fff); color: var(--feezal-color,#333);
             outline: none; box-shadow: 0 0 0 2px rgba(250,120,0,0.15);
         }
-        .class-card-del { border: none; background: none; cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color,#999); padding: 0 var(--fz-ed-space-0); }
-        .class-card-del:hover { color: #c00; }
         .class-props-list { padding: var(--fz-ed-space-1) var(--fz-ed-space-2) var(--fz-ed-space-0); }
         .prop-row { display: flex; gap: 3px; margin-bottom: 3px; align-items: center; }
         .prop-key, .prop-val { font-size: var(--fz-ed-font-xs); padding: 3px 5px; border: 1px solid var(--feezal-border,#ccc); border-radius: var(--fz-ed-radius-sm); background: var(--feezal-bg,#fff); color: var(--feezal-color,#333); font-family: monospace; box-sizing: border-box; }
         .prop-key { flex: 0 0 130px; }
         .prop-val { flex: 1; min-width: 0; }
-        .prop-del { flex-shrink: 0; border: none; background: none; cursor: pointer; font-size: var(--fz-ed-font-md); color: var(--feezal-color,#aaa); padding: 0 var(--fz-ed-space-0); }
-        .prop-del:hover { color: #c00; }
-        .class-card-toggle {
-            flex-shrink: 0; border: none; background: none; cursor: pointer;
-            font-size: 10px; color: var(--feezal-color,#888); padding: 0 var(--fz-ed-space-0); line-height: 1;
-        }
         .class-card.collapsed .class-card-hdr { border-bottom: none; }
         .class-props-foot { padding: var(--fz-ed-space-0) var(--fz-ed-space-2) 6px; }
         .add-prop-input-wrap { position: relative; }
@@ -296,9 +279,7 @@ class FeezalSidebarThemes extends LitElement {
             background: var(--sl-color-primary-600, #0284c7); color: #fff;
         }
         .new-class-wrap { margin-top: var(--fz-ed-space-1); }
-        .new-class-btn { font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) 10px; border: 1px dashed var(--feezal-border,#ccc); background: none; cursor: pointer; border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color,#666); }
-        .new-class-btn:hover { border-color: rgba(250,120,0,0.6); color: rgba(250,120,0,0.9); }
-    `;
+    `];
 
     constructor() {
         super();
@@ -925,9 +906,9 @@ class FeezalSidebarThemes extends LitElement {
                                         .value="${this._toColorHex(value || placeholder)}"
                                         ?disabled="${isDefault}"
                                         @input="${e => this._setOverride(varName, e.target.value)}">
-                                    <button class="or-clear${value ? ' or-active' : ''}"
+                                    <button class="fz-btn icon small or-clear${value ? ' or-active' : ''}"
                                         title="Clear override"
-                                        @click="${() => this._clearOverride(varName)}">×</button>
+                                        @click="${() => this._clearOverride(varName)}"><span class="material-icons">close</span></button>
                                 </div>`;
                         })}
                         ${activeCount > 0 ? html`
@@ -944,14 +925,14 @@ class FeezalSidebarThemes extends LitElement {
                                                 if (e.key === 'Escape') this._saveThemeOpen = false;
                                             }}">
                                         </sl-input>
-                                        <button class="save-theme-btn"
+                                        <button class="fz-btn small save-theme-btn"
                                             ?disabled="${!this._saveThemeName.trim()}"
                                             @click="${() => this._saveUserTheme()}">Save</button>
-                                        <button class="save-theme-btn"
-                                            @click="${() => this._saveThemeOpen = false}">✕</button>
+                                        <button class="fz-btn icon small save-theme-btn" title="Cancel"
+                                            @click="${() => this._saveThemeOpen = false}"><span class="material-icons">close</span></button>
                                     </div>
                                 ` : html`
-                                    <button class="save-theme-btn"
+                                    <button class="fz-btn small save-theme-btn"
                                         @click="${() => this._saveThemeOpen = true}">Save as theme…</button>
                                 `}
                             </div>
@@ -975,13 +956,13 @@ class FeezalSidebarThemes extends LitElement {
                                             }}"
                                             @blur="${e => this._commitRenameClass(name, e.target.value)}">
                                     ` : html`
-                                        <button class="class-card-toggle"
-                                            @click="${() => this._toggleCollapse(name)}">${this._collapsedClasses.has(name) ? '\u25b6' : '\u25be'}</button>
+                                        <button title="Expand or collapse" class="fz-btn icon small class-card-toggle"
+                                            @click="${() => this._toggleCollapse(name)}"><span class="material-icons">${this._collapsedClasses.has(name) ? 'chevron_right' : 'expand_more'}</span></button>
                                         <span class="class-card-name" title="Click to rename"
                                             @click="${() => this._startRenameClass(name)}">${name}</span>
                                     `}
-                                    <button class="class-card-del" title="Delete class"
-                                        @click="${() => this._deleteClass(name)}">×</button>
+                                    <button class="fz-btn icon small danger class-card-del" title="Delete class"
+                                        @click="${() => this._deleteClass(name)}"><span class="material-icons">close</span></button>
                                 </div>
                                 ${!this._collapsedClasses.has(name) ? html`
                                     <div class="class-props-list">
@@ -994,7 +975,7 @@ class FeezalSidebarThemes extends LitElement {
                                                     @input="${e => this._onValInput(name, k, e)}"
                                                     @keydown="${e => this._onValKeydown(name, k, e)}"
                                                     @blur="${e => { setTimeout(() => { if (this._valAutoState?.cls === name && this._valAutoState?.key === k) this._valAutoState = null; }, 150); this._setPropVal(name, k, e.target.value); }}">
-                                                <button class="prop-del" @click="${() => this._deleteProp(name, k)}">×</button>
+                                                <button title="Remove property" class="fz-btn icon small danger prop-del" @click="${() => this._deleteProp(name, k)}"><span class="material-icons">close</span></button>
                                             </div>`)}
                                     </div>
                                     <div class="class-props-foot">
@@ -1019,7 +1000,7 @@ class FeezalSidebarThemes extends LitElement {
                                 ` : ''}
                             </div>`)}
                         <div class="new-class-wrap">
-                            <button class="new-class-btn" @click="${() => this._addClass()}">+ New class</button>
+                            <button class="fz-btn small new-class-btn" @click="${() => this._addClass()}"><span class="material-icons">add</span>New class</button>
                         </div>
                     </div>
                 </sl-tab-panel>

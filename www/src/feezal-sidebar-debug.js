@@ -1,6 +1,7 @@
 /* global feezal */
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import {repeat} from 'lit/directives/repeat.js';
 
 /**
@@ -56,7 +57,7 @@ class FeezalSidebarDebug extends LitElement {
         _testPayload: {state: true},
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host { display: block; font-size: 12.5px; }
         .empty { padding: 18px 10px; opacity: 0.6; text-align: center; line-height: 1.5; }
         h4 {
@@ -90,18 +91,8 @@ class FeezalSidebarDebug extends LitElement {
             border: 1px solid var(--feezal-border, #ccc);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #222);
         }
-        .test button {
-            font: inherit; font-size: var(--fz-ed-font-sm); font-weight: 600; cursor: pointer;
-            padding: var(--fz-ed-space-1) 11px; border-radius: var(--fz-ed-radius-sm);
-            border: 1px solid var(--feezal-border, #ccc);
-            background: transparent; color: inherit;
-        }
-        .test button:hover:not(:disabled) {
-            background: var(--feezal-btn-hover, rgba(127, 127, 127, 0.14));
-        }
-        .test button:disabled { opacity: 0.4; cursor: default; }
         .note { padding: var(--fz-ed-space-1) 10px 10px; font-size: var(--fz-ed-font-xs); opacity: 0.55; line-height: 1.4; }
-    `;
+    `];
 
     constructor() {
         super();
@@ -231,7 +222,7 @@ class FeezalSidebarDebug extends LitElement {
                         .value="${this._testPayload}"
                         @input="${e => { this._testPayload = e.target.value; }}"
                         @keydown="${e => { if (e.key === 'Enter') this._publishTest(p.topic); }}">
-                    <button ?disabled="${!feezal.connection?.connected}"
+                    <button class="fz-btn small" ?disabled="${!feezal.connection?.connected}"
                         @click="${() => this._publishTest(p.topic)}">Publish</button>
                 </div>`)
                 : html`<div class="note">This ${el.tagName === 'FEEZAL-VIEW' ? 'view' : 'element'} publishes nothing.</div>`}

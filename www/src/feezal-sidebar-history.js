@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 
 import '@shoelace-style/shoelace/dist/components/button/button.js';
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
@@ -37,7 +38,7 @@ class FeezalSidebarHistory extends LitElement {
 
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host {
             display: flex; flex-direction: column; height: 100%;
             background: var(--feezal-bg, #fff); box-sizing: border-box; overflow: hidden;
@@ -63,13 +64,6 @@ class FeezalSidebarHistory extends LitElement {
             flex-shrink: 0;
         }
         .hdr-title { flex: 1; font-weight: 600; font-size: var(--fz-ed-font-lg); }
-        .hdr-btn {
-            background: none; border: none; cursor: pointer; padding: var(--fz-ed-space-1);
-            border-radius: var(--fz-ed-radius-sm); color: var(--feezal-color, #555);
-            display: flex; align-items: center;
-        }
-        .hdr-btn:hover { background: rgba(0,0,0,0.07); }
-        .hdr-btn .material-icons { font-size: 18px; }
 
         /* ── Scrollable body ─────────────────────────────────────────── */
         .body { flex: 1; overflow-y: auto; }
@@ -122,17 +116,6 @@ class FeezalSidebarHistory extends LitElement {
 
         .entry-actions { display: flex; align-items: center; gap: var(--fz-ed-space-0); flex-shrink: 0; }
 
-        .act-btn {
-            background: none; border: none; cursor: pointer;
-            padding: 3px 5px; border-radius: var(--fz-ed-radius-sm);
-            color: var(--feezal-color, #555); font-size: var(--fz-ed-font-xs);
-            white-space: nowrap;
-            display: flex; align-items: center; gap: 3px;
-        }
-        .act-btn:hover { background: rgba(0,0,0,0.07); }
-        .act-btn .material-icons { font-size: 15px; }
-        .act-btn:disabled { opacity: 0.35; cursor: default; }
-
         /* ── sl-dialog dark mode ─────────────────────────────────────── */
         :host-context(.dark) sl-dialog {
             --sl-panel-background-color: #2e2e2e;
@@ -142,7 +125,7 @@ class FeezalSidebarHistory extends LitElement {
             --sl-color-neutral-900: rgba(255,255,255,0.9);
             --sl-color-neutral-1000: rgba(255,255,255,0.95);
         }
-    `;
+    `];
 
     constructor() {
         super();
@@ -219,7 +202,7 @@ class FeezalSidebarHistory extends LitElement {
         return html`
             <div class="hdr">
                 <span class="hdr-title">Version history</span>
-                <button class="hdr-btn" title="Refresh" @click="${this._load}">
+                <button class="fz-btn icon small hdr-btn" title="Refresh" @click="${this._load}">
                     <span class="material-icons">refresh</span>
                 </button>
             </div>
@@ -284,13 +267,13 @@ class FeezalSidebarHistory extends LitElement {
                 </div>
                 <div class="entry-actions">
                     ${!isFirst ? html`
-                        <button class="act-btn" title="Restore this version"
+                        <button class="fz-btn icon small act-btn" title="Restore this version"
                             ?disabled="${isBusy}"
                             @click="${() => this._askRestore(entry.sha, label)}">
                             <span class="material-icons">undo</span>
                         </button>
                     ` : ''}
-                    <button class="act-btn" title="Open preview in new tab"
+                    <button class="fz-btn icon small act-btn" title="Open preview in new tab"
                         ?disabled="${isBusy}"
                         @click="${() => this._preview(entry.sha)}">
                         <span class="material-icons">open_in_new</span>

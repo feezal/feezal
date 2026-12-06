@@ -1,6 +1,7 @@
 /* global feezal */
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {feezalButtons} from './feezal-editor-buttons.js';
 import {unsafeHTML} from 'lit/directives/unsafe-html.js';
 import {marked} from 'marked';
 import DOMPurify from 'dompurify';
@@ -64,7 +65,18 @@ class FeezalAiChat extends LitElement {
         _activity:        {state: true},
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
+        /* Buttons take their look from the shared sheet; here only where they sit. */
+        .chip { max-width: 160px; }
+        .chip.file {
+            display: inline-flex; align-items: center; gap: var(--fz-ed-space-1);
+            height: var(--fz-ed-control-sm); box-sizing: border-box;
+            border: var(--fz-ed-border); border-radius: var(--fz-ed-radius-full);
+            padding: 0 var(--fz-ed-space-0) 0 var(--fz-ed-space-2);
+            font-size: var(--fz-ed-font-sm); color: var(--fz-ed-color-text);
+        }
+        .chip.file .material-icons { font-size: var(--fz-ed-icon-sm); opacity: .7; }
+
         :host {
             display: flex;
             flex-direction: column;
@@ -102,14 +114,6 @@ class FeezalAiChat extends LitElement {
             border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm);
             padding: var(--fz-ed-space-0) var(--fz-ed-space-1); font-size: var(--fz-ed-font-xs);
         }
-        .hbtn {
-            display: inline-flex; align-items: center; justify-content: center;
-            width: 26px; height: 26px; border: none; border-radius: var(--fz-ed-radius-sm);
-            background: transparent; color: inherit; cursor: pointer;
-        }
-        .hbtn:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.07)); }
-        .hbtn.active { background: var(--feezal-btn-hover, rgba(0,0,0,0.12)); }
-        .hbtn .material-icons { font-size: 18px; }
 
         .history-list { display: flex; flex-direction: column; gap: var(--fz-ed-space-0); }
         .history-item {
@@ -169,15 +173,6 @@ class FeezalAiChat extends LitElement {
             border-radius: var(--fz-ed-radius-md); padding: var(--fz-ed-space-2); }
         .card summary { cursor: pointer; color: var(--sl-color-neutral-600, #777); font-size: var(--fz-ed-font-sm); }
 
-        .btn {
-            border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff);
-            color: var(--feezal-color, #333); border-radius: var(--fz-ed-radius-md); padding: 5px var(--fz-ed-space-3);
-            font-size: var(--fz-ed-font-sm); cursor: pointer; font: inherit;
-        }
-        .btn:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.06)); }
-        .btn.primary { background: var(--sl-color-primary-600, #0284c7); border-color: var(--sl-color-primary-600, #0284c7); color: #fff; }
-        .btn.primary:hover { filter: brightness(1.05); }
-
         .error-banner {
             margin: 0 var(--fz-ed-space-3); padding: var(--fz-ed-space-2) 10px; border-radius: var(--fz-ed-radius-md);
             background: color-mix(in srgb, var(--sl-color-danger-600, #d32f2f) 12%, transparent);
@@ -187,19 +182,8 @@ class FeezalAiChat extends LitElement {
         .composer { border-top: 1px solid var(--feezal-border, #e4e4e7); padding: var(--fz-ed-space-2); }
         .composer.dragover { outline: 2px dashed var(--sl-color-primary-600, #0284c7); outline-offset: -4px; }
         .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
-        .chip {
-            display: inline-flex; align-items: center; gap: 3px; max-width: 160px;
-            border: 1px solid var(--feezal-border, #ccc); background: var(--feezal-bg, #fff);
-            color: var(--feezal-color, #444); border-radius: var(--fz-ed-radius-lg); padding: var(--fz-ed-space-0) var(--fz-ed-space-2);
-            font: inherit; font-size: var(--fz-ed-font-xs); cursor: pointer;
-        }
-        .chip .material-icons { font-size: 13px; opacity: .7; }
-        .chip.on { background: color-mix(in srgb, var(--sl-color-primary-600, #0284c7) 14%, transparent);
-            border-color: var(--sl-color-primary-600, #0284c7); color: var(--sl-color-primary-700, #0369a1); }
         .chip.file { cursor: default; }
         .chip .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .chip .chip-x { border: none; background: none; cursor: pointer; color: inherit; font-size: var(--fz-ed-font-lg); line-height: 1; padding: 0 0 0 var(--fz-ed-space-0); }
-        .chip.add { font-size: var(--fz-ed-font-lg); line-height: 1; padding: var(--fz-ed-space-0) 9px; color: var(--sl-color-neutral-600, #777); }
         .target-row {
             display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
             font-size: var(--fz-ed-font-xs); color: var(--sl-color-neutral-600, #777);
@@ -219,13 +203,6 @@ class FeezalAiChat extends LitElement {
             background: transparent; color: var(--feezal-color, #333);
             min-height: 4.2em; max-height: 160px; line-height: 1.4;
         }
-        .send {
-            flex: 0 0 auto; width: 30px; height: 30px; border: none; border-radius: 50%;
-            background: var(--sl-color-primary-600, #0284c7); color: #fff; cursor: pointer;
-            display: inline-flex; align-items: center; justify-content: center;
-        }
-        .send:disabled { opacity: .4; cursor: default; }
-        .send .material-icons { font-size: 18px; }
         .hint { color: var(--sl-color-neutral-600, #888); font-size: 10px; margin: var(--fz-ed-space-1) var(--fz-ed-space-0) 0; }
 
         .toast {
@@ -285,13 +262,12 @@ class FeezalAiChat extends LitElement {
 
         .chip.agent { gap: 3px; }
         .chip.agent input { margin: 0; width: 12px; height: 12px; accent-color: var(--sl-color-primary-600, #0284c7); }
-        .chip.agent.on { background: rgba(2,132,199,0.14); border-color: rgba(2,132,199,0.4); }
 
         @media (prefers-reduced-motion: reduce) {
             .composer .box.busy { animation: none; }
             .shimmer { animation: none; color: var(--sl-color-primary-600, #0284c7); }
         }
-    `;
+    `];
 
     constructor() {
         super();
@@ -849,10 +825,10 @@ class FeezalAiChat extends LitElement {
                         ? this._models.map(m => html`<option value="${m}" ?selected="${m === this._selectedModel}">${m}</option>`)
                         : html`<option>${this._selectedModel || 'no models'}</option>`}
                 </select>
-                <button class="hbtn ${this._historyOpen ? 'active' : ''}" title="History" @click="${this._toggleHistory}">
+                <button class="fz-btn icon small hbtn ${this._historyOpen ? 'on active' : ''}" title="History" @click="${this._toggleHistory}">
                     <span class="material-icons">history</span>
                 </button>
-                <button class="hbtn" title="New conversation" @click="${this._newConversation}">
+                <button class="fz-btn icon small hbtn" title="New conversation" @click="${this._newConversation}">
                     <span class="material-icons">add</span>
                 </button>
             </header>
@@ -890,7 +866,7 @@ class FeezalAiChat extends LitElement {
                         </select>
                     </div>` : ''}
                 <div class="chips">
-                    <button class="chip ${this._includeView ? 'on' : ''}" title="Include the current view in context"
+                    <button class="fz-btn small pill chip ${this._includeView ? 'on' : ''}" title="Include the current view in context"
                         @click="${() => { this._includeView = !this._includeView; }}">
                         <span class="material-icons">dashboard</span> view
                     </button>
@@ -898,16 +874,16 @@ class FeezalAiChat extends LitElement {
                         <span class="chip file" title="${f.name}">
                             <span class="material-icons">description</span>
                             <span class="chip-name">${f.name}</span>
-                            <button class="chip-x" title="Remove" @click="${() => this._removeFile(i)}">×</button>
+                            <button class="fz-btn icon small chip-x" title="Remove" @click="${() => this._removeFile(i)}"><span class="material-icons">close</span></button>
                         </span>`)}
-                    <button class="chip agent ${this._agentMode ? 'on' : ''}"
+                    <button class="fz-btn small pill chip agent ${this._agentMode ? 'on' : ''}"
                         title="Agent mode — let the assistant search topics, peek payloads and look up discovered devices"
                         @click="${this._toggleAgent}">
                         <input type="checkbox" .checked="${this._agentMode}" tabindex="-1"
                             @click="${e => e.preventDefault()}">
                         agent
                     </button>
-                    <button class="chip add" title="Add files to context" @click="${this._openFilePicker}">+</button>
+                    <button class="fz-btn icon small chip add" title="Add files to context" @click="${this._openFilePicker}"><span class="material-icons">add</span></button>
                     <input id="file-input" type="file" multiple hidden @change="${this._onFilePick}">
                 </div>
                 <div class="box ${this._streaming ? 'busy' : ''}">
@@ -917,8 +893,8 @@ class FeezalAiChat extends LitElement {
                         @keydown="${this._onKeydown}"
                         ?disabled="${this._streaming}"></textarea>
                     ${this._streaming
-                        ? html`<button class="send" title="Stop" @click="${this._stop}"><span class="material-icons">stop</span></button>`
-                        : html`<button class="send" title="Send" ?disabled="${!this._input.trim()}" @click="${this._send}"><span class="material-icons">arrow_upward</span></button>`}
+                        ? html`<button class="fz-btn icon primary pill send" title="Stop" @click="${this._stop}"><span class="material-icons">stop</span></button>`
+                        : html`<button class="fz-btn icon primary pill send" title="Send" ?disabled="${!this._input.trim()}" @click="${this._send}"><span class="material-icons">arrow_upward</span></button>`}
                 </div>
                 <div class="hint">Enter to send · Shift+Enter for newline${this._streaming ? '' : ' · ' + this._sizeEstimate()}${this._agentMode ? ' · agent on' : ''}${this._autoApply ? ' · auto-apply on' : ''}</div>
             </div>
@@ -953,7 +929,7 @@ class FeezalAiChat extends LitElement {
                             @click="${() => this._loadConversation(c.id)}">
                             <span class="material-icons" style="font-size:16px;opacity:.55">chat_bubble_outline</span>
                             <span class="history-title">${c.title || '(untitled)'}</span>
-                            <button class="hbtn" title="Delete" @click="${e => this._deleteConversation(c.id, e)}">
+                            <button class="fz-btn icon small hbtn" title="Delete" @click="${e => this._deleteConversation(c.id, e)}">
                                 <span class="material-icons">delete</span>
                             </button>
                         </div>`)}
@@ -967,7 +943,7 @@ class FeezalAiChat extends LitElement {
                     <div class="card-title"><span class="material-icons">error</span> Can't apply</div>
                     <div>${this._applyError}</div>
                     <div class="actions" style="margin-top:8px">
-                        <button class="btn" @click="${this._discard}">Dismiss</button>
+                        <button class="fz-btn small btn" @click="${this._discard}">Dismiss</button>
                     </div>
                     ${this._pendingApply ? html`
                         <details class="raw"><summary>View as HTML</summary>
@@ -980,9 +956,9 @@ class FeezalAiChat extends LitElement {
             <div class="card">
                 <div class="card-title"><span class="material-icons">${this._pendingApply.newView ? 'add_box' : 'auto_fix_high'}</span> ${this._pendingApply.newView ? `Create new view “${this._pendingApply.newView}”?` : 'Changing the current view…'}</div>
                 <div class="actions">
-                    <button class="btn primary" @click="${this._accept}">Accept</button>
-                    <button class="btn" @click="${this._discard}">Discard</button>
-                    <button class="btn" @click="${this._alwaysAccept}" title="Apply this and future changes automatically this session">Always accept</button>
+                    <button class="fz-btn small primary btn" @click="${this._accept}">Accept</button>
+                    <button class="fz-btn small btn" @click="${this._discard}">Discard</button>
+                    <button class="fz-btn small btn" @click="${this._alwaysAccept}" title="Apply this and future changes automatically this session">Always accept</button>
                 </div>
                 <details class="raw"><summary>View as HTML</summary>
                     <pre>${this._pendingApply.html}</pre>

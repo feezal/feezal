@@ -1,5 +1,10 @@
-import './feezal-editor-tokens.js';
 import {LitElement, html, css, render, nothing} from 'lit';
+import './feezal-editor-tokens.js';
+import {feezalButtons} from './feezal-editor-buttons.js';
+
+// The dropdown is rendered into <body> (above every stacking context), outside
+// any shadow root — it carries the shared button sheet in a <style> of its own.
+const BUTTON_CSS = feezalButtons.cssText;
 
 // A14: sites live under <dataDir>/sites/, so they no longer collide with system
 // dirs — a site name only has to be a safe single path segment (mirrors the
@@ -34,37 +39,16 @@ class FeezalSiteManager extends LitElement {
         _busy:          {state: true}
     };
 
-    static styles = css`
+    static styles = [feezalButtons, css`
         :host {
             display: flex;
             align-items: center;
         }
 
-        /* Trigger button — split-button style matching #btn-deploy-wrap */
-        .trigger {
-            display: flex; align-items: center; gap: 5px;
-            height: 32px; margin: auto 6px; margin-top: 4.5px; padding: 0 0 0 10px;
-            background: #555; border: none; border-radius: var(--fz-ed-radius-sm);
-            cursor: pointer; color: white;
-            font-size: var(--fz-ed-font-md); font-weight: 600; max-width: 200px;
-            box-sizing: border-box;
-        }
-        .trigger:hover { background: #666; }
+        /* The site switcher: a default button with the site's name and a caret. */
+        .trigger { margin: 0 var(--fz-ed-space-2); max-width: 200px; }
         .trigger .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .trigger .arrow {
-            height: 100%; width: 26px; flex-shrink: 0;
-            border-left: 1px solid rgba(255,255,255,0.22);
-            margin-left: var(--fz-ed-space-1);
-            display: flex; align-items: center; justify-content: center;
-            font-family: 'Material Icons'; font-size: 20px; line-height: 1;
-            font-weight: normal; font-style: normal;
-            -webkit-font-smoothing: antialiased;
-        }
-        .trigger .t-icon {
-            font-family: 'Material Icons'; font-size: 17px; line-height: 1;
-            display: inline-block; white-space: nowrap; -webkit-font-smoothing: antialiased;
-            opacity: 0.8; flex-shrink: 0;
-        }
+        .trigger .arrow { margin-right: calc(-1 * var(--fz-ed-space-1)); }
 
         /* Dropdown (position:fixed, positioned by JS) */
         .dropdown {
@@ -102,15 +86,6 @@ class FeezalSiteManager extends LitElement {
         }
         .site-name-link:hover { background: #f5f5f5; }
         .row-actions { display: flex; gap: var(--fz-ed-space-0); flex-shrink: 0; }
-        .row-btn {
-            background: none; border: none; cursor: pointer;
-            font-size: var(--fz-ed-font-lg); padding: var(--fz-ed-space-0) 5px; border-radius: var(--fz-ed-radius-sm);
-            color: #555; display: flex; align-items: center; justify-content: center;
-        }
-        .row-btn:hover { background: #f0f0f0; }
-        .row-btn.danger { color: #c62828; }
-        .row-btn.danger:hover { background: #ffebee; }
-        .row-btn:disabled { opacity: 0.4; cursor: default; }
         .rename-input {
             flex: 1; border: 1px solid #aaa; border-radius: var(--fz-ed-radius-sm);
             padding: 3px 6px; font-size: var(--fz-ed-font-md); outline: none;
@@ -121,14 +96,10 @@ class FeezalSiteManager extends LitElement {
         .footer {
             padding: var(--fz-ed-space-2); border-top: 1px solid #eee;
         }
-        .add-btn {
-            width: 100%; background: none; border: 1px dashed #aaa; border-radius: var(--fz-ed-radius-sm);
-            padding: 6px; font-size: var(--fz-ed-font-md); cursor: pointer; color: #555;
-        }
-        .add-btn:hover { background: #f5f5f5; border-color: rgba(250,120,0,0.6); }
 
         /* New-site dialog */
         dialog {
+            background: var(--fz-ed-color-surface); color: var(--fz-ed-color-text);
             border: none; border-radius: var(--fz-ed-radius-lg); padding: 0;
             box-shadow: 0 8px 32px rgba(0,0,0,0.25); min-width: 320px; max-width: 400px;
         }
@@ -136,23 +107,17 @@ class FeezalSiteManager extends LitElement {
         .dialog-inner { padding: var(--fz-ed-space-5); }
         .dialog-title { font-size: 15px; font-weight: 600; margin-bottom: var(--fz-ed-space-4); }
         .dialog-field { margin-bottom: var(--fz-ed-space-3); }
-        .dialog-field label { display: block; font-size: var(--fz-ed-font-sm); color: #555; margin-bottom: var(--fz-ed-space-1); }
+        .dialog-field label { display: block; font-size: var(--fz-ed-font-sm); color: var(--fz-ed-color-text-muted); margin-bottom: var(--fz-ed-space-1); }
         .dialog-field input, .dialog-field select {
             width: 100%; box-sizing: border-box;
-            border: 1px solid #ccc; border-radius: var(--fz-ed-radius-sm);
+            background: var(--fz-ed-color-surface); color: var(--fz-ed-color-text);
+            border: 1px solid var(--fz-ed-color-border-strong); border-radius: var(--fz-ed-radius-sm);
             padding: 6px var(--fz-ed-space-2); font-size: var(--fz-ed-font-md); outline: none;
         }
         .dialog-field input:focus { border-color: rgba(250,120,0,0.8); }
         .dialog-error { color: #c62828; font-size: var(--fz-ed-font-sm); min-height: 16px; margin-bottom: var(--fz-ed-space-2); }
         .dialog-btns { display: flex; gap: var(--fz-ed-space-2); justify-content: flex-end; }
-        .dialog-btns button {
-            padding: 7px var(--fz-ed-space-4); border: none; border-radius: var(--fz-ed-radius-sm);
-            cursor: pointer; font-size: var(--fz-ed-font-md);
-        }
-        .btn-cancel { background: #eee; color: #333; }
-        .btn-primary { background: rgba(250,120,0,0.85); color: white; font-weight: 600; }
-        .btn-primary:disabled { opacity: 0.6; cursor: default; }
-    `;
+    `];
 
     constructor() {
         super();
@@ -395,6 +360,7 @@ class FeezalSiteManager extends LitElement {
         const current  = feezal.siteName;
         const filtered = this._filteredSites();
         return html`
+            <style>${BUTTON_CSS}</style>
             <style>
                 .fsm-dropdown {
                     position: fixed;
@@ -426,16 +392,6 @@ class FeezalSiteManager extends LitElement {
                 }
                 .fsm-name-link:hover { background: #f5f5f5; }
                 .fsm-row-actions { display: flex; gap: var(--fz-ed-space-0); flex-shrink: 0; }
-                .fsm-row-btn {
-                    background: none; border: none; cursor: pointer;
-                    font-size: var(--fz-ed-font-lg); padding: var(--fz-ed-space-0) 5px; border-radius: var(--fz-ed-radius-sm);
-                    color: #555; display: flex; align-items: center; justify-content: center;
-                    font-family: inherit;
-                }
-                .fsm-row-btn:hover { background: #f0f0f0; }
-                .fsm-row-btn.danger { color: #c62828; }
-                .fsm-row-btn.danger:hover { background: #ffebee; }
-                .fsm-row-btn:disabled { opacity: 0.4; cursor: default; }
                 .fsm-rename-input {
                     flex: 1; border: 1px solid #aaa; border-radius: var(--fz-ed-radius-sm);
                     padding: 3px 6px; font-size: var(--fz-ed-font-md); outline: none; font-family: inherit;
@@ -444,29 +400,18 @@ class FeezalSiteManager extends LitElement {
                 .fsm-confirm-text { flex: 1; font-size: var(--fz-ed-font-sm); color: #c62828; }
                 .fsm-empty-msg { padding: 10px var(--fz-ed-space-3); font-size: var(--fz-ed-font-sm); color: #999; }
                 .fsm-footer { padding: var(--fz-ed-space-2); border-top: 1px solid #eee; }
-                .fsm-add-btn {
-                    width: 100%; background: none; border: 1px dashed #aaa; border-radius: var(--fz-ed-radius-sm);
-                    padding: 6px; font-size: var(--fz-ed-font-md); cursor: pointer; color: #555; font-family: inherit;
-                }
-                .fsm-add-btn:hover { background: #f5f5f5; border-color: rgba(250,120,0,0.6); }
                 /* ── Dark mode ──────────────────────────────────────────── */
                 .fsm-dropdown.dark { background: #252525; color: rgba(255,255,255,0.85); border-color: #3d3d3d; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
                 .fsm-dropdown.dark .fsm-filter-row { border-bottom-color: #3d3d3d; }
                 .fsm-dropdown.dark .fsm-filter-input { background: #1e1e1e; border-color: #444; color: rgba(255,255,255,0.85); }
                 .fsm-dropdown.dark .fsm-name-link:hover { background: #3a3a3a; }
-                .fsm-dropdown.dark .fsm-row-btn { color: rgba(255,255,255,0.6); }
-                .fsm-dropdown.dark .fsm-row-btn:hover { background: #3a3a3a; }
-                .fsm-dropdown.dark .fsm-row-btn.danger { color: #ef9a9a; }
-                .fsm-dropdown.dark .fsm-row-btn.danger:hover { background: #2a1515; }
                 .fsm-dropdown.dark .fsm-rename-input { background: #1e1e1e; border-color: #444; color: rgba(255,255,255,0.85); }
                 .fsm-dropdown.dark .fsm-confirm-text { color: #ef9a9a; }
                 .fsm-dropdown.dark .fsm-site-row.confirm { background: #2a1515; }
                 .fsm-dropdown.dark .fsm-empty-msg { color: rgba(255,255,255,0.4); }
                 .fsm-dropdown.dark .fsm-footer { border-top-color: #3d3d3d; }
-                .fsm-dropdown.dark .fsm-add-btn { border-color: #555; color: rgba(255,255,255,0.55); }
-                .fsm-dropdown.dark .fsm-add-btn:hover { background: #3a3a3a; border-color: rgba(250,120,0,0.6); }
             </style>
-            <div class="fsm-dropdown${this.darkMode ? ' dark' : ''}" style="top:${this._dropY}px;left:${this._dropX}px">
+            <div class="fsm-dropdown${this.darkMode ? ' dark fz-ed-dark' : ''}" style="top:${this._dropY}px;left:${this._dropX}px">
                 <div class="fsm-filter-row">
                     <input class="fsm-filter-input" placeholder="Filter sites…"
                         .value="${this._filter}"
@@ -480,7 +425,7 @@ class FeezalSiteManager extends LitElement {
                         : nothing}
                 </ul>
                 <div class="fsm-footer">
-                    <button class="fsm-add-btn" @click="${this._openNewDialog}">+ New site</button>
+                    <button class="fz-btn small block fsm-add-btn" @click="${this._openNewDialog}"><span class="material-icons">add</span>New site</button>
                 </div>
             </div>`;
     }
@@ -493,10 +438,10 @@ class FeezalSiteManager extends LitElement {
                         @input="${e => { this._renameValue = e.target.value; }}"
                         @keydown="${this._onRenameKeydown}">
                     <div class="fsm-row-actions">
-                        <button class="fsm-row-btn" title="Save rename"
-                            @click="${this._confirmRename}">&#10003;</button>
-                        <button class="fsm-row-btn" title="Cancel"
-                            @click="${this._cancelRename}">&#10007;</button>
+                        <button class="fz-btn icon small fsm-row-btn" title="Save rename"
+                            @click="${this._confirmRename}"><span class="material-icons">check</span></button>
+                        <button class="fz-btn icon small fsm-row-btn" title="Cancel"
+                            @click="${this._cancelRename}"><span class="material-icons">close</span></button>
                     </div>
                 </li>`;
         }
@@ -506,9 +451,9 @@ class FeezalSiteManager extends LitElement {
                 <li class="fsm-site-row confirm">
                     <span class="fsm-confirm-text">Delete &ldquo;${name}&rdquo;?</span>
                     <div class="fsm-row-actions">
-                        <button class="fsm-row-btn danger" ?disabled="${this._busy}"
+                        <button class="fz-btn small danger fsm-row-btn" ?disabled="${this._busy}"
                             @click="${() => this._deleteSite(name)}">Delete</button>
-                        <button class="fsm-row-btn"
+                        <button class="fz-btn small fsm-row-btn"
                             @click="${() => { this._confirmDelete = null; }}">Cancel</button>
                     </div>
                 </li>`;
@@ -519,12 +464,12 @@ class FeezalSiteManager extends LitElement {
                 <span class="fsm-name-link"
                     @click="${() => this._switchSite(name)}">${name}</span>
                 <div class="fsm-row-actions">
-                    <button class="fsm-row-btn" title="Rename"
-                        @click="${() => this._startRename(name)}">&#9998;</button>
-                    <button class="fsm-row-btn" title="Duplicate"
-                        @click="${() => this._duplicateSite(name)}">&#10066;</button>
-                    <button class="fsm-row-btn danger" title="Delete"
-                        @click="${() => { this._confirmDelete = name; this._renaming = null; }}">&#10005;</button>
+                    <button class="fz-btn icon small fsm-row-btn" title="Rename"
+                        @click="${() => this._startRename(name)}"><span class="material-icons">edit</span></button>
+                    <button class="fz-btn icon small fsm-row-btn" title="Duplicate"
+                        @click="${() => this._duplicateSite(name)}"><span class="material-icons">content_copy</span></button>
+                    <button class="fz-btn icon small danger fsm-row-btn" title="Delete"
+                        @click="${() => { this._confirmDelete = name; this._renaming = null; }}"><span class="material-icons">delete</span></button>
                 </div>
             </li>`;
     }
@@ -533,10 +478,10 @@ class FeezalSiteManager extends LitElement {
         const current  = feezal.siteName;
 
         return html`
-            <button class="trigger" @click="${this._toggle}" title="Switch site">
-                <span class="t-icon">language</span>
+            <button class="fz-btn trigger ${this._open ? 'on' : ''}" @click="${this._toggle}" title="Switch site">
+                <span class="material-icons t-icon">language</span>
                 <span class="name">${current}</span>
-                <span class="arrow">${this._open ? 'arrow_drop_up' : 'arrow_drop_down'}</span>
+                <span class="material-icons arrow">${this._open ? 'arrow_drop_up' : 'arrow_drop_down'}</span>
             </button>
 
             ${this._newDialog ? html`
@@ -552,8 +497,8 @@ class FeezalSiteManager extends LitElement {
                         </div>
                         <div class="dialog-error">${this._newError}</div>
                         <div class="dialog-btns">
-                            <button class="btn-cancel" @click="${this._closeNewDialog}">Cancel</button>
-                            <button class="btn-primary" ?disabled="${this._busy}" @click="${this._createSite}">
+                            <button class="fz-btn btn-cancel" @click="${this._closeNewDialog}">Cancel</button>
+                            <button class="fz-btn primary btn-primary" ?disabled="${this._busy}" @click="${this._createSite}">
                                 ${this._busy ? 'Creating…' : 'Create'}
                             </button>
                         </div>
@@ -562,49 +507,6 @@ class FeezalSiteManager extends LitElement {
         `;
     }
 
-    _renderRow(name, current) {
-        if (this._renaming === name) {
-            return html`
-                <li class="site-row">
-                    <input class="rename-input" .value="${this._renameValue}"
-                        @input="${e => { this._renameValue = e.target.value; }}"
-                        @keydown="${this._onRenameKeydown}">
-                    <div class="row-actions">
-                        <button class="row-btn" title="Save rename"
-                            @click="${this._confirmRename}">&#10003;</button>
-                        <button class="row-btn" title="Cancel"
-                            @click="${this._cancelRename}">&#10007;</button>
-                    </div>
-                </li>`;
-        }
-
-        if (this._confirmDelete === name) {
-            return html`
-                <li class="site-row confirm">
-                    <span class="confirm-text">Delete &ldquo;${name}&rdquo;?</span>
-                    <div class="row-actions">
-                        <button class="row-btn danger" ?disabled="${this._busy}"
-                            @click="${() => this._deleteSite(name)}">Delete</button>
-                        <button class="row-btn"
-                            @click="${() => { this._confirmDelete = null; }}">Cancel</button>
-                    </div>
-                </li>`;
-        }
-
-        return html`
-            <li class="site-row ${name === current ? 'active' : ''}">
-                <span class="site-name-link"
-                    @click="${() => this._switchSite(name)}">${name}</span>
-                <div class="row-actions">
-                    <button class="row-btn" title="Rename"
-                        @click="${() => this._startRename(name)}">&#9998;</button>
-                    <button class="row-btn" title="Duplicate"
-                        @click="${() => this._duplicateSite(name)}">&#10066;</button>
-                    <button class="row-btn danger" title="Delete"
-                        @click="${() => { this._confirmDelete = name; this._renaming = null; }}">&#10005;</button>
-                </div>
-            </li>`;
-    }
 }
 
 window.customElements.define('feezal-site-manager', FeezalSiteManager);

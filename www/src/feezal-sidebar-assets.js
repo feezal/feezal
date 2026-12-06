@@ -68,6 +68,10 @@ class FeezalSidebarAssets extends LitElement {
     };
 
     static styles = [feezalDialogChrome, css`
+        /* Buttons take their look from the shared sheet; here only where they sit. */
+        .tile-menu-btn { position: absolute; top: var(--fz-ed-space-0); right: var(--fz-ed-space-0); display: none; background-color: var(--fz-ed-color-surface); }
+        .list-row-menu { visibility: hidden; }
+
         :host {
             display: flex; flex-direction: column; height: 100%;
             background: var(--feezal-bg, #fff); box-sizing: border-box; overflow: hidden;
@@ -95,23 +99,6 @@ class FeezalSidebarAssets extends LitElement {
             margin-left: auto; align-self: center; margin-right: 6px;
             display: flex; align-items: center; gap: var(--fz-ed-space-1); flex-shrink: 0;
         }
-        .upload-btn {
-            width: 28px; height: 28px; border-radius: var(--fz-ed-radius-sm); border: 1px solid var(--feezal-border, #d0d0d0);
-            background: var(--feezal-bg-sub, #f5f5f5); cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-            color: var(--feezal-color, #555); transition: background 0.15s;
-        }
-        .upload-btn:hover { background: var(--feezal-btn-hover, var(--sl-color-primary-50, #e0f2fe)); }
-        .upload-btn .material-icons { font-size: 18px; }
-        .mkdir-btn { width: 28px; height: 28px; border-radius: var(--fz-ed-radius-sm); border: 1px solid var(--feezal-border, #d0d0d0);
-            background: var(--feezal-bg-sub, #f5f5f5); cursor: pointer; overflow: hidden;
-            display: flex; align-items: center; justify-content: center;
-            color: var(--feezal-color, #555);
-        }
-        .mkdir-btn:hover { background: var(--feezal-btn-hover, var(--sl-color-primary-50, #e0f2fe)); }
-        .mkdir-btn .material-icons { font-size: 18px; flex-shrink: 0; }
-        .upload-btn { overflow: hidden; }
-        .upload-btn .material-icons { flex-shrink: 0; }
         #file-input { display: none; }
 
         /* ── Breadcrumb ──────────────────────────────────────────────── */
@@ -177,17 +164,7 @@ class FeezalSidebarAssets extends LitElement {
         .tile-btn.del:hover { background: rgba(220,0,0,0.15); }
         .tile-btn.del .material-icons { color: #c00; }
 
-        /* ── Tile ⋮ menu button ───────────────────────────────────────── */
-        .tile-menu-btn {
-            position: absolute; top: 2px; right: 2px;
-            display: none; width: 20px; height: 20px; border-radius: var(--fz-ed-radius-sm); border: none;
-            background: rgba(0,0,0,0.08); cursor: pointer; padding: 0;
-            align-items: center; justify-content: center;
-            color: var(--feezal-color, #555);
-        }
-        .tile:hover .tile-menu-btn { display: flex; }
-        .tile-menu-btn:hover { background: rgba(0,0,0,0.18); }
-        .tile-menu-btn .material-icons { font-size: var(--fz-ed-icon-sm); color: inherit; }
+        /* ── Tile ⋮ menu button ───────────────────────────────────────── */        .tile:hover .tile-menu-btn { display: flex; }
 
         /* ── Context menu ─────────────────────────────────────────────── */
         .ctx-backdrop { position: fixed; inset: 0; z-index: 9998; }
@@ -270,20 +247,6 @@ class FeezalSidebarAssets extends LitElement {
         }
 
         /* ── View mode toggle ────────────────────────────────────────── */
-        .view-btn {
-            width: 26px; height: 26px; border-radius: var(--fz-ed-radius-sm); border: 1px solid transparent;
-            background: none; cursor: pointer; padding: 0;
-            display: flex; align-items: center; justify-content: center;
-            color: var(--feezal-color, #666); transition: background 0.1s;
-        }
-        .view-btn.active {
-            background: var(--feezal-bg-sub, #f0f0f0);
-            border-color: var(--feezal-border, #ddd);
-            color: var(--sl-color-primary-600, #0284c7);
-        }
-        .view-btn:hover:not(.active) { background: var(--feezal-bg-sub, #f0f0f0); }
-        .view-btn .material-icons { font-size: 17px; }
-
         /* ── Search row ──────────────────────────────────────────────── */
         .search-row {
             display: flex; align-items: center; gap: 6px;
@@ -297,11 +260,6 @@ class FeezalSidebarAssets extends LitElement {
             color: var(--feezal-color, #333); font-size: var(--fz-ed-font-sm); outline: none;
         }
         .search-input:focus { border-color: var(--sl-color-primary-600, #0284c7); }
-        .search-clear {
-            background: none; border: none; cursor: pointer; padding: var(--fz-ed-space-0);
-            color: #999; display: flex; align-items: center;
-        }
-        .search-clear:hover { color: var(--feezal-color, #333); }
 
         /* ── Thumb size slider ───────────────────────────────────────── */
         .thumb-slider-row {
@@ -325,11 +283,7 @@ class FeezalSidebarAssets extends LitElement {
         .list-row .material-icons { font-size: 18px; flex-shrink: 0; color: var(--feezal-color, #888); }
         .list-row .material-icons.folder-icon { color: var(--sl-color-primary-500, #0ea5e9); }
         .list-row-name { flex: 1; font-size: var(--fz-ed-font-md); color: var(--feezal-color, #333); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        /* visibility:hidden keeps the button in layout so hover never changes row height */
-        .list-row-menu { background: none; border: none; cursor: pointer; padding: 1px 3px; color: #bbb; visibility: hidden; }
-        .list-row:hover .list-row-menu { visibility: visible; }
-        .list-row-menu:hover { color: var(--feezal-color, #555); }
-        .list-row-menu .material-icons { font-size: 15px; }
+        /* visibility:hidden keeps the button in layout so hover never changes row height */        .list-row:hover .list-row-menu { visibility: visible; }
 
         /* ── Details mode ────────────────────────────────────────────── */
         .details-header {
@@ -354,9 +308,6 @@ class FeezalSidebarAssets extends LitElement {
         /* visibility:hidden keeps the cell in the grid so hover never changes row height */
         .detail-row .menu-cell { display: flex; justify-content: flex-end; visibility: hidden; }
         .detail-row:hover .menu-cell { visibility: visible; }
-        .detail-row-menu { background: none; border: none; cursor: pointer; padding: 0 var(--fz-ed-space-0); color: #bbb; }
-        .detail-row-menu:hover { color: var(--feezal-color, #555); }
-        .detail-row-menu .material-icons { font-size: 14px; }
 
         /* ── Error bar ────────────────────────────────────────────────── */
         .error-bar {
@@ -365,10 +316,6 @@ class FeezalSidebarAssets extends LitElement {
             flex-shrink: 0; display: flex; align-items: center; gap: 6px;
         }
         .error-bar span { flex: 1; }
-        .error-dismiss {
-            background: none; border: none; cursor: pointer;
-            color: #c00; font-size: var(--fz-ed-font-xl); line-height: 1; padding: 0 var(--fz-ed-space-0);
-        }
 
         /* ── Dialog chrome ────────────────────────────────────────────── */
         /* B125: the shared N43 sheet (composed above) carries the panel,
@@ -1200,7 +1147,7 @@ class FeezalSidebarAssets extends LitElement {
                         @blur="${() => this._commitRename(file.path)}"
                         @click="${e => e.stopPropagation()}">
                 ` : html`<span class="list-row-name" title="${file.path}">${name}</span>`}
-                <button class="list-row-menu" title="More options"
+                <button class="fz-btn icon small list-row-menu" title="More options"
                     @click="${e => this._openContextMenu(e, file.path)}">
                     <span class="material-icons">more_vert</span>
                 </button>
@@ -1240,7 +1187,7 @@ class FeezalSidebarAssets extends LitElement {
                 <span class="cell">${size}</span>
                 <span class="cell">${date}</span>
                 <div class="menu-cell">
-                    <button class="detail-row-menu" title="More options"
+                    <button class="fz-btn icon small detail-row-menu" title="More options"
                         @click="${e => this._openContextMenu(e, file.path)}">
                         <span class="material-icons">more_vert</span>
                     </button>
@@ -1296,7 +1243,7 @@ class FeezalSidebarAssets extends LitElement {
                 ` : html`
                     <span class="tile-name">${name}</span>
                 `}
-                <button class="tile-menu-btn" title="More options"
+                <button class="fz-btn icon small tile-menu-btn" title="More options"
                     @click="${e => this._openContextMenu(e, file.path)}">
                     <span class="material-icons">more_vert</span>
                 </button>
@@ -1334,7 +1281,7 @@ class FeezalSidebarAssets extends LitElement {
                 ` : html`
                     <span class="tile-name">${name}</span>
                 `}
-                <button class="tile-menu-btn" title="More options"
+                <button class="fz-btn icon small tile-menu-btn" title="More options"
                     @click="${e => this._openContextMenu(e, fullPath, {isFolder: true, folderName: name})}">
                     <span class="material-icons">more_vert</span>
                 </button>
@@ -1356,11 +1303,11 @@ class FeezalSidebarAssets extends LitElement {
                 <sl-tab slot="nav" panel="site">Site</sl-tab>
                 <sl-tab slot="nav" panel="global">Global</sl-tab>
                 <div slot="nav" class="nav-actions">
-                    <button class="view-btn ${this._viewMode === 'thumbs'  ? 'active' : ''}" title="Thumbnail view"  @click="${() => this._setViewMode('thumbs')}"><span class="material-icons">grid_view</span></button>
-                    <button class="view-btn ${this._viewMode === 'list'    ? 'active' : ''}" title="List view"       @click="${() => this._setViewMode('list')}"><span class="material-icons">list</span></button>
-                    <button class="view-btn ${this._viewMode === 'details' ? 'active' : ''}" title="Details view"    @click="${() => this._setViewMode('details')}"><span class="material-icons">view_list</span></button>
-                    <button class="mkdir-btn" title="New folder" @click="${this._mkdir}"><span class="material-icons">create_new_folder</span></button>
-                    <button class="upload-btn" title="Upload files" @click="${() => this.shadowRoot.querySelector('#file-input').click()}">
+                    <button class="fz-btn icon small view-btn ${this._viewMode === 'thumbs'  ? 'on active' : ''}" title="Thumbnail view"  @click="${() => this._setViewMode('thumbs')}"><span class="material-icons">grid_view</span></button>
+                    <button class="fz-btn icon small view-btn ${this._viewMode === 'list'    ? 'on active' : ''}" title="List view"       @click="${() => this._setViewMode('list')}"><span class="material-icons">list</span></button>
+                    <button class="fz-btn icon small view-btn ${this._viewMode === 'details' ? 'on active' : ''}" title="Details view"    @click="${() => this._setViewMode('details')}"><span class="material-icons">view_list</span></button>
+                    <button class="fz-btn icon small mkdir-btn" title="New folder" @click="${this._mkdir}"><span class="material-icons">create_new_folder</span></button>
+                    <button class="fz-btn icon small upload-btn" title="Upload files" @click="${() => this.shadowRoot.querySelector('#file-input').click()}">
                         <span class="material-icons">upload</span>
                     </button>
                     <input id="file-input" type="file" multiple @change="${e => this._upload([...e.target.files])}">
@@ -1387,7 +1334,7 @@ class FeezalSidebarAssets extends LitElement {
                     @input="${e => { this._search = e.target.value; }}"
                     @keydown="${e => { if (e.key === 'Escape') this._search = ''; }}">
                 ${this._search ? html`
-                    <button class="search-clear" @click="${() => this._search = ''}">
+                    <button title="Clear search" class="fz-btn icon small search-clear" @click="${() => this._search = ''}">
                         <span class="material-icons" style="font-size:16px">close</span>
                     </button>
                 ` : ''}
@@ -1396,7 +1343,7 @@ class FeezalSidebarAssets extends LitElement {
             ${this._error ? html`
                 <div class="error-bar">
                     <span>${this._error}</span>
-                    <button class="error-dismiss" @click="${() => this._error = null}">×</button>
+                    <button title="Dismiss" class="fz-btn icon small danger error-dismiss" @click="${() => this._error = null}"><span class="material-icons">close</span></button>
                 </div>
             ` : ''}
             ${this._search ? '' : this._renderBreadcrumb()}
@@ -1448,7 +1395,7 @@ class FeezalSidebarAssets extends LitElement {
                             @contextmenu="${e => this._openContextMenu(e, (this._folder ? this._folder + '/' : '') + name, {isFolder: true, folderName: name})}">
                             <span class="material-icons folder-icon">folder</span>
                             <span class="list-row-name">${name}</span>
-                            <button class="list-row-menu" @click="${e => this._openContextMenu(e, (this._folder ? this._folder + '/' : '') + name, {isFolder: true, folderName: name})}">
+                            <button title="More options" class="fz-btn icon small list-row-menu" @click="${e => this._openContextMenu(e, (this._folder ? this._folder + '/' : '') + name, {isFolder: true, folderName: name})}">
                                 <span class="material-icons">more_vert</span>
                             </button>
                         </div>
@@ -1485,7 +1432,7 @@ class FeezalSidebarAssets extends LitElement {
                                 <div class="name-cell"><span class="material-icons folder-icon">folder</span><span class="cell">${name}</span></div>
                                 <span class="cell">Folder</span><span class="cell">—</span><span class="cell">—</span>
                                 <div class="menu-cell">
-                                    <button class="detail-row-menu" @click="${e => this._openContextMenu(e, fp, {isFolder: true, folderName: name})}">
+                                    <button title="More options" class="fz-btn icon small detail-row-menu" @click="${e => this._openContextMenu(e, fp, {isFolder: true, folderName: name})}">
                                         <span class="material-icons">more_vert</span>
                                     </button>
                                 </div>

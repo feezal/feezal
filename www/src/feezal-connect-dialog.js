@@ -93,11 +93,6 @@ class FeezalConnectDialog extends LitElement {
         .cert-badge-ok { color: #2e9d4f; font-weight: 700; }
         .cert-badge-none { opacity: .55; font-size: var(--fz-ed-font-md); }
         .cert-cn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
-        .cert-remove-btn {
-            border: none; background: none; cursor: pointer; opacity: .55;
-            color: var(--feezal-color, #333); font-size: 15px; line-height: 1; padding: var(--fz-ed-space-0) 6px; border-radius: var(--fz-ed-radius-sm);
-        }
-        .cert-remove-btn:hover { opacity: 1; background: rgba(214,69,69,0.12); color: #d64545; }
         .cert-actions { display: flex; gap: 6px; margin: var(--fz-ed-space-1) 0; flex-wrap: wrap; }
         .cert-save-row { display: flex; justify-content: flex-end; margin-top: 6px; }
         input[type=file] { display: none; }
@@ -301,7 +296,7 @@ class FeezalConnectDialog extends LitElement {
                 <span class="cert-label">${label}</span>
                 ${present ? html`
                     <span class="cert-badge-ok">✓</span>
-                    <button class="cert-remove-btn" title="Remove ${label.toLowerCase()}" @click="${() => this._removeCert(type)}">✕</button>
+                    <button class="fz-btn icon small danger cert-remove-btn" title="Remove ${label.toLowerCase()}" @click="${() => this._removeCert(type)}"><span class="material-icons">close</span></button>
                 ` : html`
                     <span class="cert-badge-none">none</span>
                     <sl-button size="small" ?loading="${this._certBusy}"
@@ -339,7 +334,7 @@ class FeezalConnectDialog extends LitElement {
                 ${hasCa ? html`
                     <span class="cert-badge-ok">✓</span>
                     <span class="cert-cn" title="${this._certStatus.caCn || ''}">${this._certStatus.caCn || 'CA certificate'}</span>
-                    <button class="cert-remove-btn" title="Remove CA certificate" @click="${() => this._removeCert('ca')}">✕</button>
+                    <button class="fz-btn icon small danger cert-remove-btn" title="Remove CA certificate" @click="${() => this._removeCert('ca')}"><span class="material-icons">close</span></button>
                 ` : html`
                     <span class="cert-badge-none">none</span>
                     <sl-button size="small" ?loading="${this._certBusy}"
