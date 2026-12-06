@@ -47,7 +47,8 @@ class FeezalElementBasicTemplate extends FeezalElement {
             palette: {
                 category: 'Basic',
                 name: 'Template',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'data_object'
             },
             attributes: [
                 'subscribe',

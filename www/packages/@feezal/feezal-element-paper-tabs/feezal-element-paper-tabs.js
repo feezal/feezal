@@ -65,7 +65,8 @@ class FeezalElementPaperTabs extends FeezalPolymerElement {
             palette: {
                 category: 'Paper',
                 name: 'Tabs',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'tab'
             },
             attributes: [
                 'subscribe',

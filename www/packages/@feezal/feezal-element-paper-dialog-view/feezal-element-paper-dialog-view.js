@@ -34,7 +34,7 @@ const SIZE_TOKENS = ['width', 'height', 'min-height', 'max-width', 'max-height',
 class FeezalElementPaperDialogView extends FeezalElement {
     static get feezal() {
         return {
-            palette: {name: 'Dialog View', category: 'Paper', color: '#4a6080'},
+            palette: {name: 'Dialog View', category: 'Paper', color: '#4a6080', icon: 'picture_in_picture'},
             description: 'Opens a modal dialog showing a feezal view (with its live elements) when an ' +
                 'MQTT message is received. Paper-styled twin of the Material Dialog View — identical attributes.',
             attributes: [

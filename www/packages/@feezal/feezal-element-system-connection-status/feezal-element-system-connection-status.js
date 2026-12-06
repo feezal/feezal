@@ -18,7 +18,8 @@ class FeezalElementSystemConnectionStatus extends LitElement {
             palette: {
                 name: 'Connection Status',
                 category: 'System',
-                color: '#455a64'
+                color: '#455a64',
+                icon: 'wifi'
             },
             description: 'Shows an overlay (banner or dialog) when the MQTT connection is lost. ' +
                 'Does nothing while the broker is reachable. ' +

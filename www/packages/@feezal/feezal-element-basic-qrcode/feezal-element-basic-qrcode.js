@@ -153,7 +153,8 @@ class FeezalElementBasicQrcode extends FeezalElement {
             palette: {
                 category: 'Basic',
                 name: 'QR Code',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'qr_code_2'
             },
             description: 'Displays a QR code from a static value or the subscribe payload. Uses: scan-to-open the dashboard on a phone, guest WiFi (WIFI:S:<ssid>;T:WPA;P:<pw>;;), deep links. On dark themes set the background colour light for scanner contrast.',
             baseAttribute: 'value',

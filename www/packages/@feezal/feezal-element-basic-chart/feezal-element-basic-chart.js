@@ -4,7 +4,7 @@ import {FeezalElement, feezalBaseStyles, feezalBoolean, html, css} from '@feezal
 class FeezalElementBasicChart extends FeezalElement {
     static get feezal() {
         return {
-            palette: {category: 'Basic', name: 'Chart', color: '#4a6080'},
+            palette: {category: 'Basic', name: 'Chart', color: '#4a6080', icon: 'show_chart'},
             description: 'Buffers incoming MQTT numeric values and renders them as a sparkline chart.',
             attributes: [
                 'subscribe',

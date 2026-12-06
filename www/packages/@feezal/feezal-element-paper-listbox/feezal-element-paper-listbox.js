@@ -24,7 +24,8 @@ class FeezalElementPaperListbox extends FeezalPolymerElement {
             palette: {
                 category: 'Paper',
                 name: 'Listbox',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'list'
             },
             attributes: [
                 'subscribe'

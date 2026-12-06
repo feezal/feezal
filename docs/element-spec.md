@@ -186,10 +186,17 @@ Controls how the element appears in the editor palette sidebar.
 palette: {
     name:     'My Widget',     // Display name (required)
     category: 'Basic',         // Group heading in the palette (required)
-    color:    '#4a6080',       // Swatch background colour (required, hex)
-    icon:     'widgets'        // Optional Material Icons ligature name
+    color:    '#4a6080',       // The family colour: the icon tile's background (required, hex)
+    icon:     'widgets'        // Symbolic icon: a Material Icons ligature name
 }
 ```
+
+**`icon`** is what the editor shows for the element in the palette (on a tile in `color`), in the Layers tree and in
+the inspector's selection badge. Pick a glyph that says what the element *is* (`lightbulb`, `thermostat`, `speed`,
+`smart_button`), and use the same one as the other families' element of the same function. **Every built-in
+element declares one** (`www/test/element-icons.test.js` fails otherwise, and on a name the bundled Material Icons
+font does not have). A third-party element without one gets its category's icon (`www/src/feezal-element-icon.js`),
+so it is optional there — but an element with its own icon is found faster.
 
 **Palette categories** render in this fixed order in the sidebar: **Basic → Layout → System → Circle → Glass → Metro → Material → Carbon → Paper → Panel → TUI** (E133).
 

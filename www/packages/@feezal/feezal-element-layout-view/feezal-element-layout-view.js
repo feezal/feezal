@@ -27,7 +27,8 @@ class FeezalElementLayoutView extends FeezalElement {
             palette: {
                 category: 'Layout',
                 name: 'View',
-                color: '#4a7080'
+                color: '#4a7080',
+                icon: 'crop_din'
             },
             attributes: [
                 {name: 'view', dropdown: 'views', label: 'View'},

@@ -25,7 +25,8 @@ class FeezalElementBasicIconValue extends FeezalElement {
             palette: {
                 category: 'Basic',
                 name: 'Icon Value',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'emoji_symbols'
             },
             description: 'Icon switching through a _0.._100 variant family based on the received value (knx-uf blades, shutters, dim levels, tanks, …). min/max scale the payload; 11 per-step colour properties.',
             baseAttribute: 'value',

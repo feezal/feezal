@@ -83,7 +83,8 @@ class FeezalElementPaperCheckbox extends FeezalPolymerElement {
             palette: {
                 category: 'Paper',
                     name: 'Checkbox',
-                    color: '#4a6080'
+                    color: '#4a6080',
+                    icon: 'check_box'
             },
             discovery: {
                 component: 'switch',

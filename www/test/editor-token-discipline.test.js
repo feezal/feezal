@@ -88,7 +88,6 @@ const LEGACY_LITERALS = {
     'feezal-footer.js': 1,
     'feezal-generate-dialog.js': 65,
     'feezal-icon-input.js': 7,
-    'feezal-palette.js': 5,
     'feezal-pwa-icon-dialog.js': 4,
     'feezal-sidebar-assets.js': 26,
     'feezal-sidebar-clients.js': 8,
@@ -100,7 +99,7 @@ const LEGACY_LITERALS = {
     'feezal-sidebar-inspector-conditions.js': 8,
     'feezal-sidebar-inspector-styles.js': 12,
     'feezal-sidebar-inspector.js': 10,
-    'feezal-sidebar-layers.js': 22,
+    'feezal-sidebar-layers.js': 21,
     'feezal-sidebar-packages.js': 16,
     'feezal-sidebar-themes.js': 27,
     'feezal-sidebar-viewer.js': 19,
@@ -160,6 +159,15 @@ describe('U116 — tokens are defined once and used bare', () => {
         const roles = css => [...css.matchAll(/(--fz-ed-color-[\w-]+)\s*:/g)].map(m => m[1]);
         const lightOnly = new Set(['--fz-ed-color-primary-text', '--fz-ed-color-danger-fill', '--fz-ed-color-danger-fill-hover']);
         expect(roles(dark).sort()).toEqual(roles(light).filter(r => !lightOnly.has(r)).sort());
+    });
+
+    it('a token built from a colour role is declared again where the roles change', () => {
+        // `--x: 1px solid var(--role)` resolves where it is declared: without a
+        // second declaration the dark theme keeps the light value.
+        const [light, dark] = EDITOR_TOKENS_CSS.split('feezal-app-editor.dark, .fz-ed-dark');
+        const composite = [...light.matchAll(/(--fz-ed-[\w-]+)\s*:[^;]*var\(--fz-ed-color-/g)].map(m => m[1]);
+        expect(composite.length).toBeGreaterThan(0);
+        for (const name of composite) expect(dark, name).toContain(`${name}:`);
     });
 
     it('every token a component uses exists', () => {

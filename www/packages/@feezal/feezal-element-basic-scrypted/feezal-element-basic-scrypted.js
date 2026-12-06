@@ -128,7 +128,7 @@ class FeezalElementBasicScrypted extends FeezalElement {
 
     static get feezal() {
         return {
-            palette: {category: 'Basic', name: 'Scrypted', color: '#4a6080'},
+            palette: {category: 'Basic', name: 'Scrypted', color: '#4a6080', icon: 'videocam'},
             description: 'Embeds a Scrypted NVR camera view: live stream (with optional two-way audio), ' +
                 'camera grid, or event reel. Point src at your Scrypted server and set camera-ids — the ' +
                 'element derives the NVR view URL. Only works with the paid Scrypted NVR plugin; for ' +

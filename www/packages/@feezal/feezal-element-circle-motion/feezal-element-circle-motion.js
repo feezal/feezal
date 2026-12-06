@@ -94,7 +94,7 @@ class FeezalElementCircleMotion extends FeezalElement {
             // E138: palette name "Motion" — the motion slice of the boolean-sensor
             // vocabulary (motion / presence / radar / zone). Alarm-class sensors
             // (water/smoke/gas/…) live on the sibling material-sensor card.
-            palette: {name: 'Motion', category: 'Circle', color: '#1565c0', icon: 'motion_sensor_active'},
+            palette: {name: 'Motion', category: 'Circle', color: '#1565c0', icon: 'sensors'},
             description: 'Motion / occupancy sensor card — PIR, presence, mmWave radar and zone visuals that light up ' +
                 'while activity is detected. Boolean-sensor behavior from the shared controller (motion slice of the ' +
                 'E132 type vocabulary); alarm-class sensors use the material-sensor card.',

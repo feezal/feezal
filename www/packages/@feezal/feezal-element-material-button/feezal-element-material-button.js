@@ -12,7 +12,8 @@ class FeezalElementMaterialButton extends FeezalElement {
             palette: {
                 name: 'Button',
                 category: 'Material',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'smart_button'
             },
             description: 'Material Design 3 button. Publishes a configurable payload to an MQTT topic on click; ' +
                 'optionally reflects the state it controls via subscribe (active highlight).',

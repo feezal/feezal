@@ -24,7 +24,8 @@ class FeezalElementBasicTicker extends FeezalElement {
             palette: {
                 category: 'Basic',
                 name: 'Ticker',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'subtitles'
             },
             description: 'Horizontally scrolling text line for wall displays. The subscribe payload replaces the text; a JSON-array payload renders each entry through the template ({payload}, {topic}, {json:path}) joined by the separator.',
             baseAttribute: 'text',

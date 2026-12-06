@@ -9,7 +9,8 @@ class FeezalElementMaterialSwitch extends FeezalElement {
             palette: {
                 name: 'Switch',
                 category: 'Material',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'toggle_on'
             },
             description: 'Material Design 3 toggle switch. Subscribes to an MQTT topic for state and publishes ON/OFF on toggle.',
             attributes: [

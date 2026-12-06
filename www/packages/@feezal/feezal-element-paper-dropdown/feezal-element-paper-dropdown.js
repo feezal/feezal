@@ -58,7 +58,8 @@ class FeezalElementPaperDropdown extends FeezalPolymerElement {
             palette: {
                 category: 'Paper',
                 name: 'Dropdown',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'arrow_drop_down_circle'
             },
             attributes: [
                 'subscribe',

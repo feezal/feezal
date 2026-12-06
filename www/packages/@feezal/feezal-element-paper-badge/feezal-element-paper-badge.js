@@ -24,7 +24,8 @@ class FeezalElementPaperBadge extends FeezalPolymerElement {
             palette: {
                 category: 'Paper',
                 name: 'Badge',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'label'
             },
             attributes: [
                 'subscribe',

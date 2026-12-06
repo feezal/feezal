@@ -74,7 +74,8 @@ class FeezalElementPaperSwitch extends FeezalPolymerElement {
             palette: {
                 category: 'Paper',
                 name: 'Switch',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'toggle_on'
             },
             discovery: {
                 component: 'switch',

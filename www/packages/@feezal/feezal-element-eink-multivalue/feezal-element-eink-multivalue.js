@@ -17,7 +17,7 @@ import {MultivalueController, multivalueAttributes, multivalueDiscoveryMap}
 class FeezalElementEinkMultivalue extends EinkBase {
     static get feezal() {
         return {
-            palette: {name: 'Multivalue', category: 'Eink', color: '#222222', icon: 'data_table'},
+            palette: {name: 'Multivalue', category: 'Eink', color: '#222222', icon: 'table_rows'},
             description: 'E-ink multi-value card — several values from one device: primary + smaller secondaries ' +
                 '(stack) or a rows × columns table (grid). 1-bit, redraw-deduped, display-only.',
             discovery: {component: 'sensor', map: multivalueDiscoveryMap, multivalueDeviceFill: true},

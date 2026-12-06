@@ -48,6 +48,13 @@ export const ICON = {sm: 16, md: 20};
 
 const px = (prefix, map) => Object.entries(map).map(([k, v]) => `    --fz-ed-${prefix}-${k}: ${v}px;`).join('\n');
 
+// Tokens built FROM a colour role. A custom property that references another
+// is resolved where it is declared, so these are declared again wherever the
+// roles change (the dark block) — otherwise the dark theme would keep the
+// light border and focus colours.
+const COMPOSITE = `    --fz-ed-border: 1px solid var(--fz-ed-color-border);
+    --fz-ed-focus-ring: 2px solid var(--fz-ed-color-primary);`;
+
 export const EDITOR_TOKENS_CSS = `:root {
 ${px('space', SPACE)}
 
@@ -88,8 +95,7 @@ ${px('icon', ICON)}
     --fz-ed-color-danger-fill: #c62828;
     --fz-ed-color-danger-fill-hover: #a51f1f;
 
-    --fz-ed-border: 1px solid var(--fz-ed-color-border);
-    --fz-ed-focus-ring: 2px solid var(--fz-ed-color-primary);
+${COMPOSITE}
     --fz-ed-focus-offset: 1px;
 
     /* elevation: a draggable under the pointer — menus, popovers, toasts —
@@ -115,6 +121,8 @@ feezal-app-editor.dark, .fz-ed-dark {
     --fz-ed-color-primary-fill-hover: #0ea5e9;
     --fz-ed-color-primary-soft: rgba(56, 189, 248, 0.16);
     --fz-ed-color-danger: #ef5350;
+
+${COMPOSITE}
 
     --fz-ed-shadow-1: 0 1px 3px rgba(0, 0, 0, 0.5);
     --fz-ed-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);

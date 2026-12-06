@@ -1,6 +1,7 @@
 /* global feezal */
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {elementIcon} from './feezal-element-icon.js';   // U118
 import {feezalButtons} from './feezal-editor-buttons.js';
 import {repeat} from 'lit/directives/repeat.js';
 
@@ -112,7 +113,7 @@ class FeezalSidebarLayers extends LitElement {
         li.drop-before { box-shadow: inset 0 2px 0 var(--sl-color-primary-600, #0284c7); }
         li.drop-after  { box-shadow: inset 0 -2px 0 var(--sl-color-primary-600, #0284c7); }
         li.dragging { opacity: 0.4; }
-        .grip { cursor: grab; opacity: 0.35; flex: 0 0 auto; font-size: var(--fz-ed-font-md); line-height: 1; }
+        .grip { cursor: grab; opacity: 0.35; flex: 0 0 auto; font-size: var(--fz-ed-icon-sm); line-height: 1; display: inline-flex; }
         .grip:active { cursor: grabbing; }
         /* The icon column must hold its width even when an element has no
            palette icon (or the glyph font has not loaded) — otherwise those
@@ -124,7 +125,6 @@ class FeezalSidebarLayers extends LitElement {
             overflow: hidden;
         }
         .ico feezal-icon { font-size: var(--fz-ed-icon-sm); line-height: 1; }
-        .ico .fallback { opacity: 0.45; font-size: 13px; line-height: 1; }
         .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         /* U113: the feezal-id chip — identity for scripts/forms, reads like a
            code token so it is not mistaken for the label. */
@@ -282,7 +282,7 @@ class FeezalSidebarLayers extends LitElement {
     }
 
     _icon(el) {
-        return window.customElements.get(el.localName)?.feezal?.palette?.icon || '';
+        return elementIcon(el);   // U118: declared, or the category's default
     }
 
     _score(el) {
@@ -697,10 +697,9 @@ class FeezalSidebarLayers extends LitElement {
                 @dragover="${e => this._onDragOver(e, el)}"
                 @drop="${e => this._onDrop(e, el)}"
                 @dragend="${() => this._resetDrag()}">
-                <span class="grip" title="Drag to restack — drop on a view to move it there (Ctrl to copy)">⠿</span>
+                <span class="grip" title="Drag to restack — drop on a view to move it there (Ctrl to copy)"><feezal-icon name="drag_indicator"></feezal-icon></span>
                 <span class="ico" title="${type}">
-                    ${icon ? html`<feezal-icon name="${icon}"></feezal-icon>`
-                           : html`<span class="fallback">▢</span>`}
+                    <feezal-icon name="${icon}"></feezal-icon>
                 </span>
                 <span class="label" title="${type}">${this._label(el)}</span>
                 ${feezalId ? html`<span class="fid" title="feezal-id: ${feezalId}">#${feezalId}</span>` : ''}

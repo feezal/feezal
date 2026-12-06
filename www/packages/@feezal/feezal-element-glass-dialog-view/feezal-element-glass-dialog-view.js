@@ -41,7 +41,7 @@ const GLASS_TOKENS = ['tint', 'border', 'blur', 'radius', 'color', 'muted', 'acc
 class FeezalElementGlassDialogView extends FeezalElement {
     static get feezal() {
         return {
-            palette: {name: 'Dialog View', category: 'Glass', color: '#7aa5c9'},
+            palette: {name: 'Dialog View', category: 'Glass', color: '#7aa5c9', icon: 'picture_in_picture'},
             description: 'Frosted-glass modal dialog showing a feezal view (with its live elements) when an ' +
                 'MQTT message is received. A view-based alternative to the template-body glass Dialog element.',
             attributes: [

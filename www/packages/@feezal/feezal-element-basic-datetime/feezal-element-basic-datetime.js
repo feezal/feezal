@@ -17,7 +17,8 @@ class FeezalElementBasicDatetime extends FeezalElement {
             palette: {
                 category: 'Basic',
                 name: 'Datetime',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'schedule'
             },
             attributes: [
                 {name: 'format',   label: 'Format'},  // https://date-fns.org/v2.8.1/docs/format

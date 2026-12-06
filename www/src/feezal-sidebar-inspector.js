@@ -1,5 +1,6 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
+import {elementIcon, DEFAULT_ELEMENT_ICON} from './feezal-element-icon.js';   // U118
 import {feezalButtons} from './feezal-editor-buttons.js';
 
 import {RubberBand} from './feezal-canvas-rubberband.js';   // A38
@@ -91,9 +92,12 @@ class FeezalSidebarInspector extends LitElement {
             color: var(--feezal-sel-badge-color, var(--sl-color-primary-700, #0369a1));
             border: 1px solid var(--feezal-sel-badge-border, var(--sl-color-primary-300, #7dd3fc));
             white-space: nowrap; max-width: 150px;
-            overflow: hidden; text-overflow: ellipsis;
+            overflow: hidden;
             cursor: default; user-select: none; flex-shrink: 0;
+            display: inline-flex; align-items: center; gap: var(--fz-ed-space-1);
         }
+        .sel-badge feezal-icon { font-size: var(--fz-ed-font-lg); flex: 0 0 auto; }
+        .sel-badge-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
         /* ── Context menu ─────────────────────────────────────────────────── */
         .ctx-menu {
@@ -220,6 +224,14 @@ class FeezalSidebarInspector extends LitElement {
         return (el.localName || '').replace('feezal-element-', '');
     }
 
+    /** U118 — the symbolic icon of what is selected, shown in the badge. */
+    _selectionIcon() {
+        const n = this.selectedElems?.length ?? 0;
+        if (n > 1) return 'select_all';
+        if (this.viewSelected) return 'crop_din';
+        return elementIcon(this.selectedElems[0]);
+    }
+
     /**
      * B119 — one derived value, guarded. Every input to render() is a cheap
      * read of DOM the inspector does not own (the selection, the view, the
@@ -245,6 +257,7 @@ class FeezalSidebarInspector extends LitElement {
         const hasClip = safe('clipboard', () => Boolean(feezal.app?._clipboardTpl?.content?.childNodes?.length), false);
         const otherViews = cm.visible ? safe('other views', () => this._otherViews(), []) : [];
         const selLabel = safe('selection label', () => this._selectionLabel(), '');
+        const selIcon = safe('selection icon', () => this._selectionIcon(), DEFAULT_ELEMENT_ICON);
         const isLocked = safe('locked', () => !this.viewSelected && this.selectedElems.length > 0 &&
             Boolean(this.selectedElems[0].hasAttribute?.('locked')), false);
         // U32: component context-menu entries. "Create component…" needs a
@@ -291,7 +304,9 @@ class FeezalSidebarInspector extends LitElement {
                 ${canDebug ? html`
                     <sl-tab slot="nav" panel="debug" title="Live MQTT wiring of the selection">MQTT</sl-tab>
                 ` : ''}
-                ${selLabel ? html`<div slot="nav" class="sel-badge" title="${selLabel}">${selLabel}</div>` : ''}
+                ${selLabel ? html`<div slot="nav" class="sel-badge" title="${selLabel}">
+                    <feezal-icon name="${selIcon}"></feezal-icon><span class="sel-badge-label">${selLabel}</span>
+                </div>` : ''}
                 <sl-tab-panel name="attributes">
                     <feezal-sidebar-inspector-attributes
                         .selectedElems="${this.selectedElems}">

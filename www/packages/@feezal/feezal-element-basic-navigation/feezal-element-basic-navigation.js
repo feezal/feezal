@@ -4,7 +4,7 @@ import {FeezalElement, feezalBaseStyles, html, css} from '@feezal/feezal-element
 class FeezalElementBasicNavigation extends FeezalElement {
     static get feezal() {
         return {
-            palette: {category: 'Basic', name: 'Navigation', color: '#4a6080'},
+            palette: {category: 'Basic', name: 'Navigation', color: '#4a6080', icon: 'menu'},
             description: 'Renders a set of buttons for navigating between feezal views.',
             attributes: [
                 {

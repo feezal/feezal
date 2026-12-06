@@ -23,7 +23,8 @@ class FeezalElementBasicIcon extends FeezalElement {
             palette: {
                 category: 'Basic',
                 name: 'Icon',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'insert_emoticon'
             },
             description: 'Displays an icon — configured or from the subscribe payload (payload = icon name, e.g. mdi:sofa). Click-through by default: pointer events pass to elements beneath, so it can decorate a button without blocking it (set click-through: off to catch clicks instead).',
             baseAttribute: 'icon',

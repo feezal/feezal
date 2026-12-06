@@ -78,7 +78,11 @@ class ${className} extends FeezalElement {
             palette: {
                 name: '${toPascalCase(name)}',
                 category: '${toPascalCase(category)}',
-                color: '#4a6080'
+                color: '#4a6080',
+                // The symbolic icon the editor shows in the palette, the Layers
+                // tree and the inspector — a Material Icons name. Pick one that
+                // says what the element is (https://fonts.google.com/icons).
+                icon: 'widgets'
             },
             description: '',
             attributes: [

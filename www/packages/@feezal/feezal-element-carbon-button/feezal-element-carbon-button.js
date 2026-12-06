@@ -8,7 +8,8 @@ class FeezalElementCarbonButton extends FeezalElement {
             palette: {
                 name: 'Button',
                 category: 'Carbon',
-                color: '#393939'
+                color: '#393939',
+                icon: 'smart_button'
             },
             description: 'IBM Carbon button. Publishes a configurable payload to an MQTT topic on click; ' +
                 'optionally reflects the state it controls via subscribe (active highlight).',

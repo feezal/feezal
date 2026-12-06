@@ -4,7 +4,7 @@ import {FeezalElement, feezalBaseStyles, html, css} from '@feezal/feezal-element
 class FeezalElementBasicImage extends FeezalElement {
     static get feezal() {
         return {
-            palette: {category: 'Basic', name: 'Image', color: '#4a6080'},
+            palette: {category: 'Basic', name: 'Image', color: '#4a6080', icon: 'image'},
             description: 'Displays a static or MQTT-updated image.',
             discovery: {
                 // E149: HA `image` — the URL arrives over MQTT on url_topic.

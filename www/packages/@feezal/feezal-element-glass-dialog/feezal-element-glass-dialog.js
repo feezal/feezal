@@ -27,7 +27,7 @@ const GLASS_TOKENS = ['tint', 'border', 'blur', 'radius', 'color', 'muted', 'acc
 class FeezalElementGlassDialog extends FeezalElement {
     static get feezal() {
         return {
-            palette: {name: 'Dialog', category: 'Glass', color: '#7aa5c9'},
+            palette: {name: 'Dialog', category: 'Glass', color: '#7aa5c9', icon: 'chat'},
             description: 'Frosted-glass modal dialog opened by an MQTT message. ' +
                 'Supports ok/cancel buttons that each publish a configurable payload. ' +
                 'Same wiring contract as the material Dialog.',

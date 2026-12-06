@@ -25,7 +25,8 @@ class FeezalElementMaterialSlider extends FeezalElement {
             palette: {
                 name: 'Slider',
                 category: 'Material',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'linear_scale'
             },
             description: 'Material Design 3 slider. Subscribes to an MQTT topic for the current value and publishes the numeric value on change.',
             // E156: sliders drive the settable numeric axes of other

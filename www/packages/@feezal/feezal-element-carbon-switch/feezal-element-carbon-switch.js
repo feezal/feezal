@@ -9,7 +9,8 @@ class FeezalElementCarbonSwitch extends FeezalElement {
             palette: {
                 name: 'Switch',
                 category: 'Carbon',
-                color: '#393939'
+                color: '#393939',
+                icon: 'toggle_on'
             },
             description: 'IBM Carbon toggle switch. Subscribes to an MQTT topic for state and publishes ON/OFF on toggle.',
             attributes: [

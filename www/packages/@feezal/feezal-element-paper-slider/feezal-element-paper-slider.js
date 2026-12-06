@@ -103,7 +103,8 @@ class FeezalElementPaperSlider extends FeezalPolymerElement {
             palette: {
                 category: 'Paper',
                 name: 'Slider',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'linear_scale'
             },
             // E156: sliders drive the settable numeric axes of other
             // components — a light's brightness / colour temp, and `number`.

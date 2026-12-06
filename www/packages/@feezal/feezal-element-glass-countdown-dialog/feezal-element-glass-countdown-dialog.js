@@ -28,7 +28,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_R; // ≈ 238.76
 class FeezalElementGlassCountdownDialog extends FeezalElement {
     static get feezal() {
         return {
-            palette: {name: 'Confirm', category: 'Glass', color: '#7aa5c9'},
+            palette: {name: 'Confirm', category: 'Glass', color: '#7aa5c9', icon: 'timer'},
             description: 'Frosted-glass countdown modal opened by an MQTT message. ' +
                 'Auto-executes the confirm action when the timer reaches zero, or can be cancelled.',
             attributes: [

@@ -18,7 +18,8 @@ class FeezalElementBasicIframe extends FeezalElement {
             palette: {
                 category: 'Basic',
                 name: 'Inlineframe',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'web'
             },
             attributes: [
                 'src',

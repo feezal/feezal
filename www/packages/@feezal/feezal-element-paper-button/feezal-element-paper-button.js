@@ -96,7 +96,8 @@ class FeezalElementPaperButton extends FeezalPolymerElement {
             palette: {
                 category: 'Paper',
                 name: 'Button',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'smart_button'
             },
             discovery: {
                 // E149: HA `button` (stateless press) and `scene` (activate) both resolve

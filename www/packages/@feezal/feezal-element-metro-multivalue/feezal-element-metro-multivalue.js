@@ -14,7 +14,7 @@ import {MultivalueController, multivalueAttributes, multivalueDiscoveryMap}
 class FeezalElementMetroMultivalue extends MetroTileBase {
     static get feezal() {
         return {
-            palette: {name: 'Multivalue', category: 'Metro', color: '#1ba1e2', icon: 'data_table'},
+            palette: {name: 'Multivalue', category: 'Metro', color: '#1ba1e2', icon: 'table_rows'},
             description: 'Metro multi-value tile — several values from one device: primary + smaller secondaries ' +
                 '(stack) or a rows × columns table (grid). Display-only.',
             attributes: [

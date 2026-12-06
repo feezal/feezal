@@ -16,7 +16,7 @@ class FeezalElementMetroValue extends MetroTileBase {
         return {
             // E138: numeric value card — palette name "Value" ("sensor" now
             // means the boolean card family-wide).
-            palette: {name: 'Value', category: 'Metro', color: '#1ba1e2', icon: 'monitoring'},
+            palette: {name: 'Value', category: 'Metro', color: '#1ba1e2', icon: 'insights'},
             description: 'Metro value tile: big value on the front, recent trend (min/max + polyline) on the back.',
             attributes: [
                 ...MetroTileBase.tileAttributes,

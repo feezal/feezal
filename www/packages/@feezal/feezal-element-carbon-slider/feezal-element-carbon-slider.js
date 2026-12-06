@@ -10,7 +10,8 @@ class FeezalElementCarbonSlider extends FeezalElement {
             palette: {
                 name: 'Slider',
                 category: 'Carbon',
-                color: '#393939'
+                color: '#393939',
+                icon: 'linear_scale'
             },
             description: 'IBM Carbon slider. Subscribes to an MQTT topic for the current value and publishes the numeric value on change.',
             // E156: sliders drive the settable numeric axes of other

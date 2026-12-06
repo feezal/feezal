@@ -3,6 +3,8 @@ import interact from 'interactjs';
 import {LitElement, html, css} from 'lit';
 import {isFlowLike} from './feezal-view.js';   // U90
 import {hideSnapOverlays} from './feezal-canvas-geometry.js';   // A37 / B112
+import {paletteIcon, CATEGORY_ICONS} from './feezal-element-icon.js';   // U118
+import './feezal-icon.js';
 
 import '@shoelace-style/shoelace/dist/components/input/input.js';
 
@@ -40,21 +42,21 @@ class FeezalPalette extends LitElement {
             background: var(--feezal-bg-sub, #f5f5f5);
             border-bottom: 2px solid var(--feezal-border, #d4d4d8);
             height: 41px;
-            padding: 0 6px;
+            padding: 0 var(--fz-ed-space-2);
             display: flex;
             align-items: center;
             box-sizing: border-box;
         }
-        #palette-menu sl-input { flex: 1; min-width: 0; overflow: hidden; width: 161px;}
+        #palette-menu sl-input { flex: 1; min-width: 0; overflow: hidden; }
         #palette-list {
             overflow-y: auto;
             flex: 1;
         }
         .category { width: 100%; display: block; box-sizing: border-box; }
         .header {
-            font-size: 15px;
-            font-weight: 500;
-            padding: var(--fz-ed-space-3) var(--fz-ed-space-1) var(--fz-ed-space-1);
+            font-size: var(--fz-ed-font-lg);
+            font-weight: var(--fz-ed-weight-medium);
+            padding: var(--fz-ed-space-3) var(--fz-ed-space-2) var(--fz-ed-space-1);
             height: 36px;
             box-sizing: border-box;
             color: var(--feezal-color, inherit);
@@ -65,7 +67,7 @@ class FeezalPalette extends LitElement {
             user-select: none;
         }
         .header:hover { background: var(--feezal-btn-hover, rgba(0,0,0,0.05)); }
-        .header .chevron { margin-left: auto; font-size: 18px; opacity: 0.55; }
+        .header .chevron { margin-left: auto; font-size: var(--fz-ed-icon-md); opacity: 0.55; }
         .material-icons {
             font-family: 'Material Icons';
             font-weight: normal; font-style: normal;
@@ -74,18 +76,40 @@ class FeezalPalette extends LitElement {
             -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga';
             -webkit-font-smoothing: antialiased;
         }
+        /* U118 — a palette item is a small card: the element's symbolic icon
+           on a tile in its family's colour, then its name, on the neutral
+           panel surface. The family colour stays (it is how the families are
+           told apart) but no longer sits behind the text, where a dark family
+           made the name unreadable. */
         .element {
             box-sizing: border-box;
-            padding: var(--fz-ed-space-1);
-            height: 32px;
-            width: calc(100% - 8px);
-            margin: var(--fz-ed-space-1);
-            border: 1px solid var(--sl-color-primary-300);
-            background-color: var(--feezal-bg-sub, #f5f5f5);
+            display: flex; align-items: center; gap: var(--fz-ed-space-2);
+            height: var(--fz-ed-control-md);
+            margin: var(--fz-ed-space-1) var(--fz-ed-space-2);
+            padding: 0 var(--fz-ed-space-2) 0 var(--fz-ed-space-1);
+            border: var(--fz-ed-border);
             border-radius: var(--fz-ed-radius-sm);
-            font-size: 15px;
+            background-color: var(--fz-ed-color-surface);
+            color: var(--fz-ed-color-text);
+            font-size: var(--fz-ed-font-md);
             cursor: grab;
             user-select: none;
+            touch-action: none;
+        }
+        .element .tile {
+            flex: 0 0 auto;
+            display: flex; align-items: center; justify-content: center;
+            width: var(--fz-ed-control-sm); height: var(--fz-ed-control-sm);
+            border-radius: var(--fz-ed-radius-sm);
+            background-color: var(--fz-ed-color-text-muted);
+            color: #fff;
+            font-size: var(--fz-ed-icon-sm);
+            pointer-events: none;
+        }
+        .element .name {
+            flex: 1; min-width: 0;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            pointer-events: none;
         }
         sl-input::part(base) { background: var(--feezal-bg, #fff); border-color: var(--feezal-border, #ccc); }
         sl-input::part(base):focus-within { border-color: var(--feezal-border, #ccc); box-shadow: none; }
@@ -97,7 +121,7 @@ class FeezalPalette extends LitElement {
             border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm);
             box-shadow: 0 2px 10px rgba(0,0,0,0.2); padding: var(--fz-ed-space-1) 0; font-size: var(--fz-ed-font-md);
         }
-        .component-ctx .item { padding: 5px var(--fz-ed-space-3); cursor: pointer; }
+        .component-ctx .item { padding: var(--fz-ed-space-1) var(--fz-ed-space-3); cursor: pointer; }
         .component-ctx .item:hover { background: var(--sl-color-primary-600, #0284c7); color: #fff; }
         .component-ctx .item.danger:hover { background: var(--feezal-ctx-danger, #c62828); color: #fff; }
     `;
@@ -155,10 +179,15 @@ class FeezalPalette extends LitElement {
                         </div>
                         ${collapsed ? '' : cat.elements.map(el => html`
                             <div class="element"
-                                style="${el.color ? `background-color:${el.color}` : ''}"
+                                title="${el.name}"
                                 data-el="${el.el}"
                                 data-component="${el.component || ''}"
-                                @contextmenu="${el.component ? e => this._componentCtxMenu(e, el.component) : null}">${el.name}</div>
+                                @contextmenu="${el.component ? e => this._componentCtxMenu(e, el.component) : null}">
+                                <span class="tile" style="${el.color ? `background-color:${el.color}` : ''}">
+                                    <feezal-icon name="${el.component ? CATEGORY_ICONS.Components : paletteIcon(el)}"></feezal-icon>
+                                </span>
+                                <span class="name">${el.name}</span>
+                            </div>
                         `)}
                     </div>
                 `;})}

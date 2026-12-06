@@ -26,7 +26,7 @@ import {unsafeHTML} from 'lit/directives/unsafe-html.js';
 class FeezalElementPaperDialog extends FeezalElement {
     static get feezal() {
         return {
-            palette: {name: 'Dialog', category: 'Paper', color: '#4a6080'},
+            palette: {name: 'Dialog', category: 'Paper', color: '#4a6080', icon: 'chat'},
             description: 'Opens a modal dialog when an MQTT message is received. ' +
                 'Supports ok/cancel buttons that each publish a configurable payload. ' +
                 'Paper-styled twin of the Material Dialog — identical attributes.',

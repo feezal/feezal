@@ -19,7 +19,8 @@ class FeezalElementPaperCard extends FeezalElement {
             palette: {
                 category: 'Paper',
                 name: 'Card',
-                color: '#4a6080'
+                color: '#4a6080',
+                icon: 'web_asset'
             },
             description: 'Paper card with heading, optional subhead/header image, elevation shadow ' +
                 'and a templated body driven by an MQTT topic.',

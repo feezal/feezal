@@ -48,7 +48,7 @@ const EINK_TOKENS = ['fg', 'bg', 'rule', 'font'];
 class FeezalElementEinkDialogView extends EinkBase {
     static get feezal() {
         return {
-            palette: {name: 'Dialog View', category: 'Eink', color: '#222222'},
+            palette: {name: 'Dialog View', category: 'Eink', color: '#222222', icon: 'picture_in_picture'},
             description: 'E-ink modal dialog showing a feezal view (with its live elements) when an ' +
                 'MQTT message is received — 1-bit chrome, no animation.',
             attributes: [
