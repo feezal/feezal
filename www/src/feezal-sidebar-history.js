@@ -1,6 +1,7 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {feezalButtons} from './feezal-editor-buttons.js';
+import {feezalEmptyState, emptyState} from './feezal-editor-empty.js';   // U121
 
 import '@shoelace-style/shoelace/dist/components/button/button.js';
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
@@ -38,7 +39,7 @@ class FeezalSidebarHistory extends LitElement {
 
     };
 
-    static styles = [feezalButtons, css`
+    static styles = [feezalButtons, feezalEmptyState, css`
         :host {
             display: flex; flex-direction: column; height: 100%;
             background: var(--feezal-bg, #fff); box-sizing: border-box; overflow: hidden;
@@ -234,13 +235,12 @@ class FeezalSidebarHistory extends LitElement {
             return html`<div class="state-msg">Loading…</div>`;
         }
         if (this._history === null) {
-            return html`<div class="state-msg">
-                Version history is not available.<br>
-                Make sure <strong>git</strong> is installed on the server.
-            </div>`;
+            return emptyState({cls: 'state-msg', icon: 'history_toggle_off', title: 'Version history is not available.',
+                text: html`Make sure <strong>git</strong> is installed on the server.`});
         }
         if (this._history.length === 0) {
-            return html`<div class="state-msg">No saves yet.</div>`;
+            return emptyState({cls: 'state-msg', icon: 'history', title: 'No saves yet.',
+                text: 'Every deploy saves a version of the site. They are listed here, to preview or restore.'});
         }
 
         return html`

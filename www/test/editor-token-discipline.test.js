@@ -99,7 +99,7 @@ const LEGACY_LITERALS = {
     'feezal-sidebar-inspector-conditions.js': 8,
     'feezal-sidebar-inspector-styles.js': 12,
     'feezal-sidebar-inspector.js': 10,
-    'feezal-sidebar-layers.js': 21,
+    'feezal-sidebar-layers.js': 20,
     'feezal-sidebar-packages.js': 16,
     'feezal-sidebar-themes.js': 27,
     'feezal-sidebar-viewer.js': 19,
@@ -151,7 +151,7 @@ describe('U116 — tokens are defined once and used bare', () => {
         expect(Object.values(SPACE)).toEqual([2, 4, 8, 12, 16, 24, 32]);
         expect(Object.values(RADIUS)).toEqual([2, 4, 6, 8]);
         expect(Object.values(FONT)).toEqual([11, 12, 13, 14, 16]);
-        expect(Object.values(ICON)).toEqual([16, 20]);
+        expect(Object.values(ICON)).toEqual([16, 20, 32]);
     });
 
     it('light and dark define the same colour roles', () => {

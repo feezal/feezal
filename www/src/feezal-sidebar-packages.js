@@ -2,6 +2,7 @@
 import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {feezalButtons} from './feezal-editor-buttons.js';
+import {feezalEmptyState, emptyState} from './feezal-editor-empty.js';   // U121
 
 import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
 import '@shoelace-style/shoelace/dist/components/tab/tab.js';
@@ -45,7 +46,7 @@ class FeezalSidebarPackages extends LitElement {
         _dirty:     {state: true},   // something changed → offer reload
     };
 
-    static styles = [feezalButtons, css`
+    static styles = [feezalButtons, feezalEmptyState, css`
         :host { display: flex; flex-direction: column; height: 100%; overflow: hidden; font-size: var(--fz-ed-font-sm);
             background: var(--feezal-bg, #fff); color: var(--feezal-color, #333); box-sizing: border-box; }
         sl-tab-group { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -82,7 +83,7 @@ class FeezalSidebarPackages extends LitElement {
         .row .sub { font-size: 10px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .chip { flex: 0 0 auto; font-size: 9px; padding: 1px 5px; border-radius: var(--fz-ed-radius-lg); background: rgba(2,132,199,0.16); color: var(--sl-color-primary-700, #0369a1); }
         .badge { flex: 0 0 auto; font-size: 10px; color: var(--sl-color-warning-700, #b45309); }
-        .empty, .hint { opacity: 0.6; font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) var(--fz-ed-space-0); line-height: 1.4; }
+        .hint { opacity: 0.6; font-size: var(--fz-ed-font-xs); padding: var(--fz-ed-space-1) var(--fz-ed-space-0); line-height: 1.4; }
         .error { color: var(--sl-color-danger-600, #d32f2f); font-size: var(--fz-ed-font-xs); margin: 6px 0; }
         .reload { display: flex; align-items: center; gap: var(--fz-ed-space-2); background: rgba(2,132,199,0.12); border: 1px solid rgba(2,132,199,0.4);
             border-radius: var(--fz-ed-radius-md); padding: 6px var(--fz-ed-space-2); margin: var(--fz-ed-space-2) 0; font-size: var(--fz-ed-font-xs); }
@@ -240,7 +241,9 @@ class FeezalSidebarPackages extends LitElement {
             </h4>
             ${installed.length
                 ? installed.map(({p, member}) => this._installedRow(p, member))
-                : html`<div class="empty">No packages installed${this._filter !== 'all' ? ` of this type` : ''} yet.</div>`}
+                : emptyState({cls: 'empty', icon: 'widgets',
+                    title: html`No packages installed${this._filter !== 'all' ? ` of this type` : ''} yet.`,
+                    text: 'Element families, themes and icon sets come as npm packages — search above to add one. The built-in ones are always there.'})}
 
             ${this._output ? html`<pre class="out">${this._output}</pre>` : ''}
         `;

@@ -43,8 +43,8 @@ export const SPACE = {0: 2, 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32};
 export const RADIUS = {xs: 2, sm: 4, md: 6, lg: 8};
 /** Text sizes: labels+meta — dense rows+help — body+controls — tabs+titles — dialog titles. */
 export const FONT = {xs: 11, sm: 12, md: 13, lg: 14, xl: 16};
-/** Glyph sizes: dense rows and menus — bars and buttons. */
-export const ICON = {sm: 16, md: 20};
+/** Glyph sizes: dense rows and menus — bars and buttons — an empty state's symbol. */
+export const ICON = {sm: 16, md: 20, lg: 32};
 
 const px = (prefix, map) => Object.entries(map).map(([k, v]) => `    --fz-ed-${prefix}-${k}: ${v}px;`).join('\n');
 

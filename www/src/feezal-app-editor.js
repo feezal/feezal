@@ -1,6 +1,7 @@
 import {LitElement, html, css} from 'lit';
 import './feezal-editor-tokens.js';
 import {feezalButtons} from './feezal-editor-buttons.js';
+import {feezalEmptyState, emptyState} from './feezal-editor-empty.js';   // U121
 
 // Shoelace light theme — must be imported before any sl-* component renders.
 // Defines all CSS custom properties that Shoelace components depend on.
@@ -161,10 +162,11 @@ class FeezalAppEditor extends LitElement {
         _componentEdit:   {state: true},   // U32: {name, viewName, returnView} while editing a component
         _componentDialog: {state: true},   // U32: create-component dialog state {rows, error}
         _componentMapping: {state: true},  // U52: attribute-mapping dialog state {rows, error} while in edit mode
-        _componentDeleteInfo: {state: true} // U32: delete-with-instances dialog {name, count, views}
+        _componentDeleteInfo: {state: true}, // U32: delete-with-instances dialog {name, count, views}
+        _viewEmpty:       {state: true}    // U121: the open view has no element yet
     };
 
-    static styles = [feezalButtons, css`
+    static styles = [feezalButtons, feezalEmptyState, css`
         /* U100 — the editor is not responsive down to arbitrary widths, and
            pretending otherwise produced a degraded layout (the sidebar tab items
            misbehaving) rather than an honest scrollbar. Below this floor the
@@ -240,6 +242,31 @@ class FeezalAppEditor extends LitElement {
         #container-view {
             display: flex; flex-direction: column; position: relative; width: 100%; height: 100%;
             padding: 0; -webkit-user-select: none; user-select: none; overflow: hidden;
+        }
+        /* U121 — an empty view says what to do with it. Editor chrome laid over
+           the canvas (never part of the dashboard): only its buttons take the
+           pointer, so a drop, a rubber band or a right-click on the canvas
+           behind it works as on any other spot. Its own surface, because the
+           canvas shows the dashboard's theme, which may be anything. */
+        #empty-view {
+            position: absolute; left: 0; right: 0; top: 41px; bottom: 0; z-index: 4;
+            display: flex; align-items: center; justify-content: center;
+            pointer-events: none;
+        }
+        .empty-view-card {
+            max-width: 560px; margin: var(--fz-ed-space-4);
+            background: var(--fz-ed-color-surface);
+            border: var(--fz-ed-border);
+            border-radius: var(--fz-ed-radius-lg);
+            box-shadow: var(--fz-ed-shadow-1);
+        }
+        .empty-view-card .fz-btn { pointer-events: auto; }
+        .empty-view-broker {
+            display: flex; align-items: center; justify-content: center; gap: var(--fz-ed-space-2);
+        }
+        .empty-view-broker::before {
+            content: ''; width: var(--fz-ed-space-2); height: var(--fz-ed-space-2); border-radius: 50%;
+            background: var(--fz-ed-color-text-muted); flex: 0 0 auto;
         }
         /* feezal-site is the slotted canvas; give it all remaining height after the tab bar */
         ::slotted(feezal-site) { flex: 1; min-height: 0; }
@@ -1015,6 +1042,10 @@ class FeezalAppEditor extends LitElement {
     }
 
     updated(changed) {
+        // U121: the site element arrives after the first render and is
+        // replaced when the editor switches sites.
+        if (this._emptyObserved !== (window.feezal?.site || null)) this._observeViewEmpty();
+        else if (changed.has('_navView')) this._syncViewEmpty();
         // Apply dark-mode class to host for CSS :host(.dark) theming
         this.classList.toggle('dark', this._darkMode);
         if (changed.has('_darkMode')) {
@@ -1299,6 +1330,8 @@ class FeezalAppEditor extends LitElement {
                     ` : ''}
 
                     <slot></slot>
+
+                    ${this._viewEmpty && !this._sourceMode && !this._componentEdit ? this._renderEmptyView() : ''}
 
                     ${this._sourceMode ? html`
                         <div id="source-panel">
@@ -1977,6 +2010,7 @@ class FeezalAppEditor extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this._emptyObserver?.disconnect();
         clearInterval(this._bridgeTimer);
         window.removeEventListener('hashchange', this._onHashChange);
         window.removeEventListener('feezal-open-color-ranges', this._onOpenColorRanges);
@@ -2734,6 +2768,79 @@ class FeezalAppEditor extends LitElement {
         // U34: the export dialog shows the bundle size breakdown and hosts
         // the actual ZIP download button.
         this.shadowRoot.querySelector('feezal-export-dialog').open();
+    }
+
+    // -------------------------------------------------------------------
+    // U121 — the empty view
+
+    /** Watch the site for elements coming and going, to know whether the open view is empty. */
+    _observeViewEmpty() {
+        if (typeof MutationObserver === 'undefined') return;
+        this._emptyObserver ??= new MutationObserver(() => this._syncViewEmpty());
+        this._emptyObserver.disconnect();
+        this._emptyObserved = window.feezal?.site || null;
+        if (this._emptyObserved) this._emptyObserver.observe(this._emptyObserved, {childList: true, subtree: true});
+        this._syncViewEmpty();
+    }
+
+    _syncViewEmpty() {
+        const view = window.feezal?.site ? feezal.getView(this._navView) : null;
+        const empty = Boolean(view) &&
+            ![...view.children].some(el => !['STYLE', 'SCRIPT', 'TEMPLATE'].includes(el.tagName));
+        if (empty !== Boolean(this._viewEmpty)) this._viewEmpty = empty;
+    }
+
+    /**
+     * What an empty view offers: the palette (drag an element in) and the
+     * generator — and, while no broker is usable, the connection first, since
+     * neither live values nor the generator's device list work without one.
+     * An UNKNOWN bridge status says nothing (same rule as the connect dialog).
+     */
+    _renderEmptyView() {
+        const b = this._bridge;
+        const noBroker = Boolean(b) && (!b.uri || (!b.connected && Boolean(b.lastError)));
+        return html`
+            <div id="empty-view">
+                <div class="empty-view-card">
+                    ${emptyState({
+                        icon: 'dashboard_customize',
+                        title: 'This view is empty',
+                        text: html`
+                            Drag an element from the palette onto the canvas, or let feezal build
+                            the view from the devices it finds on your MQTT broker.
+                            ${noBroker ? html`<div class="empty-view-broker">${b.uri
+                                ? 'The MQTT broker is not connected.'
+                                : 'No MQTT broker is set up yet.'}</div>` : ''}`,
+                        actions: html`
+                            ${noBroker ? html`
+                                <button class="fz-btn primary empty-connect" @click="${this._openConnectDialog}">
+                                    <span class="material-icons">cast</span>Connect to MQTT…
+                                </button>` : ''}
+                            <button class="fz-btn empty-add" @click="${this._showPaletteForAdd}">
+                                <span class="material-icons">add</span>Add element
+                            </button>
+                            <button class="fz-btn ${noBroker ? '' : 'primary'} empty-generate" @click="${this._openGenerate}">
+                                <span class="material-icons">auto_awesome</span>Generate dashboard
+                            </button>`,
+                    })}
+                </div>
+            </div>`;
+    }
+
+    _openConnectDialog() {
+        this.shadowRoot.querySelector('feezal-connect-dialog')?.open();
+    }
+
+    /** "Add element": make sure the palette is there and put the cursor in its filter. */
+    async _showPaletteForAdd() {
+        if (!this.paletteVisible) {
+            this.paletteVisible = true;
+            localStorage.setItem('paletteVisible', this.paletteVisible);
+        }
+        await this.updateComplete;
+        const palette = this.shadowRoot.querySelector('feezal-palette');
+        await palette?.updateComplete;
+        palette?.shadowRoot?.querySelector('sl-input')?.focus();
     }
 
     // U58: the Generate wizard — bulk element scaffold from MQTT discovery.

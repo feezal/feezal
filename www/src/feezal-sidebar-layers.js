@@ -3,6 +3,7 @@ import './feezal-editor-tokens.js';
 import {LitElement, html, css} from 'lit';
 import {elementIcon} from './feezal-element-icon.js';   // U118
 import {feezalButtons} from './feezal-editor-buttons.js';
+import {feezalEmptyState, emptyState} from './feezal-editor-empty.js';   // U121
 import {repeat} from 'lit/directives/repeat.js';
 
 import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
@@ -51,7 +52,7 @@ class FeezalSidebarLayers extends LitElement {
         _revision: {state: true},
     };
 
-    static styles = [feezalButtons, css`
+    static styles = [feezalButtons, feezalEmptyState, css`
         .lock { flex: 0 0 auto; opacity: 0.35; }
 
         :host {
@@ -80,7 +81,6 @@ class FeezalSidebarLayers extends LitElement {
         }
         .search input:focus { outline: none; border-color: var(--sl-color-primary-500, #0ea5e9); }
         .tree { flex: 1; min-height: 0; overflow-y: auto; }
-        .empty { padding: 18px var(--fz-ed-space-3); opacity: 0.6; text-align: center; line-height: 1.5; }
         .view-row {
             display: flex; align-items: center; gap: 6px;
             padding: 6px 9px; cursor: pointer; user-select: none;
@@ -735,12 +735,14 @@ class FeezalSidebarLayers extends LitElement {
                                 <span class="view-name" title="${node.name}">${node.name}</span>
                                 <span class="badge">${node.elements.length}</span>
                             </div>
-                            ${node.open ? html`
-                                <ul>${repeat(node.elements, el => el, el => this._renderElement(el, node))}</ul>
-                            ` : ''}`)
-                        : html`<div class="empty">${filtering
-                            ? html`Nothing matches “${this._filter}”.`
-                            : html`This site has no elements yet.<br>Drag one in from the palette.`}</div>`}
+                            ${node.open ? (node.elements.length || filtering
+                                ? html`<ul>${repeat(node.elements, el => el, el => this._renderElement(el, node))}</ul>`
+                                : html`<div class="fz-empty plain view-empty">No elements in this view yet — drag one in from the palette.</div>`)
+                            : ''}`)
+                        : filtering
+                            ? html`<div class="fz-empty plain empty">Nothing matches “${this._filter}”.</div>`
+                            : emptyState({cls: 'empty', icon: 'layers', title: 'This site has no elements yet',
+                                text: 'Drag one in from the palette, or use Generate in the top bar. Every view and its elements are listed here.'})}
                     </div>
                     ${filtering ? '' : html`<div class="hint">Top-most first. Drag to restack or onto a view to move it there (Ctrl = copy).</div>`}
                 </sl-tab-panel>

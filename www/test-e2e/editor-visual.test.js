@@ -6,7 +6,8 @@
  * while making it. This suite opens the REAL editor (server + built bundle +
  * the bundled Roboto / Material Icons fonts), walks it through its main areas
  * — top bar, palette, canvas with a selection, the inspector, every sidebar,
- * the main dialogs and menus, the empty states, the button states — in the
+ * the main dialogs and menus, the empty and first-run states, the button
+ * states — in the
  * light and the dark editor theme, and compares each area against a committed
  * PNG in `__screenshots__/editor-visual/`.
  *
@@ -437,6 +438,12 @@ for (const mode of ['light', 'dark']) {
             await openEditor(mode, 'first-run');
             await parkMouse();
             await shot('first-run', mode);
+        });
+
+        it('first run: the layers sidebar of a site without elements', async () => {
+            await openSidebar('Layers');
+            await parkMouse();
+            try { await shot('first-run-layers', mode, '#sidebar-panels'); } finally { await openSidebar('Inspector'); }
         });
     });
 }

@@ -1,6 +1,7 @@
 import './feezal-editor-tokens.js';
 import interact from 'interactjs';
 import {LitElement, html, css} from 'lit';
+import {feezalEmptyState, emptyState} from './feezal-editor-empty.js';   // U121
 
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
 import '@shoelace-style/shoelace/dist/components/button/button.js';
@@ -67,7 +68,7 @@ class FeezalSidebarAssets extends LitElement {
         _selected:      {state: true},  // U105: Set<path> — multi-selection (files only)
     };
 
-    static styles = [feezalDialogChrome, css`
+    static styles = [feezalDialogChrome, feezalEmptyState, css`
         /* Buttons take their look from the shared sheet; here only where they sit. */
         .tile-menu-btn { position: absolute; top: var(--fz-ed-space-0); right: var(--fz-ed-space-0); display: none; background-color: var(--fz-ed-color-surface); }
         .list-row-menu { visibility: hidden; }
@@ -237,7 +238,7 @@ class FeezalSidebarAssets extends LitElement {
         :host(.tile-dragging) * { cursor: grabbing !important; }
 
         /* ── Empty state ─────────────────────────────────────────────── */
-        .empty { grid-column: 1/-1; text-align: center; color: #aaa; padding: var(--fz-ed-space-5) var(--fz-ed-space-2); font-size: var(--fz-ed-font-sm); }
+        .empty { grid-column: 1/-1; }
         .uploading-overlay { grid-column: 1/-1; text-align: center; color: #888; font-size: var(--fz-ed-font-sm); padding: var(--fz-ed-space-2); }
 
         /* ── Info bar ────────────────────────────────────────────────── */
@@ -1320,6 +1321,15 @@ class FeezalSidebarAssets extends LitElement {
     }
 
     /** Shared panel body — the same search/browser UI for both categories. */
+    /** U121 — nothing in this folder: say what goes here and how. */
+    _emptyState() {
+        if (this._search) return html`<div class="fz-empty plain empty">No matching files</div>`;
+        return emptyState({
+            cls: 'empty', icon: 'perm_media', title: 'No files here yet',
+            text: 'Drop files here or click Upload. Images can be dragged from here onto the canvas.',
+        });
+    }
+
     _body() {
         const folders = this._filteredFolders;
         const files   = this._filteredList;
@@ -1374,7 +1384,7 @@ class FeezalSidebarAssets extends LitElement {
                     ${files.map(file  => this._renderTile(file))}
 
                     ${!this._uploading && count === 0 ? html`
-                        <div class="empty">${this._search ? 'No matching files' : 'Drop files here or click Upload'}</div>
+                        ${this._emptyState()}
                     ` : ''}
                 </div>
             ` : this._viewMode === 'list' ? html`
@@ -1401,7 +1411,7 @@ class FeezalSidebarAssets extends LitElement {
                         </div>
                     `)}
                     ${files.map(file => this._renderListRow(file))}
-                    ${count === 0 ? html`<div style="padding:24px 10px;text-align:center;color:#aaa;font-size:12px">${this._search ? 'No matching files' : 'Drop files here or click Upload'}</div>` : ''}
+                    ${count === 0 ? this._emptyState() : ''}
                 </div>
             ` : html`
                 <!-- Details view -->
@@ -1440,7 +1450,7 @@ class FeezalSidebarAssets extends LitElement {
                         `;
                     })}
                     ${files.map(file => this._renderDetailRow(file))}
-                    ${count === 0 ? html`<div style="padding:24px 10px;text-align:center;color:#aaa;font-size:12px">${this._search ? 'No matching files' : 'Drop files here or click Upload'}</div>` : ''}
+                    ${count === 0 ? this._emptyState() : ''}
                 </div>
             `}
 
