@@ -1,0 +1,168 @@
+// Test houses for feezal-element-basic-house-3d: .sh3d archives built in memory, so no binary fixture and no
+// third-party model is committed. Shared by the unit tests (Node) and the browser tests.
+//
+// - syntheticHome(): a small two-storey house written here — every feature the importer handles in one file
+//   (a garden level beside the ground floor, a hidden level, ids on some elements and not on others, a door
+//   and a window with a hinged leaf and glass, a lamp with a light source, a repeated chair, a furniture
+//   group, a tree, a stored camera).
+// - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
+//   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
+import {zipSync, strToU8} from 'fflate';
+
+/** An OBJ box [x0..x1]×[y0..y1]×[z0..z1] as faces of `group` with `material`; `base` is the 1-based vertex offset. */
+function box(lines, base, [x0, y0, z0], [x1, y1, z1], group, material) {
+    const v = [
+        [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+        [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+    ];
+    lines.push(`g ${group}`, `usemtl ${material}`);
+    for (const p of v) lines.push(`v ${p.join(' ')}`);
+    const f = [[1, 4, 3, 2], [5, 6, 7, 8], [1, 2, 6, 5], [2, 3, 7, 6], [3, 4, 8, 7], [4, 1, 5, 8]];
+    for (const q of f) lines.push(`f ${q.map(i => i + base).join(' ')}`);
+    return base + 8;
+}
+
+const MTL = [
+    'newmtl wood', 'Kd 0.6 0.4 0.2',
+    'newmtl metal', 'Kd 0.7 0.7 0.72',
+    'newmtl glass', 'Kd 0.8 0.9 1', 'd 0.3',
+    'newmtl leaves', 'Kd 0.2 0.5 0.1',
+].join('\n');
+
+/** A door or window: a frame and one hinged leaf with a glass pane, in a 1×1×0.1 box (the importer fits it). */
+function openingObj() {
+    const l = ['mtllib parts.mtl'];
+    let b = 0;
+    b = box(l, b, [0, 0, 0], [0.1, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.9, 0, 0], [1, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.1, 0.9, 0], [0.9, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.1, 0, 0.04], [0.9, 0.9, 0.06], 'sweethome3d_opening_on_hinge_1_leaf', 'wood');
+    box(l, b, [0.2, 0.2, 0.045], [0.8, 0.8, 0.055], 'sweethome3d_opening_on_hinge_1_pane', 'glass');
+    return l.join('\n');
+}
+
+function chairObj() {
+    const l = ['mtllib parts.mtl'];
+    let b = 0;
+    b = box(l, b, [0, 0.45, 0], [0.45, 0.5, 0.45], 'seat', 'wood');
+    b = box(l, b, [0, 0.5, 0], [0.45, 0.95, 0.05], 'back', 'wood');
+    for (const [x, z] of [[0, 0], [0.4, 0], [0, 0.4], [0.4, 0.4]]) b = box(l, b, [x, 0, z], [x + 0.05, 0.45, z + 0.05], 'leg', 'metal');
+    return l.join('\n');
+}
+
+function lampObj() {
+    const l = ['mtllib parts.mtl'];
+    let b = 0;
+    b = box(l, b, [0.45, 0, 0.45], [0.55, 0.8, 0.55], 'stand', 'metal');
+    box(l, b, [0.2, 0.8, 0.2], [0.8, 1, 0.8], 'shade', 'glass');
+    return l.join('\n');
+}
+
+/** A tree of 1000 loose leaves: enough islands that the importer replaces it with a hull. */
+function treeObj() {
+    const l = ['mtllib parts.mtl', 'g trunk', 'usemtl wood'];
+    let b = box(l, 0, [0.45, 0, 0.45], [0.55, 0.5, 0.55], 'trunk', 'wood');
+    l.push('g crown', 'usemtl leaves');
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 1000; i++) {
+        const [x, y, z] = [rnd(), 0.5 + rnd() * 0.5, rnd()];
+        l.push(`v ${x} ${y} ${z}`, `v ${x + 0.02} ${y} ${z}`, `v ${x} ${y + 0.02} ${z}`, `v ${x} ${y} ${z + 0.02}`);
+        const v = [1, 2, 3, 4].map(k => k + b);
+        l.push(`f ${v[0]} ${v[2]} ${v[1]}`, `f ${v[0]} ${v[1]} ${v[3]}`, `f ${v[0]} ${v[3]} ${v[2]}`, `f ${v[1]} ${v[2]} ${v[3]}`);
+        b += 4;
+    }
+    return l.join('\n');
+}
+
+function boxObj() {
+    const l = ['mtllib parts.mtl'];
+    box(l, 0, [0, 0, 0], [1, 1, 1], 'body', 'wood');
+    return l.join('\n');
+}
+
+/** Four walls around [x0,y0]-[x1,y1] on a level, chained at their ends. */
+function rectWalls(prefix, level, [x0, y0], [x1, y1], withIds) {
+    const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const id = i => `${prefix}-${(i + 4) % 4}`;
+    return pts.map((p, i) => {
+        const q = pts[(i + 1) % 4];
+        const ids = withIds ? `id='${id(i)}' wallAtStart='${id(i - 1)}' wallAtEnd='${id(i + 1)}' ` : '';
+        return `<wall ${ids}level='${level}' xStart='${p[0]}' yStart='${p[1]}' xEnd='${q[0]}' yEnd='${q[1]}' height='250' thickness='20'/>`;
+    }).join('\n  ');
+}
+
+const room = (attrs, [x0, y0], [x1, y1]) =>
+    `<room ${attrs} areaVisible='true'><point x='${x0}' y='${y0}'/><point x='${x1}' y='${y0}'/><point x='${x1}' y='${y1}'/><point x='${x0}' y='${y1}'/></room>`;
+
+export const SYNTHETIC = {
+    levels: ['ground', 'garden', 'upper', 'hidden'],
+    storeys: ['ground', 'upper'],
+    // the ground floor room has an id; the upper one has none, so the importer derives one
+    rooms: {living: 'room-living'},
+};
+
+export function syntheticHomeXml() {
+    return `<?xml version='1.0'?>
+<home version='7200' name='synthetic.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  <level id='garden' name='Garden' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='1'/>
+  <level id='upper' name='Upper floor' elevation='262.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  <level id='hidden' name='Hidden' elevation='524.0' floorThickness='12.0' height='250.0' elevationIndex='0' viewable='false'/>
+  <observerCamera attribute='storedCamera' name='Front' x='300' y='900' z='170' yaw='3.14' pitch='0.2' fieldOfView='1.0'/>
+  <compass x='-100' y='-100' diameter='100' northDirection='0.5' longitude='0.1' latitude='0.8' timeZone='UTC'/>
+  ${rectWalls('wg', 'ground', [0, 0], [600, 400], true)}
+  ${rectWalls('wu', 'upper', [0, 0], [600, 400], false)}
+  ${room("id='room-living' level='ground' name='Living'", [10, 10], [590, 390])}
+  ${room("level='upper' name='Bedroom'", [10, 10], [590, 390])}
+  ${room("id='room-terrace' level='garden' name='Terrace'", [0, 420], [600, 600])}
+  <doorOrWindow id='door-front' level='ground' name='Front door' model='models/opening.obj' x='300' y='400' elevation='0' angle='0' width='90' depth='20' height='210' wallThickness='1' wallDistance='0'>
+    <sash xAxis='0.0' yAxis='0.5' width='0.9' startAngle='0.0' endAngle='-1.5707964'/>
+  </doorOrWindow>
+  <doorOrWindow id='window-upper' level='upper' name='Window' model='models/opening.obj' x='150' y='0' elevation='90' angle='0' width='100' depth='20' height='120' wallThickness='1' wallDistance='0'>
+    <sash xAxis='0.0' yAxis='0.5' width='0.9' startAngle='0.0' endAngle='-1.5707964'/>
+  </doorOrWindow>
+  <light id='lamp-1' level='ground' name='Floor lamp' model='models/lamp.obj' x='100' y='100' elevation='0' width='40' depth='40' height='160' power='0.5'>
+    <lightSource x='0.5' y='0.5' z='0.9' color='00FFEECC' diameter='0.3'/>
+  </light>
+  <furnitureGroup id='group-dining' level='ground' name='Dining' x='400' y='200' width='100' depth='100' height='95'>
+    <pieceOfFurniture id='chair-1' level='ground' name='Chair' model='models/chair.obj' x='370' y='170' width='45' depth='45' height='95'/>
+    <pieceOfFurniture id='chair-2' level='ground' name='Chair' model='models/chair.obj' x='430' y='230' angle='3.14159' width='45' depth='45' height='95'/>
+  </furnitureGroup>
+  <pieceOfFurniture id='chair-3' level='ground' name='Chair' model='models/chair.obj' x='200' y='300' width='45' depth='45' height='95'/>
+  <pieceOfFurniture level='upper' name='Bed' model='models/box.obj' x='300' y='200' width='160' depth='200' height='45' color='FF8080C0'/>
+  <pieceOfFurniture level='upper' name='Bed' model='models/box.obj' x='450' y='200' width='90' depth='200' height='45' visible='false'/>
+  <pieceOfFurniture id='tree-1' level='garden' name='Tree' model='models/tree.obj' x='-200' y='700' width='300' depth='300' height='600'/>
+  <pieceOfFurniture id='missing' level='ground' name='Lost' model='models/missing.obj' x='50' y='50' width='10' depth='10' height='10'/>
+</home>`;
+}
+
+const modelFiles = () => ({
+    'models/parts.mtl': MTL,
+    'models/opening.obj': openingObj(),
+    'models/chair.obj': chairObj(),
+    'models/lamp.obj': lampObj(),
+    'models/tree.obj': treeObj(),
+    'models/box.obj': boxObj(),
+});
+
+function zip(files) {
+    const out = {};
+    for (const [k, v] of Object.entries(files)) out[k] = typeof v === 'string' ? strToU8(v) : v;
+    return zipSync(out, {level: 1});
+}
+
+/** The synthetic house as .sh3d bytes. */
+export function syntheticHome() {
+    return zip({'Home.xml': syntheticHomeXml(), ...modelFiles()});
+}
+
+/** A Home.xml (text) with each of its models replaced by a box. */
+export function homeWithBoxes(xml) {
+    const files = {'Home.xml': xml};
+    for (const m of xml.matchAll(/\smodel=['"]([^'"]+)['"]/g)) {
+        files[m[1]] = boxObj();
+        files[m[1].slice(0, m[1].lastIndexOf('/') + 1) + 'parts.mtl'] = MTL;
+    }
+    return zip(files);
+}

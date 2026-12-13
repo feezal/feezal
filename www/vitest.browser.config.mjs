@@ -57,7 +57,11 @@ export default defineConfig({
             '@polymer/paper-tabs/paper-tabs',
             '@polymer/paper-tabs/paper-tab',
             '@polymer/paper-toggle-button',
-            'date-fns-tz', 'date-fns/locale'
+            'date-fns-tz', 'date-fns/locale',
+            // the 3D house loads these on demand
+            'three', 'three/examples/jsm/loaders/GLTFLoader.js', 'three/examples/jsm/controls/OrbitControls.js',
+            'three/examples/jsm/libs/meshopt_decoder.module.js', 'three/examples/jsm/math/ConvexHull.js',
+            'meshoptimizer', 'fflate', 'fast-xml-parser', 'earcut'
         ]
     },
     test: {

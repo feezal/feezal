@@ -33,6 +33,7 @@ const GUARDED = {
     // `subscribe`: the deprecated element-level active-view topic, no control.
     'feezal-element-material-navbar': {allow: ['subscribe']},
     'feezal-element-basic-device-health': {allow: []},
+    'feezal-element-basic-house-3d': {allow: []},
 };
 
 /** Attribute names declared in the element's `attributes: [...]` block. */

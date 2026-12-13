@@ -1,0 +1,255 @@
+<?xml version='1.0'?>
+<home version='5300' name='userGuideExample.sh3d' camera='topCamera' wallHeight='250.0'>
+  <property name='com.eteks.sweethome3d.SweetHome3D.CatalogPaneDividerLocation' value='470'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.FrameHeight' value='1133'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.FrameWidth' value='1094'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.FrameX' value='23'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.FrameY' value='23'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.FurnitureViewportY' value='0'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.PlanPaneDividerLocation' value='533'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.PlanViewportX' value='0'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.PlanViewportY' value='0'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.ScreenHeight' value='1417'/>
+  <property name='com.eteks.sweethome3d.SweetHome3D.ScreenWidth' value='2525'/>
+  <furnitureVisibleProperty name='NAME'/>
+  <furnitureVisibleProperty name='WIDTH'/>
+  <furnitureVisibleProperty name='DEPTH'/>
+  <furnitureVisibleProperty name='HEIGHT'/>
+  <environment groundColor='006F7578' skyColor='FFF4F4F5' lightColor='00CFCFCF' observerCameraElevationAdjusted='false' ceillingLightColor='00000000' photoWidth='400' photoHeight='300' photoAspectRatio='RATIO_4_3' photoQuality='3' videoWidth='320' videoAspectRatio='RATIO_4_3' videoQuality='2' videoFrameRate='25'>
+    <observerCamera attribute='cameraPath' lens='PINHOLE' x='472.97394' y='694.1304' z='169.99733' yaw='-10.059396' pitch='0.26495355' fieldOfView='1.134464' time='1286884800069'/>
+    <observerCamera attribute='cameraPath' lens='PINHOLE' x='354.39972' y='533.0708' z='169.99733' yaw='-11.106593' pitch='0.38712654' fieldOfView='1.134464' time='1286884800069'/>
+    <observerCamera attribute='cameraPath' lens='PINHOLE' x='218.03947' y='347.8523' z='169.99733' yaw='-10.199022' pitch='0.23004696' fieldOfView='1.134464' time='1286884800069'/>
+    <observerCamera attribute='cameraPath' lens='PINHOLE' x='141.13011' y='269.20773' z='169.99733' yaw='-9.884863' pitch='0.23004696' fieldOfView='1.134464' time='1286884800069'/>
+    <observerCamera attribute='cameraPath' lens='PINHOLE' x='103.38806' y='193.04651' z='169.99733' yaw='-9.361264' pitch='0.23004696' fieldOfView='1.134464' time='1286884800069'/>
+    <observerCamera attribute='cameraPath' lens='PINHOLE' x='104.657486' y='173.08682' z='169.99733' yaw='-8.663133' pitch='0.4220331' fieldOfView='1.4835298' time='1286884800069'/>
+    <texture attribute='skyTexture' name='Blue sky' width='100.0' height='41.3' leftToRightOriented='false' image='1'/>
+  </environment>
+  <backgroundImage image='0' scaleDistance='474.0' scaleDistanceXStart='70.4' scaleDistanceYStart='800.0' scaleDistanceXEnd='630.6' scaleDistanceYEnd='803.0' xOrigin='35.5' yOrigin='27.1'/>
+  <print headerFormat='$date $time' footerFormat='$pageNumber / $pageCount' paperWidth='595.0' paperHeight='842.0' paperTopMargin='12.0' paperLeftMargin='18.0' paperBottomMargin='12.0' paperRightMargin='18.0' paperOrientation='PORTRAIT'/>
+  <compass x='622.0' y='64.0' diameter='100.0' northDirection='3.1241393' longitude='0.040724345' latitude='0.8528843' timeZone='Europe/Paris'/>
+  <observerCamera attribute='observerCamera' lens='PINHOLE' x='478.75317' y='663.3081' z='169.99733' yaw='-10.449405' pitch='0.27995354' fieldOfView='1.134464' time='1281609000122'/>
+  <camera attribute='topCamera' lens='PINHOLE' x='-162.32504' y='173.5235' z='892.20844' yaw='11.416178' pitch='1.0149993' fieldOfView='1.0995575' time='1286884800092'/>
+  <observerCamera attribute='storedCamera' name='Living room' lens='PINHOLE' x='478.75317' y='663.3081' z='169.99733' yaw='-10.449405' pitch='0.27995354' fieldOfView='1.134464' time='1281609000122'/>
+  <observerCamera attribute='storedCamera' name='Bathroom' lens='PINHOLE' x='356.97394' y='182.1304' z='169.99733' yaw='-9.28829' pitch='0.26495355' fieldOfView='1.134464' time='1286905800249'/>
+  <observerCamera attribute='storedCamera' name='Kitchen' lens='PINHOLE' x='104.657486' y='173.08682' z='169.99733' yaw='-8.663133' pitch='0.4220331' fieldOfView='1.4835298' time='1286884800069'/>
+  <pieceOfFurniture name='Sliding doors' model='3' icon='2' x='426.78894' y='334.44443' angle='3.1415927' width='136.2' depth='8.0' height='250.0' movable='false'/>
+  <pieceOfFurniture name='Fitted bath' model='5' icon='4' x='302.3685' y='109.644455' width='71.7' depth='198.4' height='72.0' movable='false'/>
+  <pieceOfFurniture name='Toilet unit' model='7' icon='6' x='455.7037' y='50.444435' width='40.0' depth='80.0' height='62.0' movable='false'/>
+  <pieceOfFurniture name='Washbasin' model='9' icon='8' x='385.77777' y='33.94444' width='56.0' depth='47.0' height='97.0' movable='false'/>
+  <pieceOfFurniture name='Towel rack' model='11/com_bath3.obj' icon='10' x='479.62967' y='120.17776' elevation='58.7' angle='1.5707964' width='60.0' depth='16.8' height='41.8'/>
+  <pieceOfFurniture name='Toilet paper dispenser' model='13/bathroom-tissue.obj' icon='12' x='478.9463' y='57.316673' elevation='85.4' angle='1.5707964' width='21.3' depth='17.3' height='15.0'/>
+  <pieceOfFurniture name='Soap bottle' model='15' icon='14' x='328.29626' y='21.433336' elevation='63.0' angle='0.5235988' width='8.0' depth='4.2' height='15.3'/>
+  <pieceOfFurniture name='Shampoo' model='17' icon='16' x='275.55188' y='23.699993' elevation='63.0' angle='5.7595863' width='7.4' depth='3.4' height='16.7'/>
+  <pieceOfFurniture name='Clothes washer' model='19' icon='18' x='50.592583' y='38.698143' width='60.0' depth='57.1' height='85.0'/>
+  <pieceOfFurniture name='Kitchen cabinet' model='21' icon='20' x='227.77777' y='42.444443' width='60.0' depth='64.0' height='85.0' movable='false'/>
+  <pieceOfFurniture name='Glass door cabinet' model='23' icon='22' x='133.68526' y='30.34815' elevation='131.7' width='81.0' depth='40.4' height='118.0' color='FFEFEFF0'/>
+  <pieceOfFurniture name='Glass door cabinet' model='23' icon='22' x='214.89513' y='30.34815' elevation='131.7' width='81.0' depth='40.4' height='118.0' modelMirrored='true' color='FFEFEFF0'/>
+  <pieceOfFurniture name='Glass' model='25/highball-glass.obj' icon='24' x='103.43519' y='26.422836' elevation='158.9' width='4.5' depth='4.5' height='9.1'/>
+  <pieceOfFurniture name='Glass' model='25/highball-glass.obj' icon='24' x='111.9784' y='26.669746' elevation='158.9' width='4.5' depth='4.5' height='9.1'/>
+  <pieceOfFurniture name='Glass' model='25/highball-glass.obj' icon='24' x='120.66976' y='26.669746' elevation='158.9' width='4.5' depth='4.5' height='9.1'/>
+  <pieceOfFurniture name='Glass' model='25/highball-glass.obj' icon='24' x='120.521614' y='36.003082' elevation='158.9' width='4.5' depth='4.5' height='9.1'/>
+  <pieceOfFurniture name='Glass' model='25/highball-glass.obj' icon='24' x='103.28703' y='35.756172' elevation='158.9' width='4.5' depth='4.5' height='9.1'/>
+  <pieceOfFurniture name='Glass' model='25/highball-glass.obj' icon='24' x='111.83024' y='36.003082' elevation='158.9' width='4.5' depth='4.5' height='9.1'/>
+  <pieceOfFurniture name='Plate' model='27/bread-plate.obj' icon='26' x='146.19757' y='32.148132' elevation='158.8' width='20.0' depth='20.0' height='2.2'/>
+  <pieceOfFurniture name='Plate' model='27/bread-plate.obj' icon='26' x='146.19757' y='32.148132' elevation='160.4' width='20.0' depth='20.0' height='2.2'/>
+  <pieceOfFurniture name='Plate' model='27/bread-plate.obj' icon='26' x='146.19757' y='32.148132' elevation='162.0' width='20.0' depth='20.0' height='2.2'/>
+  <pieceOfFurniture name='Plate' model='27/bread-plate.obj' icon='26' x='146.19757' y='32.148132' elevation='163.5' width='20.0' depth='20.0' height='2.2'/>
+  <pieceOfFurniture name='Oil servers' model='29/oil-servers.obj' icon='28' x='215.79196' y='14.439507' elevation='85.3' width='14.3' depth='7.2' height='34.6'/>
+  <pieceOfFurniture name='Window blind' model='31/window-blinds.obj' icon='30' x='31.111145' y='154.98889' elevation='65.1' angle='4.712389' width='80.0' depth='8.2' height='159.8' color='FFD0BF97'/>
+  <pieceOfFurniture name='Window blind' model='31/window-blinds.obj' icon='30' x='28.444473' y='474.54443' elevation='65.1' angle='4.712389' width='80.0' depth='8.2' height='159.8' color='FFD0BF97'/>
+  <pieceOfFurniture name='Window blind' model='31/window-blinds.obj' icon='30' x='28.444443' y='556.32214' elevation='65.1' angle='4.712389' width='80.0' depth='8.2' height='159.8' color='FFD0BF97'/>
+  <pieceOfFurniture name='Electric radiator' model='33' icon='32' x='482.35196' y='179.8889' elevation='20.0' angle='1.5707964' width='37.0' depth='10.0' height='45.0' movable='false'/>
+  <pieceOfFurniture name='Electric radiator' model='33' icon='32' x='25.166742' y='648.7779' elevation='20.0' angle='4.712389' width='37.0' depth='10.0' height='45.0' movable='false'/>
+  <pieceOfFurniture name='Convertible sofa' model='35' icon='34' x='421.5' y='440.30237' width='147.0' depth='87.0' height='87.0' shininess='0.0'/>
+  <pieceOfFurniture name='Glass table' model='37/glass-dining-table.obj' icon='36' x='60.477715' y='356.2524' angle='1.5707964' width='143.1' depth='78.0' height='75.0'/>
+  <pieceOfFurniture name='Chair' model='39/office_chair.obj' icon='38' x='116.244484' y='348.48016' angle='1.519443' width='63.5' depth='63.8' height='110.0'/>
+  <pieceOfFurniture name='Filing cabinet' model='41/filing-cabinet.obj' icon='40' x='55.73342' y='388.45233' angle='4.712389' width='27.9' depth='50.8' height='60.0'/>
+  <pieceOfFurniture name='Apple iMac 2004' model='43/apple_pc.obj' icon='42' x='50.444447' y='395.34686' elevation='75.0' angle='4.1887903' width='44.0' depth='36.2' height='38.0'/>
+  <pieceOfFurniture name='Mouse' model='45' icon='44' x='43.88889' y='360.9635' elevation='75.0' angle='4.1887903' width='6.0' depth='10.1' height='2.4' color='FFDDDBDA' modelRotation='0 0 -1 0 1 0 1 0 0'/>
+  <pieceOfFurniture name='Pencil' model='47/pencil1.obj' icon='46' x='30.033346' y='345.46906' elevation='75.0' angle='3.1415927' width='1.4' depth='20.0' height='1.0' modelRotation='1 0 0 0 0 1 0 -1 0'/>
+  <pieceOfFurniture name='Carpet' model='49' icon='48' x='193.1111' y='554.8025' width='140.0' depth='140.0' height='0.4' color='FF616C8C' shininess='0.0'/>
+  <pieceOfFurniture name='Chair -2-' model='51' icon='50' x='193.02774' y='490.358' width='38.5' depth='52.0' height='98.0' color='FF956B22'/>
+  <pieceOfFurniture name='Chair -2-' model='51' icon='50' x='270.8055' y='556.5802' angle='1.5707964' width='38.5' depth='52.0' height='98.0' color='FF956B22'/>
+  <pieceOfFurniture name='Chair -2-' model='51' icon='50' x='117.91663' y='549.4691' angle='4.712389' width='38.5' depth='52.0' height='98.0' color='FF956B22'/>
+  <pieceOfFurniture name='Vase -2-' model='53/vase2.obj' icon='52' x='194.48895' y='554.4024' elevation='73.8' width='27.2' depth='27.2' height='30.0'/>
+  <pieceOfFurniture name='Picture portrait' model='55' icon='54' x='21.56358' y='660.5098' elevation='150.0' angle='4.712389' width='21.3' depth='0.6' height='30.0'/>
+  <pieceOfFurniture name='Piano stool' model='57' icon='56' x='96.51606' y='673.28143' width='35.6' depth='37.6' height='48.0'/>
+  <pieceOfFurniture name='Shelves -2-' model='59' icon='58' x='276.8389' y='703.43585' width='207.9' depth='42.6' height='189.1' color='FF9E8C6C'/>
+  <pieceOfFurniture name='TV unit' model='61' icon='60' x='437.9999' y='688.5801' angle='2.8797934' width='100.0' depth='52.0' height='93.0'/>
+  <pieceOfFurniture name='DVD player' model='63/dvd.obj' icon='62' x='437.94443' y='676.6801' elevation='10.7' angle='2.8797934' width='43.0' depth='28.2' height='5.6'/>
+  <pieceOfFurniture name='Glass-door cabinet' model='65' icon='64' x='331.0111' y='360.4635' angle='1.5707964' width='70.1' depth='40.2' height='149.1'/>
+  <pieceOfFurniture name='Plant' model='67' icon='66' x='61.88889' y='464.46902' angle='4.712389' width='58.0' depth='50.0' height='82.0'/>
+  <pieceOfFurniture name='Alarm clock' model='69' icon='68' x='340.94446' y='425.76907' elevation='50.0' angle='5.759587' width='9.0' depth='4.6' height='5.0'/>
+  <pieceOfFurniture name='Long drink glass' model='71' icon='70' x='326.80856' y='339.40427' elevation='118.2' width='5.5' depth='5.5' height='17.8'/>
+  <pieceOfFurniture name='Long drink glass' model='71' icon='70' x='338.51227' y='339.2561' elevation='118.2' width='5.5' depth='5.5' height='17.8'/>
+  <pieceOfFurniture name='Long drink glass' model='71' icon='70' x='338.3641' y='350.9598' elevation='118.2' width='5.5' depth='5.5' height='17.8'/>
+  <pieceOfFurniture name='Long drink glass' model='71' icon='70' x='326.6604' y='351.10797' elevation='118.2' width='5.5' depth='5.5' height='17.8'/>
+  <pieceOfFurniture name='Long drink glass' model='71' icon='70' x='338.36414' y='363.99686' elevation='118.2' width='5.5' depth='5.5' height='17.8'/>
+  <pieceOfFurniture name='Long drink glass' model='71' icon='70' x='326.66043' y='364.14502' elevation='118.2' width='5.5' depth='5.5' height='17.8'/>
+  <pieceOfFurniture name='Coffee maker' model='73/coffee-maker.obj' icon='72' x='243.58076' y='26.856102' elevation='85.9' width='18.6' depth='28.7' height='30.0'/>
+  <pieceOfFurniture name='Antelope Canyon frame' model='75/AntelopeCanyonFrame.obj' icon='74' x='23.508007' y='358.82333' elevation='104.6' angle='4.712389' width='50.100002' depth='0.8' height='90.0'/>
+  <pieceOfFurniture name='Mont Blanc frame' model='77/MontBlancFrame.obj' icon='76' x='491.23422' y='570.1326' elevation='123.0' angle='1.5707964' width='94.468506' depth='1.5983069' height='47.8597'/>
+  <pieceOfFurniture name='Mirror' model='79/mirror.obj' icon='78' x='383.76666' y='11.9833355' elevation='106.0' width='60.0' depth='1.3000001' height='80.0'/>
+  <pieceOfFurniture catalogId='Geantick#bocalPoisson' name='Fish bowl' model='81' icon='80' x='51.388382' y='309.55234' elevation='75.0' width='33.5' depth='33.5' height='28.4'/>
+  <pieceOfFurniture name='Mirror' model='79/mirror.obj' icon='78' x='392.76666' y='331.6111' elevation='2.0' width='70.0' depth='1.0' height='247.0'/>
+  <pieceOfFurniture catalogId='Scopia#complements2' name='Candle' model='83/complements2.obj' icon='82' x='248.50653' y='706.9125' elevation='97.0' width='13.0' depth='13.0' height='15.0'/>
+  <doorOrWindow name='Double French window' model='85' icon='84' x='10.833255' y='514.30133' elevation='11.0' angle='4.712389' width='166.0' depth='41.0' height='210.0' movable='false' wallThickness='0.7352941' cutOutShape='M0,0 v1 h1 v-1 z'>
+    <sash xAxis='0.015151516' yAxis='0.7352941' width='0.4810606' startAngle='0.0' endAngle='-1.5707964'/>
+    <sash xAxis='0.9848485' yAxis='0.7352941' width='0.4810606' startAngle='3.1415927' endAngle='4.712389'/>
+  </doorOrWindow>
+  <doorOrWindow name='French window' model='87' icon='86' x='10.364134' y='152.49771' elevation='11.0' angle='4.7060676' width='76.0' depth='40.800198' height='210.0' modelMirrored='true' movable='false' wallThickness='0.7352941' cutOutShape='M0,0 v1 h1 v-1 z'>
+    <sash xAxis='0.021978023' yAxis='0.7352941' width='0.94505495' startAngle='0.0' endAngle='-1.5707964'/>
+  </doorOrWindow>
+  <doorOrWindow catalogId='Kator Legaz#exterior-door-02' name='Exterior door -2-' model='89/exterior-door-02.obj' icon='88' x='541.68884' y='274.1569' angle='1.5707964' width='98.6' depth='23.733532' height='205.0' color='FF773838' movable='false' wallThickness='0.84269667' cutOutShape='M0,0 v1 h1 v-1 z'>
+    <sash xAxis='0.9229209' yAxis='0.84269667' width='0.841785' startAngle='3.1415927' endAngle='4.712389'/>
+  </doorOrWindow>
+  <doorOrWindow name='Door' model='91' icon='90' x='51.119843' y='74.08322' angle='1.7484555E-7' width='62.0' depth='15.0' height='208.5' movable='false' wallThickness='0.51724136' wallDistance='0.06896552' cutOutShape='M0,0 v1 h1 v-1 z'>
+    <sash xAxis='0.05464481' yAxis='0.5862069' width='0.89071035' startAngle='0.0' endAngle='-1.5707964'/>
+  </doorOrWindow>
+  <light catalogId='Artist373#lamp' name='Lamp -3-' model='93' icon='92' x='327.63837' y='412.07913' elevation='50.0' width='30.0' depth='30.0' height='38.7' power='0.14999986'>
+    <lightSource x='0.5' y='0.5' z='0.9043927' color='00777777' diameter='0.18333334'/>
+  </light>
+  <light catalogId='Kator Legaz#hanging-restaurant-light' name='Hanging light' model='95/hanging-restaurant-light.obj' icon='94' x='110.28838' y='130.72913' elevation='183.8' width='39.3' depth='39.3' height='66.200005' power='0.25'>
+    <lightSource x='0.5' y='0.5' z='0.13595167' color='00888888' diameter='0.16539441'/>
+  </light>
+  <pieceOfFurniture name='Round table' model='97' icon='96' x='193.22221' y='553.13574' elevation='0.4' width='126.0' depth='126.0' height='74.0' color='FF946A22'/>
+  <pieceOfFurniture name='Wardrobe' model='99' icon='98' x='206.8889' y='244.54312' width='100.0' depth='54.0' height='165.0' color='FF9E7D20'/>
+  <pieceOfFurniture name='Cooker' model='101' icon='100' x='227.32407' y='107.07913' angle='1.5707964' width='60.0' depth='62.0' height='85.0'/>
+  <pieceOfFurniture name='Sink' model='103' icon='102' x='150.2222' y='42.444443' width='120.0' depth='64.0' height='106.0' movable='false'/>
+  <pieceOfFurniture name='Fridge &amp; Freezer' model='105' icon='104' x='224.22217' y='176.77777' angle='1.5707964' width='60.0' depth='66.0' height='185.0'/>
+  <pieceOfFurniture name='Bedside table' model='107' icon='106' x='330.55554' y='414.91348' width='38.0' depth='38.0' height='50.0' color='FF9E7D20'/>
+  <doorOrWindow name='Open door' model='109' icon='108' x='90.790245' y='242.65753' width='86.0' depth='68.0002' height='208.5' movable='false' wallThickness='0.11029412' wallDistance='0.014705882' cutOutShape='M0,0 v1 h1 v-1 z'>
+    <sash xAxis='0.05464481' yAxis='0.125' width='0.89071035' startAngle='0.0' endAngle='-1.5707964'/>
+  </doorOrWindow>
+  <doorOrWindow name='Open door' model='109' icon='108' x='325.4167' y='283.8569' angle='1.5707964' width='86.0' depth='68.0002' height='208.5' movable='false' wallThickness='0.11029412' wallDistance='0.014705882' cutOutShape='M0,0 v1 h1 v-1 z'>
+    <sash xAxis='0.05464481' yAxis='0.125' width='0.89071035' startAngle='0.0' endAngle='-1.5707964'/>
+  </doorOrWindow>
+  <doorOrWindow name='Open door' model='109' icon='108' x='401.90137' y='184.15755' angle='3.1415927' width='86.0' depth='68.0002' height='208.5' movable='false' wallThickness='0.11029412' wallDistance='0.014705882' cutOutShape='M0,0 v1 h1 v-1 z'>
+    <sash xAxis='0.05464481' yAxis='0.125' width='0.89071035' startAngle='0.0' endAngle='-1.5707964'/>
+  </doorOrWindow>
+  <light catalogId='Kator Legaz#fluorescent-strip' name='Fluorescent strip' model='111/fluorescent-strip.obj' icon='110' x='384.58282' y='14.450001' elevation='187.0' width='55.0' depth='8.900001' height='8.3' movable='false' power='0.19'>
+    <lightSource x='0.33636364' y='0.20224719' z='0.5' color='00888888' diameter='0.09090909'/>
+    <lightSource x='0.6636364' y='0.20224719' z='0.5' color='00888888' diameter='0.09090909'/>
+  </light>
+  <light catalogId='Kator Legaz#track-lights' name='Track lights' model='113/track-lights.obj' icon='112' x='92.63838' y='716.4167' elevation='175.0' angle='3.1415927' width='100.0' depth='17.0' height='13.8' power='0.100000046'>
+    <lightSource x='0.103' y='0.15882353' z='0.31159422' color='00444444'/>
+    <lightSource x='0.38' y='0.07058824' z='0.5652174' color='00444444'/>
+    <lightSource x='0.603' y='0.11176471' z='0.81884056' color='00444444'/>
+    <lightSource x='0.893' y='0.21764706' z='0.14492753' color='00444444'/>
+  </light>
+  <pieceOfFurniture name='Piano' model='115' icon='114' x='91.8468' y='703.4167' angle='3.1415927' width='140.0' depth='43.0' height='82.0'/>
+  <light name='White light source' model='117' icon='116' planIcon='118' x='191.5371' y='553.76917' elevation='220.0' width='35.0' depth='35.0' height='35.0' deformable='false' texturable='false' power='0.35999995'>
+    <lightSource x='0.5' y='0.5' z='0.5' color='00BBBBBB' diameter='1.0'/>
+  </light>
+  <wall id='wall0' wallAtStart='wall8' wallAtEnd='wall1' xStart='499.40744' yStart='0.0' xEnd='499.40744' yEnd='207.11421' height='250.0' thickness='25.0'>
+    <texture attribute='rightSideTexture' name='Grey tiles' width='31.5' height='31.5' leftToRightOriented='false' image='120'/>
+  </wall>
+  <wall id='wall1' wallAtStart='wall0' wallAtEnd='wall2' xStart='499.40744' yStart='207.11421' xEnd='543.5555' yEnd='207.11421' height='250.0' thickness='20.0'/>
+  <wall id='wall2' wallAtStart='wall1' wallAtEnd='wall3' xStart='543.5555' yStart='207.11421' xEnd='543.5555' yEnd='340.25' height='250.0' thickness='20.0'/>
+  <wall id='wall3' wallAtStart='wall2' wallAtEnd='wall9' xStart='543.5555' yStart='340.25' xEnd='507.1111' yEnd='340.25' height='250.0' thickness='20.0'/>
+  <wall id='wall4' wallAtStart='wall10' wallAtEnd='wall5' xStart='507.1111' yStart='734.9167' xEnd='5.3333287' yEnd='734.9167' height='250.0' thickness='20.0' rightSideColor='FFC7E0ED'/>
+  <wall id='wall5' wallAtStart='wall4' wallAtEnd='wall6' xStart='5.3333287' yStart='734.9167' xEnd='5.3333287' yEnd='210.91667' height='250.0' thickness='30.0' rightSideColor='FFC7E0ED'>
+    <texture attribute='leftSideTexture' name='Small bricks' width='23.0' height='14.9' leftToRightOriented='false' image='121'/>
+  </wall>
+  <wall id='wall6' wallAtStart='wall5' wallAtEnd='wall7' xStart='5.3333287' yStart='210.91667' xEnd='4.0' yEnd='0.0' height='250.0' thickness='30.0'>
+    <texture attribute='leftSideTexture' name='Small bricks' width='23.0' height='14.9' leftToRightOriented='false' image='121'/>
+  </wall>
+  <wall id='wall7' wallAtStart='wall6' wallAtEnd='wall8' xStart='4.0' yStart='0.0' xEnd='257.3333' yEnd='0.0' height='250.0' thickness='20.0'/>
+  <wall id='wall8' wallAtStart='wall7' wallAtEnd='wall0' xStart='257.3333' yStart='0.0' xEnd='499.40744' yEnd='0.0' height='250.0' thickness='20.0'>
+    <texture attribute='rightSideTexture' name='Grey tiles' width='31.5' height='31.5' leftToRightOriented='false' image='120'/>
+  </wall>
+  <wall id='wall9' wallAtStart='wall3' wallAtEnd='wall10' xStart='507.1111' yStart='340.25' xEnd='507.1111' yEnd='394.88904' height='250.0' thickness='25.0'/>
+  <wall id='wall10' wallAtStart='wall9' wallAtEnd='wall4' xStart='507.1111' yStart='394.88904' xEnd='507.1111' yEnd='734.9167' height='250.0' thickness='25.0' rightSideColor='FFC7E0ED'/>
+  <wall id='wall11' wallAtEnd='wall12' xStart='2.6666641' yStart='213.40753' xEnd='262.07407' yEnd='213.40753' height='250.0' thickness='7.5' rightSideColor='FFC7E0ED'/>
+  <wall id='wall12' wallAtStart='wall11' xStart='262.07407' yStart='213.40753' xEnd='262.07407' yEnd='0.22236061' height='250.0' thickness='7.5'>
+    <texture attribute='rightSideTexture' name='Grey tiles' width='31.5' height='31.5' leftToRightOriented='false' image='120'/>
+  </wall>
+  <wall id='wall13' wallAtEnd='wall14' xStart='502.66666' yStart='213.40755' xEnd='354.66666' yEnd='213.40755' height='250.0' thickness='7.5'>
+    <texture attribute='rightSideTexture' name='Grey tiles' width='31.5' height='31.5' leftToRightOriented='false' image='120'/>
+  </wall>
+  <wall id='wall14' wallAtStart='wall13' xStart='354.66666' yStart='213.40755' xEnd='261.3333' yEnd='213.40755' height='250.0' thickness='7.5' leftSideColor='FFC7E0ED'>
+    <texture attribute='rightSideTexture' name='Grey tiles' width='31.5' height='31.5' leftToRightOriented='false' image='120'/>
+  </wall>
+  <wall id='wall15' wallAtEnd='wall16' xStart='505.33334' yStart='392.22238' xEnd='354.66666' yEnd='392.22238' height='250.0' thickness='7.5' leftSideColor='FFC7E0ED'/>
+  <wall id='wall16' wallAtStart='wall15' xStart='354.66666' yStart='392.22238' xEnd='354.66666' yEnd='214.88902' height='250.0' thickness='7.5' leftSideColor='FFC7E0ED'/>
+  <wall id='wall17' wallAtEnd='wall18' xStart='86.666664' yStart='3.333332' xEnd='86.666664' yEnd='71.333336' height='250.0' thickness='7.5'/>
+  <wall id='wall18' wallAtStart='wall17' xStart='86.666664' yStart='71.333336' xEnd='9.333328' yEnd='71.333336' height='250.0' thickness='7.5'/>
+  <room name='Living room' nameXOffset='-44.0' nameYOffset='-62.0' areaVisible='true' areaXOffset='-41.999985' areaYOffset='-28.0' floorColor='FF787B87' ceilingColor='FFFEFEFF'>
+    <point x='47.46998' y='213.51678'/>
+    <point x='47.46998' y='217.29178'/>
+    <point x='20.333328' y='217.15753'/>
+    <point x='20.333328' y='724.9167'/>
+    <point x='494.6111' y='724.9167'/>
+    <point x='494.6111' y='395.97238'/>
+    <point x='350.91666' y='395.97238'/>
+    <point x='350.91666' y='325.76428'/>
+    <point x='354.69165' y='325.76428'/>
+    <point x='354.69165' y='245.20428'/>
+    <point x='350.91666' y='245.20428'/>
+    <point x='350.91666' y='217.15755'/>
+    <point x='261.3333' y='217.2918'/>
+    <point x='261.3333' y='217.29178'/>
+    <point x='128.02998' y='217.29178'/>
+    <point x='128.02998' y='213.51678'/>
+  </room>
+  <room areaVisible='true' areaXOffset='30.0' areaYOffset='10.0' ceilingColor='FFFEFEFF'>
+    <texture attribute='floorTexture' name='Dark blue tiles' width='33.5' height='33.5' leftToRightOriented='false' image='119'/>
+    <point x='264.93518' y='10.0'/>
+    <point x='264.93518' y='209.65755'/>
+    <point x='364.8033' y='209.65755'/>
+    <point x='364.8033' y='213.43254'/>
+    <point x='445.3633' y='213.43254'/>
+    <point x='445.3633' y='209.65755'/>
+    <point x='486.90744' y='209.65755'/>
+    <point x='486.90744' y='10.0'/>
+  </room>
+  <room name='Kitchen' nameXOffset='-40.0' nameYOffset='-6.0' areaVisible='true' areaXOffset='-28.0' areaYOffset='80.0' ceilingColor='FFFEFEFF'>
+    <texture attribute='floorTexture' name='Grey tiles' width='31.5' height='31.5' leftToRightOriented='false' image='120'/>
+    <point x='90.416664' y='10.0'/>
+    <point x='90.416664' y='75.083336'/>
+    <point x='82.53866' y='75.083336'/>
+    <point x='82.53866' y='71.308334'/>
+    <point x='20.92799' y='71.308334'/>
+    <point x='20.92799' y='75.083336'/>
+    <point x='19.474945' y='75.083336'/>
+    <point x='20.325668' y='209.65753'/>
+    <point x='47.46998' y='209.65753'/>
+    <point x='47.46998' y='213.43253'/>
+    <point x='128.02998' y='213.43253'/>
+    <point x='128.02998' y='209.65753'/>
+    <point x='258.32407' y='209.65753'/>
+    <point x='258.32407' y='10.0'/>
+  </room>
+  <room areaVisible='true' areaXOffset='-2.0' areaYOffset='-26.0' floorColor='FF787B87' ceilingColor='FFFEFEFF'>
+    <point x='364.8033' y='213.38255'/>
+    <point x='364.8033' y='217.15755'/>
+    <point x='358.41666' y='217.15755'/>
+    <point x='358.41666' y='245.07004'/>
+    <point x='354.64166' y='245.07004'/>
+    <point x='354.64166' y='325.63004'/>
+    <point x='358.41666' y='325.63004'/>
+    <point x='358.41666' y='388.47238'/>
+    <point x='494.6111' y='388.47238'/>
+    <point x='494.6111' y='330.25'/>
+    <point x='533.5555' y='330.25'/>
+    <point x='533.5555' y='324.25'/>
+    <point x='543.5555' y='324.25'/>
+    <point x='543.5555' y='226.25'/>
+    <point x='534.0555' y='226.25'/>
+    <point x='533.5555' y='217.11421'/>
+    <point x='502.66666' y='217.11421'/>
+    <point x='502.66666' y='217.15755'/>
+    <point x='445.3633' y='217.15755'/>
+    <point x='445.3633' y='213.38255'/>
+  </room>
+  <dimensionLine xStart='20.418976' yStart='713.2593' xEnd='494.41898' yEnd='713.2593' offset='53.333313'/>
+  <dimensionLine xStart='20.37405' yStart='723.6881' xEnd='20.37405' yEnd='217.68814' offset='-61.33333'/>
+  <dimensionLine xStart='20.670357' yStart='210.14816' xEnd='20.670357' yEnd='10.148163' offset='-61.62963'/>
+  <dimensionLine xStart='18.892578' yStart='9.851852' xEnd='257.89258' yEnd='9.851852' offset='-37.03704'/>
+  <dimensionLine xStart='266.3' yStart='9.555557' xEnd='486.3' yEnd='9.555557' offset='-36.740746'/>
+  <dimensionLine xStart='358.29922' yStart='323.6296' xEnd='533.2992' yEnd='323.6296' offset='0.0'/>
+  <label x='248.63838' y='-50.920864'>
+    <textStyle fontSize='22.0' bold='true'/>
+    <text>My home</text>
+  </label>
+</home>

@@ -1,0 +1,387 @@
+// The furniture models: each model entry of the archive is parsed once, simplified once per triangle budget
+// (pieces that repeat share the result), and only then placed — so 79 identical trees are one simplified
+// tree in memory, not 79 full ones. Placement follows Sweet Home 3D's plan: the model (after its
+// modelRotation) is fitted into the piece's width × height × depth box, mirrored if asked, tilted by pitch and
+// roll, turned by the plan angle and set at (x, level elevation + elevation, y).
+import {strFromU8} from 'fflate';
+import {MeshoptSimplifier} from 'meshoptimizer';
+import {Vector3} from 'three';
+import {ConvexHull} from 'three/examples/jsm/math/ConvexHull.js';
+import {parseObj, parseMtl, guessMaterial} from './obj.js';
+import {mat4, CM, toGl} from './geom.js';
+
+const LEAF_GROUP = /^sweethome3d_opening_on_(hinge|rail)_(\d+)/;
+
+/**
+ * A "slot mesh": indexed triangles in the model's own space with a material slot per vertex. Slots are
+ * resolved to colours at placement, because a piece may override the colour of its model's materials.
+ */
+function slotMesh(vertexCount, indexCount) {
+    return {
+        pos: new Float32Array(vertexCount * 3),
+        nrm: new Float32Array(vertexCount * 3),
+        slot: new Uint16Array(vertexCount),
+        idx: new Uint32Array(indexCount),
+    };
+}
+
+const triangles = m => (m ? m.idx.length / 3 : 0);
+
+function computeNormals(pos, idx, nrm) {
+    nrm.fill(0);
+    for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+        const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+        const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const k of [a, b, c]) {
+            nrm[k] += nx;
+            nrm[k + 1] += ny;
+            nrm[k + 2] += nz;
+        }
+    }
+    for (let i = 0; i < nrm.length; i += 3) {
+        const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1;
+        nrm[i] /= l;
+        nrm[i + 1] /= l;
+        nrm[i + 2] /= l;
+    }
+}
+
+/** Merge parts into one slot mesh. */
+function mergeParts(parts) {
+    let nv = 0, ni = 0;
+    for (const p of parts) {
+        nv += p.positions.length / 3;
+        ni += p.indices.length;
+    }
+    if (!ni) return null;
+    const m = slotMesh(nv, ni);
+    let vo = 0, io = 0;
+    for (const p of parts) {
+        const n = p.positions.length / 3;
+        m.pos.set(p.positions, vo * 3);
+        if (p.normals) m.nrm.set(p.normals, vo * 3);
+        else {
+            const nrm = new Float32Array(p.positions.length);
+            computeNormals(p.positions, p.indices, nrm);
+            m.nrm.set(nrm, vo * 3);
+        }
+        m.slot.fill(p.slot, vo, vo + n);
+        for (let k = 0; k < p.indices.length; k++) m.idx[io + k] = p.indices[k] + vo;
+        vo += n;
+        io += p.indices.length;
+    }
+    return m;
+}
+
+/** Keep only the vertices `idx` uses, in first-use order. */
+function compact(src, idx) {
+    const remap = new Int32Array(src.slot.length).fill(-1);
+    let n = 0;
+    for (let i = 0; i < idx.length; i++) if (remap[idx[i]] < 0) remap[idx[i]] = n++;
+    const out = slotMesh(n, idx.length);
+    for (let v = 0; v < remap.length; v++) {
+        const j = remap[v];
+        if (j < 0) continue;
+        out.pos[j * 3] = src.pos[v * 3];
+        out.pos[j * 3 + 1] = src.pos[v * 3 + 1];
+        out.pos[j * 3 + 2] = src.pos[v * 3 + 2];
+        out.nrm[j * 3] = src.nrm[v * 3];
+        out.nrm[j * 3 + 1] = src.nrm[v * 3 + 1];
+        out.nrm[j * 3 + 2] = src.nrm[v * 3 + 2];
+        out.slot[j] = src.slot[v];
+    }
+    for (let i = 0; i < idx.length; i++) out.idx[i] = remap[idx[i]];
+    return out;
+}
+
+/** Number of connected islands (vertices welded by position): foliage has thousands of loose leaves. */
+function islands(m) {
+    const n = m.slot.length;
+    const weld = new Map();
+    const id = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+        const k = `${Math.round(m.pos[i * 3] * 1e3)},${Math.round(m.pos[i * 3 + 1] * 1e3)},${Math.round(m.pos[i * 3 + 2] * 1e3)}`;
+        let w = weld.get(k);
+        if (w === undefined) weld.set(k, (w = weld.size));
+        id[i] = w;
+    }
+    const parent = new Int32Array(weld.size).map((_, i) => i);
+    const find = x => {
+        while (parent[x] !== x) x = parent[x] = parent[parent[x]];
+        return x;
+    };
+    for (let t = 0; t < m.idx.length; t += 3) {
+        const a = find(id[m.idx[t]]);
+        parent[find(id[m.idx[t + 1]])] = a;
+        parent[find(id[m.idx[t + 2]])] = a;
+    }
+    let count = 0;
+    for (let i = 0; i < parent.length; i++) if (find(i) === i) count++;
+    return count;
+}
+
+/** A convex hull as a stand-in for foliage, flat-shaded, each corner taking the slot of the nearest vertex. */
+function hullProxy(m, maxTris) {
+    const n = m.slot.length;
+    const want = Math.max(24, Math.min(4000, maxTris));
+    const step = Math.max(1, Math.floor(n / want));
+    const pts = [];
+    for (let i = 0; i < n; i += step) pts.push(new Vector3(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]));
+    const hull = new ConvexHull().setFromPoints(pts);
+    const sampleStep = Math.max(1, Math.floor(n / 2000));
+    const nearestSlot = p => {
+        let best = Infinity, bi = 0;
+        for (let i = 0; i < n; i += sampleStep) {
+            const dx = m.pos[i * 3] - p.x, dy = m.pos[i * 3 + 1] - p.y, dz = m.pos[i * 3 + 2] - p.z;
+            const d = dx * dx + dy * dy + dz * dz;
+            if (d < best) [best, bi] = [d, i];
+        }
+        return m.slot[bi];
+    };
+    const verts = [], nrms = [], slots = [], idx = [];
+    for (const face of hull.faces) {
+        let edge = face.edge;
+        const ring = [];
+        do {
+            ring.push(edge.head().point);
+            edge = edge.next;
+        } while (edge !== face.edge);
+        const base = slots.length;
+        for (const p of ring) {
+            verts.push(p.x, p.y, p.z);
+            nrms.push(face.normal.x, face.normal.y, face.normal.z);
+            slots.push(nearestSlot(p));
+        }
+        for (let i = 1; i + 1 < ring.length; i++) idx.push(base, base + i, base + i + 1);
+    }
+    const out = slotMesh(slots.length, idx.length);
+    out.pos.set(verts);
+    out.nrm.set(nrms);
+    out.slot.set(slots);
+    out.idx.set(idx);
+    return out;
+}
+
+/** Simplify a slot mesh to at most about `maxTris` triangles (meshoptimizer; sloppy as the fallback). */
+function simplify(m, maxTris, error) {
+    if (!m || triangles(m) <= maxTris) return m;
+    const target = Math.max(3, maxTris * 3);
+    let [out] = MeshoptSimplifier.simplify(m.idx, m.pos, 3, target, error, []);
+    if (out.length > target * 1.2) [out] = MeshoptSimplifier.simplifySloppy(m.idx, m.pos, 3, null, target, 0.25);
+    if (out.length > target * 2) [out] = MeshoptSimplifier.simplifySloppy(m.idx, m.pos, 3, null, target, 1);
+    return compact(m, out);
+}
+
+/**
+ * The models of one archive. `get(name)` parses a model once; `variant(name, {split, budget})` gives its
+ * groups (the frame, and for doors and windows each leaf apart) simplified to the budget, cached by budget
+ * bucket; `release()` drops what the import no longer needs.
+ */
+export class ModelLibrary {
+    constructor(archive, {error = 0.02} = {}) {
+        this.archive = archive;
+        this.error = error;
+        this.models = new Map();
+        this.stats = {models: 0, missing: 0, sourceTriangles: 0, guessedMaterials: 0, hulls: 0, simplified: 0};
+    }
+
+    get(name) {
+        if (this.models.has(name)) return this.models.get(name);
+        let model = null;
+        const bytes = name ? this.archive.read(name) : null;
+        if (!bytes) {
+            this.stats.missing++;
+        } else {
+            const obj = parseObj(strFromU8(bytes, true));
+            this.archive.release(name);
+            const dir = name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '';
+            const mtl = new Map();
+            for (const lib of obj.mtllibs) {
+                const m = this.archive.read(dir + lib);
+                if (m) for (const [k, v] of parseMtl(strFromU8(m, true))) mtl.set(k, v);
+            }
+            const slots = [];
+            const slotOf = new Map();
+            let tris = 0;
+            for (const p of obj.parts) {
+                tris += p.indices.length / 3;
+                if (!slotOf.has(p.material)) {
+                    let mat = mtl.get(p.material);
+                    if (!mat) {
+                        mat = guessMaterial(p.material);
+                        this.stats.guessedMaterials++;
+                    }
+                    slotOf.set(p.material, slots.length);
+                    slots.push({name: p.material, color: mat.color, opacity: mat.opacity ?? 1});
+                }
+                p.slot = slotOf.get(p.material);
+            }
+            model = {name, parts: obj.parts, slots, triangles: tris, fits: new Map(), variants: new Map(), foliage: null};
+            this.stats.models++;
+            this.stats.sourceTriangles += tris;
+        }
+        this.models.set(name, model);
+        return model;
+    }
+
+    /** Bounding box of the model under its modelRotation — from the full model, so simplification never moves the fit. */
+    fit(model, rotation) {
+        const key = rotation ? rotation.join(',') : '';
+        let f = model.fits.get(key);
+        if (f) return f;
+        const R = rotation ? mat4.fromRows3(rotation) : mat4.identity();
+        const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+        for (const p of model.parts) {
+            for (let i = 0; i < p.positions.length; i += 3) {
+                const v = mat4.apply(R, p.positions[i], p.positions[i + 1], p.positions[i + 2]);
+                for (let k = 0; k < 3; k++) {
+                    if (v[k] < min[k]) min[k] = v[k];
+                    if (v[k] > max[k]) max[k] = v[k];
+                }
+            }
+        }
+        f = {R, min, max};
+        model.fits.set(key, f);
+        return f;
+    }
+
+    /** True when the model is foliage-like: a great many loose islands (leaves). Checked once. */
+    isFoliage(model) {
+        if (model.foliage === null) {
+            const tris = model.triangles;
+            if (tris < 2000) model.foliage = false;
+            else {
+                const all = mergeParts(model.parts);
+                model.foliage = islands(all) > Math.max(200, tris / 20);
+            }
+        }
+        return model.foliage;
+    }
+
+    /** The triangle count a budget will really give, for foliage the hull's (estimated before building it). */
+    variant(model, {split, budget}) {
+        const bucket = Math.max(12, Math.round(2 ** (Math.round(Math.log2(Math.max(budget, 1)) * 4) / 4)));
+        const key = `${split ? 's' : 'm'}|${bucket}`;
+        let v = model.variants.get(key);
+        if (v) return v;
+        const groups = new Map();
+        for (const p of model.parts) {
+            const leaf = split ? LEAF_GROUP.exec(p.group) : null;
+            const gkey = leaf ? `${leaf[1]}_${leaf[2]}` : 'frame';
+            if (!groups.has(gkey)) groups.set(gkey, {key: gkey, type: leaf ? leaf[1] : null, index: leaf ? Number(leaf[2]) : 0, opaque: [], glass: []});
+            const slot = model.slots[p.slot];
+            groups.get(gkey)[slot.opacity < 0.99 ? 'glass' : 'opaque'].push(p);
+        }
+        const foliage = !split && bucket < model.triangles / 2 && this.isFoliage(model);
+        const out = [];
+        let total = 0;
+        for (const g of groups.values()) {
+            const res = {key: g.key, type: g.type, index: g.index};
+            for (const kind of ['opaque', 'glass']) {
+                const m = mergeParts(g[kind]);
+                if (!m) continue;
+                const share = Math.max(12, Math.round((bucket * triangles(m)) / model.triangles));
+                let r;
+                if (foliage && kind === 'opaque') {
+                    r = hullProxy(m, share);
+                    if (triangles(r) > share * 1.5) r = simplify(r, share, 0.1);
+                    this.stats.hulls++;
+                } else {
+                    r = simplify(m, share, this.error);
+                    if (r !== m) this.stats.simplified++;
+                }
+                res[kind] = r;
+                total += triangles(r);
+            }
+            out.push(res);
+        }
+        v = {groups: out, triangles: total, foliage};
+        model.variants.set(key, v);
+        return v;
+    }
+
+    /** Drop the full models once every variant is built; the variants stay. */
+    releaseSources() {
+        for (const m of this.models.values()) if (m) m.parts = [];
+    }
+}
+
+/** The colour of a model material on a piece: the piece's per-material colour, its overall colour, else the MTL's. */
+function slotColors(piece, model) {
+    return model.slots.map(s => {
+        const over = piece.materials.find(m => m.name === s.name || m.key === s.name);
+        if (over?.color) return over.color;
+        if (piece.color) return piece.color;
+        return s.color;
+    });
+}
+
+/**
+ * The transform of a piece: model space → world (metres), and the helper mapping fractions of the piece's box
+ * (0..1 in width, depth, height — how Home.xml gives hinge axes and light sources) to world points.
+ */
+export function pieceTransform(piece, fit) {
+    const size = [fit.max[0] - fit.min[0] || 1, fit.max[1] - fit.min[1] || 1, fit.max[2] - fit.min[2] || 1];
+    const centre = [(fit.max[0] + fit.min[0]) / 2, (fit.max[1] + fit.min[1]) / 2, (fit.max[2] + fit.min[2]) / 2];
+    let M = mat4.mul(mat4.scale(piece.width / size[0], piece.height / size[1], piece.depth / size[2]), mat4.mul(mat4.translate(-centre[0], -centre[1], -centre[2]), fit.R));
+    if (piece.modelMirrored) M = mat4.mul(mat4.scale(-1, 1, 1), M);
+    // pitch about the width axis (negated: observed on pitched roof pieces), roll about the depth axis
+    let tilt = mat4.identity();
+    if (piece.roll) tilt = mat4.mul(mat4.rotZ(piece.roll), tilt);
+    if (piece.pitch) tilt = mat4.mul(mat4.rotX(-piece.pitch), tilt);
+    M = mat4.mul(tilt, M);
+    // the box's bottom after the tilt sits on the elevation
+    let lift = piece.height / 2;
+    if (piece.pitch || piece.roll) {
+        const hw = piece.width / 2, hh = piece.height / 2, hd = piece.depth / 2;
+        let minY = Infinity;
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) minY = Math.min(minY, mat4.apply(tilt, sx * hw, sy * hh, sz * hd)[1]);
+        lift = -minY;
+    }
+    // the plan angle turns clockwise in the plan (y down)
+    const place = mat4.mul(mat4.translate(piece.x, piece.level.elevation + piece.elevation + lift, piece.y), mat4.rotY(-piece.angle));
+    const toWorld = mat4.mul(mat4.scale(CM, CM, CM), place);
+    const boxToWorld = mat4.mul(toWorld, tilt);
+    const frac = (fx, fy, fz) => mat4.apply(boxToWorld, (fx - 0.5) * piece.width, fz * piece.height - piece.height / 2, (fy - 0.5) * piece.depth);
+    return {M: mat4.mul(toWorld, M), frac};
+}
+
+/**
+ * Write a slot mesh, transformed by M and moved by -origin, into a MeshBuf with colours.
+ * Returns the vertex range written: [start, count].
+ */
+export function placeInto(target, m, M, colors, origin = [0, 0, 0]) {
+    if (!m || !m.idx.length) return null;
+    const {det, n: N} = mat4.normalMatrix(M);
+    const nv = m.slot.length;
+    target.reserve(nv, m.idx.length);
+    const base = target.vertexCount;
+    for (let i = 0; i < nv; i++) {
+        const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2];
+        const nx0 = m.nrm[i * 3], ny0 = m.nrm[i * 3 + 1], nz0 = m.nrm[i * 3 + 2];
+        let nx = N[0] * nx0 + N[1] * ny0 + N[2] * nz0;
+        let ny = N[3] * nx0 + N[4] * ny0 + N[5] * nz0;
+        let nz = N[6] * nx0 + N[7] * ny0 + N[8] * nz0;
+        const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l;
+        ny /= l;
+        nz /= l;
+        target.vertex(
+            M[0] * x + M[4] * y + M[8] * z + M[12] - origin[0],
+            M[1] * x + M[5] * y + M[9] * z + M[13] - origin[1],
+            M[2] * x + M[6] * y + M[10] * z + M[14] - origin[2],
+            nx, ny, nz, colors[m.slot[i]],
+        );
+    }
+    const flip = det < 0;
+    for (let i = 0; i < m.idx.length; i += 3) {
+        const a = base + m.idx[i], b = base + m.idx[i + 1], c = base + m.idx[i + 2];
+        if (flip) target.triangle(a, c, b);
+        else target.triangle(a, b, c);
+    }
+    return [base, nv];
+}
+
+export {slotColors, toGl};

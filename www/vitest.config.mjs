@@ -40,6 +40,7 @@ export default defineConfig({
                 'packages/@feezal/feezal-element/*.js',
                 'packages/@feezal/feezal-controller-*/*.js',
                 'packages/@feezal/feezal-element-basic-{icon,icon-value,image,navigation,qrcode,svg,table,template,ticker}/*.js',
+                'packages/@feezal/feezal-element-basic-house-3d/{*,import/*,runtime/camera}.js',
                 'packages/@feezal/feezal-element-carbon-slider/*.js',
                 'packages/@feezal/feezal-element-circle-{climate,contact,cover,light,sensor,switch}/*.js',
                 'packages/@feezal/feezal-element-glass-{button,contact,cover,light,value,wled}/*.js',

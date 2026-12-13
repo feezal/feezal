@@ -1,0 +1,9 @@
+# House 3D test fixtures
+
+- `homes.js` builds the test houses as `.sh3d` archives in memory. The synthetic house and all models in it
+  are written for these tests (MIT, like feezal).
+- `user-guide-example.xml` is the `Home.xml` of `userGuideExample.sh3d`, the example home of the Sweet Home 3D
+  user guide, by **eTeks / Sweet Home 3D**, distributed under the Creative Commons Attribution licence (CC BY)
+  — <https://www.sweethome3d.com/examples/userGuideExample.sh3d>. It is unchanged. Only this file is used: the
+  3D models of the original archive are not included; the tests replace every model with a plain box
+  (`homeWithBoxes()` in `homes.js`).
