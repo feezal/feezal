@@ -602,16 +602,17 @@ export function bindEntity(entity, {room = null, node = null, family = 'glass', 
  * Match rooms to discovery areas and bind the area's devices: a room without an area takes the area that names it
  * (by name, see matchArea); each entity of a room's area that is not bound yet becomes a binding of that room, on the
  * piece that fits it (proposeNode) or the room as a whole. Existing bindings and areas are kept.
+ * With `match: false` only the areas already set in `current` count (the rooms were assigned by hand).
  * @returns {{bindings: object, report: {rooms: number, matched: string[], unmatched: string[], added: number,
  *   withoutRoom: object[], withoutArea: number, failed: number}}}
  */
-export function autoBind(index, entities, current, {family = 'glass', tools}) {
+export function autoBind(index, entities, current, {family = 'glass', tools, match = true}) {
     const b = parseBindings(serializeBindings(current) || '');
     const areas = [...new Set(entities.map(entityArea).filter(Boolean))];
     const report = {rooms: index.rooms.length, matched: [], unmatched: [], added: 0, withoutRoom: [], withoutArea: 0, failed: 0};
     for (const r of index.rooms) {
         const has = b.rooms[r.id]?.area;
-        const area = has || matchArea(r.name, areas);
+        const area = has || (match ? matchArea(r.name, areas) : '');
         if (area) {
             b.rooms[r.id] = {...(b.rooms[r.id] || {}), area};
             report.matched.push(r.name);

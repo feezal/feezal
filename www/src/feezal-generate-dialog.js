@@ -17,6 +17,7 @@ import {stampDiscovery, resolveElementTag, layoutGrid, knownComponents, discover
 import {RangeSelect} from './feezal-range-select.js';
 import {isFlowLike} from './feezal-view.js';   // U90
 import './feezal-icon-input.js';   // U78: the shared icon picker for the room list
+import {fetchDiscoveryEntities} from './feezal-editor-discovery-api.js';
 
 // U74: a generated app adopts the theme that matches its element family, so the
 // result looks like the family's preview screenshot. Only families with a
@@ -86,9 +87,13 @@ const FAMILY_LABELS = {glass: 'Glass', metro: 'Metro', circle: 'Circle', eink: '
 // stay available on the Devices tile).
 const APP_FAMILY_EXCLUDE = new Set(['basic', 'material']);
 
+// The 3D house: the element it places, and the families its room panel can draw cards from.
+const HOUSE_TAG = 'feezal-element-basic-house-3d';
+const HOUSE_FAMILIES = ['glass', 'metro', 'circle', 'eink', 'material'];
+
 class FeezalGenerateDialog extends LitElement {
     static properties = {
-        _stage:   {state: true},   // 'tiles' | 'newsite' | 'devices' | 'app' | 'rooms' | 'review' | 'result'
+        _stage:   {state: true},   // 'tiles' | 'newsite' | 'devices' | 'app' | 'rooms' | 'review' | 'house' | 'result'
         _loading: {state: true},
         _error:   {state: true},
         _family:  {state: true},
@@ -106,6 +111,7 @@ class FeezalGenerateDialog extends LitElement {
         _frigateUrl: {state: true},// Frigate base URL → live MJPEG tiles (empty = MQTT snapshots)
         _scryptedUrl: {state: true},// E169: Scrypted NVR card URL → embedded NVR views
         _demerged: {state: true},  // E165: device ids the user split out of the auto-merge
+        _house:   {state: true},   // 3D house: {phase: pick|importing|review, progress, report, src, rooms, areas, …}
     };
 
     static styles = [feezalDialogChrome, css`
@@ -136,6 +142,16 @@ class FeezalGenerateDialog extends LitElement {
             text-transform: uppercase; padding: var(--fz-ed-space-0) var(--fz-ed-space-2); border-radius: var(--fz-ed-radius-lg);
             background: var(--feezal-badge-bg, #e2e8f0); color: var(--feezal-badge-fg, #64748b);
         }
+
+        /* ── 3D house stage ─────────────────────────────────────────────── */
+        .house-pick { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); }
+        .house-pick p { margin: 0; line-height: 1.45; }
+        .house-report { font-size: var(--fz-ed-font-md); line-height: 1.5; margin-bottom: var(--fz-ed-space-3); }
+        .house-problems { margin: var(--fz-ed-space-1) 0 0; padding-left: var(--fz-ed-space-5); opacity: .8; }
+        .house-rooms { display: flex; flex-direction: column; gap: var(--fz-ed-space-2); margin: var(--fz-ed-space-1) 0 var(--fz-ed-space-3); }
+        .house-room .hr-name { font-weight: 600; }
+        .house-room .hr-level { opacity: .6; font-size: var(--fz-ed-font-sm); }
+        .house-family { display: flex; align-items: center; gap: var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); }
 
         /* ── devices stage ──────────────────────────────────────────────── */
         .dev-head { display: flex; align-items: center; gap: var(--fz-ed-space-3); flex-wrap: wrap; margin-bottom: var(--fz-ed-space-3); }
@@ -379,6 +395,7 @@ class FeezalGenerateDialog extends LitElement {
         this._frigateUrl = '';
         this._scryptedUrl = '';
         this._demerged = new Set();
+        this._house = null;
         this._bucketMeta = new Map();
         this.__devices = [];
         // U68: the range/drag helper driving the CHECKBOXES (device list + the
@@ -440,6 +457,157 @@ class FeezalGenerateDialog extends LitElement {
     }
 
     async _chooseDevices() { await this._loadInto('devices'); }
+
+    // ── 3D house: import a Sweet Home 3D file, bind its rooms, place the element ──
+
+    _houseFamilies() {
+        const fams = this._availableFamilies().filter(f => HOUSE_FAMILIES.includes(f));
+        return fams.length ? fams : ['glass'];
+    }
+
+    _chooseHouse() {
+        this._house = {phase: 'pick'};
+        const fams = this._houseFamilies();
+        if (!fams.includes(this._family)) this._family = fams[0];
+        this._error = null;
+        this._stage = 'house';
+    }
+
+    async _houseImport(file) {
+        if (!file) return;
+        this._house = {phase: 'importing', file: file.name, progress: null};
+        try {
+            const {importAndStore} = await import('@feezal/feezal-element-basic-house-3d/import/client.js');
+            const b = await import('@feezal/feezal-element-basic-house-3d/bindings.js');
+            const {src, report} = await importAndStore(file, {site: feezal.siteName || 'default'},
+                p => { this._house = {...this._house, progress: p}; });
+            const levelName = new Map((report.plan || []).map(l => [l.id, l.name || l.id]));
+            const index = b.buildIndex((report.plan || []).map(l => ({...l, storey: null})));
+            let entities = [];
+            let discoveryError = '';
+            try { entities = await fetchDiscoveryEntities(); } catch (e) { discoveryError = String(e?.message || e); }
+            const areas = [...new Set(entities.map(b.entityArea).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+            const rooms = index.rooms.map(r => ({id: r.id, name: r.name, level: levelName.get(r.level) || '', area: b.matchArea(r.name, areas) || ''}));
+            this._house = {phase: 'review', file: file.name, src, report, index, entities, areas, rooms, discoveryError, b};
+        } catch (e) {
+            this._house = {phase: 'pick', error: String(e?.message || e)};
+        }
+    }
+
+    _houseSetArea(id, area) {
+        const h = this._house;
+        this._house = {...h, rooms: h.rooms.map(r => (r.id === id ? {...r, area} : r))};
+    }
+
+    _placeHouse() {
+        const view = feezal.view;
+        const h = this._house;
+        if (!view || h?.phase !== 'review') { this._error = 'No active view.'; return; }
+        const {b} = h;
+        const current = b.emptyBindings();
+        for (const r of h.rooms) if (r.area) current.rooms[r.id] = {area: r.area};
+        const tools = {resolveTag: resolveElementTag, stamp: b.stampToAttrs(stampDiscovery), label: discoveryLabel};
+        const {bindings, report} = b.autoBind(h.index, h.entities, current, {family: this._family, tools, match: false});
+        const el = document.createElement(HOUSE_TAG);
+        view.append(el);
+        feezal.editor.initElem(el, true);   // applies defaultStyle
+        el.setAttribute('src', h.src);
+        el.setAttribute('panel-family', this._family);
+        if (bindings.devices.length || Object.keys(bindings.rooms).length) el.setAttribute('bindings', b.serializeBindings(bindings));
+        if (!isFlowLike(view)) {
+            const ds = window.customElements.get(HOUSE_TAG)?.feezal?.defaultStyle || {};
+            const [pos] = layoutGrid(1, {cellW: parseFloat(ds.width) || 480, cellH: parseFloat(ds.height) || 360, viewWidth: view.clientWidth || 1200});
+            if (pos) { el.style.left = pos.left + 'px'; el.style.top = pos.top + 'px'; }
+        }
+        feezal.app.change();
+        this._result = {
+            added: 1, house: report, view: view.getAttribute('name') || view.name || 'view',
+            skippedNoElem: [], skippedDupe: [],
+        };
+        this._stage = 'result';
+    }
+
+    _renderHouseReport(r) {
+        const c = r.counts;
+        const t = r.stats?.triangles ?? 0;
+        const sc = r.budget?.scaled || {};
+        const pct = f => Math.round(f * 100) + ' %';
+        const scaled = [];
+        for (const [what, s] of [['furniture', sc.furniture], ['doors, windows and lamps', sc.stateful]]) {
+            if (!s) continue;
+            if (s.rest < 1) scaled.push(`${what} simplified to ${pct(s.rest)}`);
+            if (s.vegetation < 1) scaled.push(`plants of the ${what} simplified to ${pct(s.vegetation)}`);
+        }
+        return html`<div class="house-report">
+            <div><b>${c.levels}</b> level${c.levels === 1 ? '' : 's'}${r.levels?.length ? html` (${r.levels.map(l => l.name || l.id).join(', ')})` : ''},
+                <b>${c.rooms}</b> room${c.rooms === 1 ? '' : 's'}, <b>${c.doors}</b> door${c.doors === 1 ? '' : 's'},
+                <b>${c.windows}</b> window${c.windows === 1 ? '' : 's'}, <b>${c.lights}</b> lamp${c.lights === 1 ? '' : 's'}.</div>
+            <div>${t.toLocaleString('en')} triangles, ${((r.stats?.bytes || 0) / 1048576).toFixed(2)} MB${scaled.length ? html` — over the budget: ${scaled.join(', ')}` : ' — within the budget'}.</div>
+            ${r.problems?.length ? html`<ul class="house-problems">${r.problems.map(p => html`<li>${p}</li>`)}</ul>` : ''}
+        </div>`;
+    }
+
+    _renderHouse() {
+        const h = this._house || {phase: 'pick'};
+        const back = html`<sl-button variant="text" @click="${() => { this._stage = 'tiles'; }}">Back</sl-button>`;
+        if (h.phase !== 'review') {
+            const p = h.progress;
+            return html`
+                <div class="house-pick">
+                    <p>Choose a <b>Sweet Home 3D</b> file (<code>.sh3d</code>). It is converted in this browser, the model is saved in the
+                        site's assets, and the 3D house is placed on the current view. Rooms are then matched to the areas of your devices.</p>
+                    <input type="file" accept=".sh3d" hidden
+                        @change="${e => { this._houseImport(e.target.files?.[0]); e.target.value = ''; }}">
+                    ${h.phase === 'importing'
+                        ? html`<div class="loading"><sl-spinner></sl-spinner> Importing ${h.file}${p ? ` — ${p.phase}${p.total > 1 ? ` ${p.done}/${p.total}` : ''}` : ''} …</div>`
+                        : html`<sl-button variant="primary" class="house-file"
+                            @click="${() => this.renderRoot.querySelector('.house-pick input[type=file]').click()}">Choose .sh3d file …</sl-button>`}
+                    ${h.error ? html`<p class="newsite-err">${h.error}</p>` : ''}
+                </div>
+                <div slot="footer" class="footer">${back}<span class="spacer"></span>
+                    <sl-button @click="${this._close}">Cancel</sl-button></div>`;
+        }
+        const count = new Map();
+        for (const e of h.entities) {
+            const a = h.b.entityArea(e);
+            if (a) count.set(a, (count.get(a) || 0) + 1);
+        }
+        const unmatched = h.rooms.filter(r => !r.area).length;
+        const fams = this._houseFamilies();
+        return html`
+            ${this._renderHouseReport(h.report)}
+            <div class="review-hint">
+                ${h.discoveryError ? html`No discovered devices (${h.discoveryError}) — the house is placed without devices; bind them later in its inspector under <b>Devices</b>.`
+                    : !h.areas.length ? html`None of the discovered devices has an area — the house is placed without devices; bind them later in its inspector under <b>Devices</b>.`
+                    : html`Each room takes the devices of the area chosen for it. Rooms were matched by name${unmatched ? html`; <b>${unmatched}</b> without a match — pick an area by hand or leave it empty` : ''}.`}
+            </div>
+            <div class="house-rooms">
+                ${h.rooms.map(r => html`
+                    <div class="room-row house-room" data-room="${r.id}">
+                        <span class="hr-name">${r.name}</span>
+                        <span class="hr-level">${r.level}</span>
+                        <span class="spacer"></span>
+                        <select class="hr-area" .value="${r.area}" ?disabled="${!h.areas.length}"
+                            @change="${e => this._houseSetArea(r.id, e.target.value)}">
+                            <option value="" ?selected="${!r.area}">— no area —</option>
+                            ${h.areas.map(a => html`<option value="${a}" ?selected="${a === r.area}">${a}${count.get(a) ? ` (${count.get(a)})` : ''}</option>`)}
+                        </select>
+                    </div>`)}
+            </div>
+            <div class="house-family">Room panel cards:
+                <div class="families fz-btn-group">
+                    ${fams.map(f => html`
+                        <button class="fz-btn small ${f === this._family ? 'on sel' : ''}" @click="${() => { this._family = f; }}">${FAMILY_LABELS[f] || f}</button>`)}
+                </div>
+            </div>
+            ${this._error ? html`<p class="newsite-err">${this._error}</p>` : ''}
+            <div slot="footer" class="footer">
+                <sl-button variant="text" @click="${() => this._chooseHouse()}">Other file</sl-button>
+                <span class="spacer"></span>
+                <sl-button @click="${this._close}">Cancel</sl-button>
+                <sl-button variant="primary" @click="${this._placeHouse}">Place the house</sl-button>
+            </div>`;
+    }
 
     async _chooseApp() {
         // The App flow never offers basic/material — if one is left selected from
@@ -1525,6 +1693,7 @@ class FeezalGenerateDialog extends LitElement {
                     : this._stage === 'app' ? this._renderApp()
                     : this._stage === 'rooms' ? this._renderRooms()
                     : this._stage === 'review' ? this._renderReview()
+                    : this._stage === 'house' ? this._renderHouse()
                     : this._renderResult()}
             </sl-dialog>
 
@@ -1548,6 +1717,7 @@ class FeezalGenerateDialog extends LitElement {
         if (this._stage === 'devices') return 'Generate — Devices';
         if (this._stage === 'app') return 'Generate — App';
         if (this._stage === 'rooms') return 'Generate — App: rooms';
+        if (this._stage === 'house') return 'Generate — 3D house';
         if (this._stage === 'review') return `Generate — App: ${this._axis === 'room' ? 'devices' : 'functions'}`;
         if (this._stage === 'result') return (this._genPhase && this._genPhase !== 'done') ? 'Generate — Building your app' : 'Generate — Done';
         return 'Generate';
@@ -1586,6 +1756,12 @@ class FeezalGenerateDialog extends LitElement {
                     <span class="t-title">App</span>
                     <span class="t-sub">A Menu view with per-room (or per-function) sub-views wired into a navigation app — created as a new site.</span>
                 </button>
+                ${window.customElements.get(HOUSE_TAG) ? html`
+                <button class="fz-plain tile" @click="${this._chooseHouse}">
+                    <span class="material-icons">home</span>
+                    <span class="t-title">3D house</span>
+                    <span class="t-sub">Your house from a Sweet Home 3D file, with the devices bound to its rooms — placed on the current view.</span>
+                </button>` : ''}
             </div>
         `;
     }
@@ -1891,7 +2067,12 @@ class FeezalGenerateDialog extends LitElement {
         // Group the parity gaps by component for a compact report.
         const byComp = {};
         for (const e of r.skippedNoElem) byComp[e.component] = (byComp[e.component] || 0) + 1;
-        const summary = r.app
+        const hb = r.house;
+        const summary = hb
+            ? html`<span>Placed the 3D house on “${r.view}”: <b>${hb.matched.length}</b> of ${hb.rooms} room${hb.rooms === 1 ? '' : 's'} with an area,
+                <b>${hb.added}</b> device${hb.added === 1 ? '' : 's'} bound${hb.withoutRoom.length ? `, ${hb.withoutRoom.length} in an area without a room` : ''}${hb.withoutArea ? `, ${hb.withoutArea} without an area` : ''}.
+                Bind the rest in its inspector under <b>Devices</b>.</span>`
+            : r.app
             ? html`<span>Added <b>${r.added}</b> element${r.added === 1 ? '' : 's'} across
                 ${r.views.length ? html`<b>${r.views.length}</b> new view${r.views.length === 1 ? '' : 's'}
                     (${r.views.join(', ')})` : 'existing views'} —
@@ -1943,7 +2124,7 @@ class FeezalGenerateDialog extends LitElement {
                     <ul>${Object.entries(byComp).map(([c, n]) => html`<li>${c} × ${n}</li>`)}</ul>
                 </div>` : ''}
             <div slot="footer" class="footer">
-                <sl-button variant="text" @click="${() => (this._result?.app ? this._chooseApp() : this._chooseDevices())}">Pick more</sl-button>
+                ${r.house ? '' : html`<sl-button variant="text" @click="${() => (this._result?.app ? this._chooseApp() : this._chooseDevices())}">Pick more</sl-button>`}
                 <span class="spacer"></span>
                 <sl-button variant="primary" @click="${this._close}">Done</sl-button>
             </div>

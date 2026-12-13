@@ -289,6 +289,12 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
         idsGenerated: home.idsGenerated,
         problems: [...problems],
         timings,
+        // The rooms and pieces per level, as the GLB carries them: enough to bind devices before the model is shown.
+        plan: levelNodes.map(n => ({
+            id: n.extras.id, name: n.extras.name, elevation: n.extras.elevation,
+            rooms: n.children.filter(c => c.extras?.kind === KIND.room).map(c => c.extras),
+            pieces: n.children.flatMap(c => (Array.isArray(c.extras?.pieces) ? c.extras.pieces : [])),
+        })),
     };
     return {glb, report};
 }

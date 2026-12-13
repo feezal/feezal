@@ -129,6 +129,16 @@ describe('binding the discovery', () => {
         expect(again.bindings.devices.length).toBe(4);
     });
 
+    it('with match off only the areas set by hand count', () => {
+        const idx = house();
+        const entities = [entity('light', 'Licht Wohnzimmer', 'Wohnzimmer'), entity('light', 'Deckenlampe Küche', 'Küche')];
+        const {bindings, report} = autoBind(idx, entities, {rooms: {'r-kitchen': {area: 'Küche'}}, devices: []}, {tools, match: false});
+        expect(bindings.rooms).toEqual({'r-kitchen': {area: 'Küche'}});
+        expect(report.unmatched).toEqual(expect.arrayContaining(['Wohnzimmer', 'Schlafzimmer']));
+        expect(bindings.devices.map(d => d.label)).toEqual(['Deckenlampe Küche']);
+        expect(report.withoutRoom.map(e => e.name)).toEqual(['Licht Wohnzimmer']);
+    });
+
     it('falls back to another family when the chosen one has no card', () => {
         const t = {...tools, resolveTag: (c, f) => (f === 'metro' ? `feezal-element-metro-${c}` : null)};
         expect(bindEntity(entity('lock', 'Tür', 'x'), {family: 'glass'}, t).tag).toBe('feezal-element-metro-lock');

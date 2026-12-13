@@ -1003,17 +1003,10 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._report = null;
         this._progress = {phase: 'read', done: 0, total: 1};
         try {
-            const {importInWorker} = await import('./import/client.js');
-            const {glb, report} = await importInWorker(file, {sourceName: file.name}, p => (this._progress = p));
-            const base = file.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'house';
-            const path = `house-3d/${base}-${Date.now().toString(36)}.glb`;
-            const site = this._site();
-            const res = await fetch(`/api/assets/${encodeURIComponent(site)}?category=site&path=${encodeURIComponent(path)}`, {
-                method: 'POST', headers: {'Content-Type': 'model/gltf-binary'}, body: glb,
-            });
-            if (!res.ok) throw new Error(`Saving the model failed (HTTP ${res.status}${res.status === 413 ? ': larger than the server or its proxy accepts' : ''}).`);
+            const {importAndStore} = await import('./import/client.js');
+            const {src, report} = await importAndStore(file, {site: this._site()}, p => (this._progress = p));
             this._report = report;
-            this._emit('src', `/assets/${site}/${path}`);
+            this._emit('src', src);
         } catch (e) {
             this._error = String(e?.message || e);
         } finally {

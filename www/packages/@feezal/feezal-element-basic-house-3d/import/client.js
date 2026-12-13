@@ -23,3 +23,23 @@ export async function importInWorker(file, options = {}, onProgress = () => {}) 
         worker.terminate();
     }
 }
+
+/** A file name for the stored model: `house-3d/<name>-<stamp>.glb`. */
+export function assetPath(fileName, now = Date.now()) {
+    const base = String(fileName || '').replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'house';
+    return `house-3d/${base}-${now.toString(36)}.glb`;
+}
+
+/**
+ * Import a .sh3d in a worker and store the GLB in the site's assets.
+ * @returns {Promise<{src: string, report: object}>}  `src` is the asset URL for the element
+ */
+export async function importAndStore(file, {site = 'default', fetchFn = globalThis.fetch} = {}, onProgress = () => {}) {
+    const {glb, report} = await importInWorker(file, {sourceName: file.name}, onProgress);
+    const path = assetPath(file.name);
+    const res = await fetchFn(`/api/assets/${encodeURIComponent(site)}?category=site&path=${encodeURIComponent(path)}`, {
+        method: 'POST', headers: {'Content-Type': 'model/gltf-binary'}, body: glb,
+    });
+    if (!res.ok) throw new Error(`Saving the model failed (HTTP ${res.status}${res.status === 413 ? ': larger than the server or its proxy accepts' : ''}).`);
+    return {src: `/assets/${site}/${path}`, report};
+}
