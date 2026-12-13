@@ -13,7 +13,7 @@ import {stampDiscovery, resolveElementTag, layoutGrid, knownComponents, discover
     groupForApp, functionBucket, slugifyViewName, UNKNOWN_ROOM,
     assignRoom, lexiconWordsForLabel, applyFrigateLiveFeed, guessFrigateUrl,
     applyScryptedNvrSrc,
-    multivalueMergeGroups, applyMultivalueFill, uniqueViewName, parseDiscoveryIds} from './feezal-discovery-stamp.js';
+    multivalueMergeGroups, applyMultivalueFill, uniqueViewName, parseDiscoveryIds, isDiagnostic} from './feezal-discovery-stamp.js';
 import {RangeSelect} from './feezal-range-select.js';
 import {isFlowLike} from './feezal-view.js';   // U90
 import './feezal-icon-input.js';   // U78: the shared icon picker for the room list
@@ -85,17 +85,6 @@ const FAMILY_LABELS = {glass: 'Glass', metro: 'Metro', circle: 'Circle', eink: '
 // `basic` and `material` families are excluded from the App flow's picker (they
 // stay available on the Devices tile).
 const APP_FAMILY_EXCLUDE = new Set(['basic', 'material']);
-
-// U67: is a discovery entity HA housekeeping (linkquality, last_seen, OTA
-// update, RSSI, …) rather than a device function? HA marks these
-// entity_category diagnostic|config, and z2m sets enabled_by_default:false on
-// the ones hidden by default. Such rows are dropped from the wizard so a zigbee
-// device offers only its functional entities.
-function isDiagnostic(entity) {
-    const cfg = entity?.config || {};
-    return cfg.entity_category === 'diagnostic' || cfg.entity_category === 'config' ||
-        cfg.enabled_by_default === false;
-}
 
 class FeezalGenerateDialog extends LitElement {
     static properties = {

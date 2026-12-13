@@ -49,6 +49,7 @@ import './feezal-ai-chat.js';
 import './feezal-capacitor-dialog.js';
 import './feezal-export-dialog.js';
 import './feezal-generate-dialog.js';
+import './feezal-editor-discovery-api.js';   // feezal.discovery for custom inspectors
 import './feezal-connection-overlay.js';
 import './feezal-toast.js';    // U85: the editor's notification channel
 import './feezal-footer.js';   // U97: the status line

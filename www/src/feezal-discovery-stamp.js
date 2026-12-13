@@ -114,6 +114,17 @@ export function discoveryLabel(entity) {
  * Interpolated into the template rather than written literally, so no future
  * separator can be mangled by the parser either.
  */
+// U67: is a discovery entity HA housekeeping (linkquality, last_seen, OTA
+// update, RSSI, …) rather than a device function? HA marks these
+// entity_category diagnostic|config, and z2m sets enabled_by_default:false on
+// the ones hidden by default. Such rows are dropped from the wizard so a zigbee
+// device offers only its functional entities.
+export function isDiagnostic(entity) {
+    const cfg = entity?.config || {};
+    return cfg.entity_category === 'diagnostic' || cfg.entity_category === 'config' ||
+        cfg.enabled_by_default === false;
+}
+
 export const DISCOVERY_ROW_SEP = '|';
 
 // Apply a discovery entity's config onto `el` using the element class's
