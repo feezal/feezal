@@ -893,6 +893,15 @@ Since **N14 (live elements in editor)**, feezal elements subscribe and render li
 
 `feezal-element-layout-view` keeps its `isEditor` check to avoid recursive canvas rendering — embedding a live sub-view inside the editor would create an editing loop.
 
+### Interactive edit mode — `feezal-interactive`
+
+On the canvas an element is inert: a glass overlay (injected by the editor) and `:host(.feezal-editable:not([feezal-interactive])) * { pointer-events: none }` keep the pointer for selecting, dragging and resizing. An element that needs the pointer while it is being set up (the 3D house turning its camera to save a view; a map or camera view could do the same) opts in **from its own code**:
+
+- set the host attribute `feezal-interactive` to enter the mode (e.g. from a button in its custom inspector), remove it to leave;
+- listen for `feezal-interactive-end` on the host: the editor removes the attribute and sends it on **Escape** and when the selection changes — leave your own mode there too.
+
+While the attribute is set the editor shows no glass, a stronger outline and a "Live" badge, and it does not drag, resize, arrow-move or reselect the element. The attribute is stripped before a page is saved. Helpers: `www/src/feezal-interactive-mode.js` (`isInteractive`, `endInteractive`).
+
 ---
 
 ## 8. Best practices (lessons learned)

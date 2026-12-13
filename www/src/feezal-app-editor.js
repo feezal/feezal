@@ -2895,6 +2895,8 @@ class FeezalAppEditor extends LitElement {
         // on drop, but a drag interrupted mid-flight must not persist it.
         this._removeClassesFromChildren(container, ['feezal-editable', 'feezal-selected', 'iron-selected', 'ds-selectable', 'feezal-lift']);
         container.querySelectorAll('.dragselect-rectangle').forEach(el => el.remove());
+        // the interactive edit mode of an element (feezal-interactive-mode.js) is editor state, never saved
+        container.querySelectorAll('[feezal-interactive]').forEach(el => el.removeAttribute('feezal-interactive'));
         // U32: instances persist as empty tags — stamped content is regenerated
         // from the <template feezal-component> on connect. Also drop any
         // component-edit pseudo-view; it must never reach persistence (it is

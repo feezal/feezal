@@ -19,7 +19,7 @@ styleElement.innerHTML =
         :host(.feezal-editable) {
             outline: 1px dashed rgba(var(--feezal-selection-rgb, 2,132,199), 0.8);
         }
-        :host(.feezal-editable) * {
+        :host(.feezal-editable:not([feezal-interactive])) * {
             pointer-events: none;
         }
         :host(.feezal-editable.feezal-selected) {

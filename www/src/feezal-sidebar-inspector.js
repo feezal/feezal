@@ -9,6 +9,7 @@ import {isCanvasElement, stripCanvasZIndex, stackingSiblings, stackingState,
     checkResizeAction}
     from './feezal-canvas-geometry.js';   // A37
 import interact from 'interactjs';
+import {isInteractive, endInteractive} from './feezal-interactive-mode.js';
 
 import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
 import '@shoelace-style/shoelace/dist/components/tab/tab.js';
@@ -1016,6 +1017,8 @@ class FeezalSidebarInspector extends LitElement {
             if (this._ignoreNextClick) { this._ignoreNextClick = false; return; }
 
             const elem = e.composedPath().find(el => isCanvasElement(el) && el.feezalEditable);
+            // A click inside an element in its interactive edit mode belongs to the element.
+            if (elem && isInteractive(elem)) return;
             if (!elem) {
                 this.selectElement();   // empty canvas → select the view
                 return;
@@ -1088,7 +1091,8 @@ class FeezalSidebarInspector extends LitElement {
         interact(element)
             // B122: same small-element guard as initAbsolute — a centre press on a
             // small flow tile must lift/reorder it, not resize it.
-            .actionChecker((pointer, event, action) =>
+            // The interactive edit mode: the element handles the pointer itself — no drag, no resize.
+            .actionChecker((pointer, event, action) => isInteractive(element) ? null :
                 checkResizeAction(action,
                     {x: event?.clientX ?? pointer?.clientX, y: event?.clientY ?? pointer?.clientY},
                     element.getBoundingClientRect()))
@@ -1293,6 +1297,14 @@ class FeezalSidebarInspector extends LitElement {
                 const shadowActive = ae.shadowRoot && ae.shadowRoot.activeElement;
                 if (shadowActive && ['INPUT', 'TEXTAREA'].includes(shadowActive.tagName)) return;
             }
+
+            // The interactive edit mode: Escape ends it; the canvas keys (move, delete) leave the live element alone.
+            if (event.key === 'Escape' && endInteractive()) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+            }
+            if (this.selectedElems?.some(isInteractive) && !((event.metaKey || event.ctrlKey) && /^[zyi]$/i.test(event.key))) return;
 
             // Dialog-level shortcuts work regardless of canvas focus.
             if (this._shortcutsOpen && event.key === 'Escape') {
@@ -1957,9 +1969,17 @@ class FeezalSidebarInspector extends LitElement {
             const resizableGrip = absolute && element.localName !== 'feezal-component';
             glassStyle.textContent =
                 ':host(.feezal-editable)::after{content:"";position:absolute;inset:0;z-index:5;cursor:inherit;}' +
+                // The interactive edit mode (`feezal-interactive` on the host, set by the element itself, e.g. the
+                // 3D house's "Adjust the view"): no glass, the element takes the pointer; a stronger outline and a
+                // hint say that it is live.
+                '\n:host(.feezal-editable[feezal-interactive])::after{display:none;}' +
+                '\n:host(.feezal-editable[feezal-interactive]){outline:2px dashed rgba(var(--feezal-selection-rgb, 2,132,199), 1) !important;outline-offset:2px;}' +
+                '\n:host(.feezal-editable[feezal-interactive])::before{content:"Live \\2014  Esc to finish";position:absolute;left:4px;bottom:4px;z-index:6;' +
+                'pointer-events:none;font:600 11px/1.4 sans-serif;padding:2px 6px;border-radius:4px;color:#fff;' +
+                'background:rgba(var(--feezal-selection-rgb, 2,132,199), 0.9);}' +
                 // B122: the grip shrinks with the element, matching the
                 // size-derived resize band (25% of a side, capped at 12px).
-                (resizableGrip ? '\n:host(.feezal-editable.feezal-selected:not([locked]):hover)::before{' +
+                (resizableGrip ? '\n:host(.feezal-editable.feezal-selected:not([locked]):not([feezal-interactive]):hover)::before{' +
                     'content:"";position:absolute;right:0;bottom:0;width:min(12px,25%);height:min(12px,25%);z-index:6;' +
                     'pointer-events:none;' +
                     'background:linear-gradient(135deg,transparent 50%,rgba(var(--feezal-selection-rgb, 2,132,199), calc(0.9 * var(--feezal-selection-alpha, 1))) 50%);' +
@@ -2105,7 +2125,8 @@ class FeezalSidebarInspector extends LitElement {
             // whole — a centre press on a 50×25 element started a resize. Re-check
             // the flagged edges against the size-derived band; a press that is
             // near no edge becomes a drag.
-            .actionChecker((pointer, event, action) =>
+            // The interactive edit mode: the element handles the pointer itself — no drag, no resize.
+            .actionChecker((pointer, event, action) => isInteractive(element) ? null :
                 checkResizeAction(action,
                     {x: event?.clientX ?? pointer?.clientX, y: event?.clientY ?? pointer?.clientY},
                     element.getBoundingClientRect()))
@@ -2239,6 +2260,11 @@ class FeezalSidebarInspector extends LitElement {
      */
     selectElement(elems, opts = {}) {
         this._revealInspector = opts.revealInspector === true;
+        // A new selection ends an element's interactive edit mode (unless that element stays selected alone).
+        {
+            const next = elems instanceof NodeList ? [...elems] : (Array.isArray(elems) ? elems : elems ? [elems] : []);
+            endInteractive(next.length === 1 ? next : []);
+        }
         const view = feezal.getView(this.view);
         // B109: clear the class SITE-WIDE, not just within the active view.
         // Selecting an element on another view (the Layers tree does this, and

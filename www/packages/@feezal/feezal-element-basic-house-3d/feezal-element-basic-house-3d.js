@@ -221,6 +221,10 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             // "adjust view" in the editor: the drag turns the camera, it must not move the element
             if (this._cameraEdit) e.stopPropagation();
         };
+        // the editor ends the interactive mode (Escape, another selection)
+        this.addEventListener('feezal-interactive-end', () => {
+            if (this._cameraEdit) this.cameraEdit = false;
+        });
     }
 
     /** The state shown: "house" or a storey id. */
@@ -248,10 +252,18 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         return this._view ? this._view.frames : 0;
     }
 
-    /** The editor's "adjust view" mode: orbit always on, pointer events kept from the canvas editor. */
+    /**
+     * The editor's "adjust view" mode: orbit always on, and the element live on the canvas — it sets the editor's
+     * interactive mode (`feezal-interactive`), so the canvas neither covers nor drags it. Fires
+     * `feezal-house-3d-camera-edit` with {on} whenever it changes (the inspector follows it).
+     */
     set cameraEdit(on) {
-        this._cameraEdit = !!on;
-        this._view?.setOptions({cameraEdit: this._cameraEdit});
+        const v = !!on;
+        if (v === this._cameraEdit) return;
+        this._cameraEdit = v;
+        this.toggleAttribute('feezal-interactive', v);
+        this._view?.setOptions({cameraEdit: v});
+        this.dispatchEvent(new CustomEvent('feezal-house-3d-camera-edit', {detail: {on: v}}));
     }
 
     get cameraEdit() {
@@ -265,6 +277,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this.cameraEdit = false;
         clearTimeout(this._idleTimer);
         this._loadToken++;
         this._view?.dispose();
@@ -292,6 +305,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (changed.has('autoRotate')) o.autoRotate = this.autoRotate;
         if (Object.keys(o).length) this._view.setOptions(o);
         if (changed.has('cameras')) this._view.setCameras(parseCameras(this.cameras));
+        // a new start view (the inspector's dropdown) is shown at once
+        if (changed.has('start') && changed.get('start') !== undefined && this._status === 'ready') this.setState((this.start || 'house').trim());
     }
 
     /** The theme colours the clay look uses, resolved to rgb() by the browser. */
@@ -451,7 +466,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             <span class="probe" aria-hidden="true"></span>
             ${this._bar()}
             ${this._settings()}
-            ${this._cameraEdit ? html`<div class="editing">Drag to turn, scroll to zoom, right-drag to move, then save the view in the inspector.</div>` : ''}
+            ${this._cameraEdit ? html`<div class="editing">Drag to turn, scroll to zoom, right-drag to move, then save the view in the inspector. Esc ends.</div>` : ''}
             ${this._placeholder()}
         `;
     }
@@ -510,21 +525,25 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._editing = false;
         this._tick = 0;
         this._onLoad = () => this._tick++;
+        this._onCameraEdit = e => (this._editing = e.detail.on);
     }
 
     willUpdate(changed) {
         if (changed.has('element')) {
             const old = changed.get('element');
             old?.removeEventListener('feezal-house-3d-load', this._onLoad);
+            old?.removeEventListener('feezal-house-3d-camera-edit', this._onCameraEdit);
             if (old && this._editing) old.cameraEdit = false;
-            this._editing = false;
+            this._editing = !!this.element?.cameraEdit;
             this.element?.addEventListener('feezal-house-3d-load', this._onLoad);
+            this.element?.addEventListener('feezal-house-3d-camera-edit', this._onCameraEdit);
         }
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
         this.element?.removeEventListener('feezal-house-3d-load', this._onLoad);
+        this.element?.removeEventListener('feezal-house-3d-camera-edit', this._onCameraEdit);
         if (this.element && this._editing) this.element.cameraEdit = false;
     }
 
@@ -574,8 +593,8 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
     }
 
     _toggleEdit() {
-        this._editing = !this._editing;
-        if (this.element) this.element.cameraEdit = this._editing;
+        if (this.element) this.element.cameraEdit = !this.element.cameraEdit;
+        this._editing = !!this.element?.cameraEdit;
     }
 
     _saveView(key) {

@@ -28,7 +28,8 @@ export const feezalBaseStyles = css`
     :host(.feezal-editable) {
         outline: 1px dashed rgba(var(--feezal-selection-rgb, 2,132,199), 0.8);
     }
-    :host(.feezal-editable) * {
+    /* inert on the editor's canvas — unless the element is in its interactive edit mode (feezal-interactive) */
+    :host(.feezal-editable:not([feezal-interactive])) * {
         pointer-events: none;
     }
     :host(.feezal-editable.feezal-selected) {
