@@ -15,6 +15,9 @@ const path = require('path');
  *  - Opening tags: <feezal-element-*  and  <feezal-theme-*
  *  - child-element="…" attributes (feezal-element-layout-repeater renders a
  *    child element type that doesn't appear as a tag in the HTML itself)
+ *  - a tag as a whole string value inside a JSON attribute ("tag":"feezal-element-…",
+ *    serialised as &quot;…&quot;): the 3D house creates the cards of its room
+ *    panel from its `bindings` attribute
  *
  * @param {string} siteHtml  Raw views.html content.
  * @returns {string[]}       Sorted, deduplicated array of tag names,
@@ -31,6 +34,10 @@ function extractUsedElements(siteHtml) {
     // child-element="feezal-element-…" attribute (repeater's rendered child)
     const childRe = /\bchild-element="(feezal-(?:element|theme)-[\w-]+)"/g;
     while ((m = childRe.exec(siteHtml)) !== null) tags.add(m[1]);
+
+    // a whole JSON string value inside an attribute (entity-escaped quotes)
+    const jsonRe = /&quot;(feezal-(?:element|theme)-[\w-]+)&quot;/g;
+    while ((m = jsonRe.exec(siteHtml)) !== null) tags.add(m[1]);
 
     return [...tags].sort();
 }

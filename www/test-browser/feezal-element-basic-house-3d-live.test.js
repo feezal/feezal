@@ -1,0 +1,352 @@
+/**
+ * feezal-element-basic-house-3d, "it is alive": bound devices drive the 3D house (lamps glow and light their room,
+ * doors and windows open and tilt, blinds lower, switched devices glow, locks show their state), taps and long
+ * presses act on them (locks and garage doors ask first), a room opens its side panel (generated cards or the
+ * room's own view), the summary counts and switches everything off, the room layers (temperature, presence), and
+ * the sun with shadows by tier.
+ *
+ * The house is the synthetic one of test/fixtures/house-3d; the MQTT traffic goes through the fake connection.
+ */
+import {describe, it, expect, beforeAll, beforeEach, afterEach} from 'vitest';
+import '@feezal/feezal-element-basic-house-3d';
+import '@feezal/feezal-element-glass-light';
+import {importSh3d} from '@feezal/feezal-element-basic-house-3d/import/import.js';
+import {serializeBindings} from '@feezal/feezal-element-basic-house-3d/bindings.js';
+import {syntheticHome} from '../test/fixtures/house-3d/homes.js';
+import {setupFeezal, until} from './helpers.js';
+
+const hasWebgl2 = (() => {
+    try {
+        return !!document.createElement('canvas').getContext('webgl2');
+    } catch {
+        return false;
+    }
+})();
+
+let houseUrl;
+beforeAll(async () => {
+    const res = await importSh3d(syntheticHome(), {sourceName: 'synthetic.sh3d'});
+    houseUrl = URL.createObjectURL(new Blob([res.glb], {type: 'model/gltf-binary'}));
+});
+
+const BINDINGS = {
+    rooms: {'room-living': {area: 'Living'}},
+    devices: [
+        {id: 'lamp', fn: 'light', node: 'lamp-1', room: 'room-living', tag: 'feezal-element-glass-light', label: 'Floor lamp',
+            attrs: {'payload-mode': 'separate', subscribe: 'test/lamp', publish: 'test/lamp/set', 'publish-state': 'test/lamp/set', 'subscribe-brightness': 'test/lamp/level', mode: 'brightness', 'payload-on': 'ON', 'payload-off': 'OFF'}},
+        {id: 'door', fn: 'contact', node: 'door-front', room: 'room-living', tag: 'feezal-element-glass-contact', label: 'Front door contact',
+            attrs: {subscribe: 'test/door', 'payload-open': 'OPEN', 'payload-tilted': 'TILTED'}},
+        {id: 'lock', fn: 'lock', node: 'door-front', room: 'room-living', tag: 'feezal-element-glass-lock', label: 'Front door',
+            attrs: {subscribe: 'test/lock', publish: 'test/lock/set'}},
+        {id: 'blind', fn: 'blind', node: 'window-upper', tag: 'feezal-element-glass-cover', label: 'Bedroom blind',
+            attrs: {'payload-mode': 'separate', 'subscribe-position': 'test/blind/pos', 'publish-command': 'test/blind/set'}},
+        {id: 'tv', fn: 'switch', node: 'chair-3', room: 'room-living', label: 'TV', attrs: {subscribe: 'test/tv', publish: 'test/tv/set', 'payload-on': 'ON', 'payload-off': 'OFF'}},
+        {id: 'temp', fn: 'temperature', room: 'room-living', component: 'sensor', label: 'Temperature', attrs: {subscribe: 'test/temp'}},
+        {id: 'motion', fn: 'presence', room: 'room-living', label: 'Motion', attrs: {subscribe: 'test/motion', 'payload-active': 'ON'}},
+    ],
+};
+
+let el, conn;
+beforeEach(() => {
+    conn = setupFeezal().connection;
+    localStorage.removeItem('feezal-house-3d-quality');
+    localStorage.removeItem('feezal-house-3d-shadows');
+});
+afterEach(() => {
+    el?.remove();
+    el = null;
+});
+
+async function show(attrs = {}) {
+    el = document.createElement('feezal-element-basic-house-3d');
+    el.style.cssText = 'position:fixed;left:0;top:0;width:480px;height:360px';
+    el.setAttribute('src', houseUrl);
+    el.setAttribute('bindings', serializeBindings(BINDINGS));
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    document.body.append(el);
+    await until(() => ['ready', 'error', 'nowebgl'].includes(el._status), {timeout: 20000});
+    await el.updateComplete;
+}
+
+const view = () => el._view;
+const layer = () => view().stateLayer;
+const overlays = name => layer().overlays.filter(o => o.name.startsWith(name));
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const deliver = async (topic, payload) => {
+    conn.deliver(topic, payload);
+    await frame();
+};
+const published = topic => conn.published.filter(p => p.topic === topic).map(p => p.payload);
+
+describe.runIf(hasWebgl2)('bindings drive the house', () => {
+    it('wires one controller per binding and indexes the rooms and pieces', async () => {
+        await show();
+        expect(el._status).toBe('ready');
+        expect(el.devices.map(d => d.id)).toEqual(BINDINGS.devices.map(d => d.id));
+        const idx = el.houseIndex;
+        expect(idx.room('room-living')).toMatchObject({name: 'Living', storey: 0});
+        expect(idx.piece('lamp-1')).toMatchObject({kind: 'light', room: 'room-living'});
+        // the front door stands in the wall between the living room and outside
+        expect(idx.piece('door-front').rooms).toContain('room-living');
+    });
+
+    it('a lamp that is on glows, throws a pool and tints its room; off removes it all', async () => {
+        await show();
+        await deliver('test/lamp', 'ON');
+        await deliver('test/lamp/level', '50');
+        expect(el.devices[0].state).toMatchObject({on: true});
+        expect(overlays('glow').length).toBe(1);
+        expect(overlays('pool').length).toBe(1);
+        expect(overlays('tint:room-living').length).toBe(1);
+        const lamp = layer().pieceMeshes('lamp-1');
+        expect(lamp.length).toBeGreaterThan(0);
+        expect(lamp.some(m => m.material.emissive && m.material.emissive.getHex() !== 0)).toBe(true);
+        await deliver('test/lamp', 'OFF');
+        expect(overlays('glow').length).toBe(0);
+        expect(overlays('tint:').length).toBe(0);
+        expect(lamp.every(m => !m.material.emissive || m.material.emissive.getHex() === 0)).toBe(true);
+    });
+
+    it('a door opens and a window tilts about their hinges', async () => {
+        await show();
+        const leaf = layer()._leafNodes(layer().index.piece('door-front'))[0];
+        const rest = leaf.quaternion.clone();
+        await deliver('test/door', 'OPEN');
+        expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(Math.PI / 2, 2);
+        await deliver('test/door', 'TILTED');
+        expect(leaf.quaternion.angleTo(rest)).toBeCloseTo((12 * Math.PI) / 180, 2);
+        await deliver('test/door', 'CLOSED');
+        expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(0, 4);
+    });
+
+    it('a blind lowers a pane by its position; a switched device glows; an unlocked lock shows', async () => {
+        await show();
+        await deliver('test/blind/pos', '25');
+        const pane = overlays('pane:window-upper')[0];
+        expect(pane).toBeTruthy();
+        const window = layer().index.piece('window-upper');
+        expect(pane.geometry.parameters.height).toBeCloseTo(window.size[1] * 0.75, 3);
+        await deliver('test/blind/pos', '100');
+        expect(overlays('pane:').length).toBe(0);
+        await deliver('test/tv', 'ON');
+        expect(layer().pieceMeshes('chair-3').some(m => m.material.emissive?.getHex())).toBe(true);
+        await deliver('test/lock', 'UNLOCKED');
+        const leaf = layer()._leafNodes(layer().index.piece('door-front'))[0];
+        const meshes = [];
+        leaf.traverse(o => o.isMesh && !o.userData.originalMaterial?.transparent && meshes.push(o));
+        expect(meshes.some(m => m.userData.tinted)).toBe(true);
+    });
+
+    it('the room layers: temperature and presence colour the room', async () => {
+        await show({layer: 'temperature', 'temperature-range': '18,24'});
+        await deliver('test/temp', '17');
+        const cold = overlays('tint:room-living')[0].material.color.clone();
+        await deliver('test/temp', '26');
+        const warm = overlays('tint:room-living')[0].material.color.clone();
+        expect(cold.b).toBeGreaterThan(cold.r);
+        expect(warm.r).toBeGreaterThan(warm.b);
+        el.setAttribute('layer', 'presence');
+        await el.updateComplete;
+        await deliver('test/motion', 'OFF');
+        expect(overlays('tint:').length).toBe(0);
+        await deliver('test/motion', 'ON');
+        expect(overlays('tint:room-living').length).toBe(1);
+    });
+});
+
+describe.runIf(hasWebgl2)('taps, long presses, the panel and the summary', () => {
+    it('a tap on the lamp in the 3D view toggles it', async () => {
+        await show({start: 'ground'});
+        await until(() => !view().anim);
+        await frame();
+        const src = layer().index.piece('lamp-1').lightSources[0].position;
+        const [x, y] = view().screenPoint(src);
+        const hit = view().pick(x, y);
+        expect(hit.piece).toBe('lamp-1');
+        expect(hit.room).toBe('room-living');
+        el.tap(hit);
+        expect(published('test/lamp/set')).toEqual(['ON']);
+    });
+
+    it('a lock asks first; Cancel sends nothing, the action sends the command', async () => {
+        await show();
+        await deliver('test/lock', 'LOCKED');
+        el.tap({piece: 'door-front', room: 'room-living'});
+        await el.updateComplete;
+        const dlg = el.renderRoot.querySelector('.confirm');
+        expect(dlg.textContent).toContain('Unlock Front door?');
+        dlg.querySelector('button').click(); // Cancel
+        await el.updateComplete;
+        expect(el.renderRoot.querySelector('.confirm')).toBeNull();
+        expect(published('test/lock/set')).toEqual([]);
+        el.tap({piece: 'door-front'});
+        await el.updateComplete;
+        el.renderRoot.querySelector('.confirm button.go').click();
+        expect(published('test/lock/set')).toEqual(['UNLOCK']);
+    });
+
+    it('a tap on a room opens its panel with a card per device; a long press opens the details of a piece', async () => {
+        await show({start: 'ground'});
+        el.tap({storey: 'ground', room: 'room-living', piece: null});
+        await el.updateComplete;
+        await frame();
+        const panel = el.renderRoot.querySelector('.panel');
+        expect(panel.querySelector('h2').textContent).toBe('Living');
+        const body = panel.querySelector('.panel-body');
+        // the lamp as the glass card it was bound with; the others as plain rows (their families are not loaded)
+        expect(body.querySelector('feezal-element-glass-light')?.getAttribute('subscribe')).toBe('test/lamp');
+        expect([...body.querySelectorAll('.row .label')].map(n => n.textContent)).toEqual(expect.arrayContaining(['Front door', 'TV', 'Temperature']));
+        el.closePanel();
+        await el.updateComplete;
+        el.longPress({piece: 'door-front', room: 'room-living'});
+        await el.updateComplete;
+        await frame();
+        const rows = [...el.renderRoot.querySelectorAll('.panel-body .row .label')].map(n => n.textContent);
+        expect(rows).toEqual(['Front door contact', 'Front door']);
+    });
+
+    it("a room's own view replaces the generated panel", async () => {
+        const site = document.createElement('feezal-site');
+        site.innerHTML = '<feezal-view name="living-panel"><div class="mine">my panel</div></feezal-view>';
+        document.body.append(site);
+        window.feezal.site = site;
+        await show({bindings: serializeBindings({...BINDINGS, rooms: {'room-living': {area: 'Living', view: 'living-panel'}}})});
+        el.openPanel({room: 'room-living'});
+        await el.updateComplete;
+        await frame();
+        expect(el.renderRoot.querySelector('.panel-body .mine')?.textContent).toBe('my panel');
+        site.remove();
+    });
+
+    it('the summary counts per house and storey, and "All off" switches off after asking', async () => {
+        await show();
+        await deliver('test/lamp', 'ON');
+        await deliver('test/tv', 'ON');
+        await deliver('test/door', 'OPEN');
+        await deliver('test/lock', 'UNLOCKED');
+        await el.updateComplete;
+        const text = () => el.renderRoot.querySelector('.summary').textContent.replace(/\s+/g, ' ');
+        expect(text()).toContain('1 light on · 1 device on · 1 open · 1 unlocked');
+        el.setState('upper', {animate: false});
+        await el.updateComplete;
+        expect(text()).toContain('All off, all closed');
+        el.setState('house', {animate: false});
+        await el.updateComplete;
+        el.renderRoot.querySelector('.summary button').click();
+        await el.updateComplete;
+        expect(el.renderRoot.querySelector('.confirm').textContent).toContain('Switch off 2 lights and devices in the house?');
+        el.renderRoot.querySelector('.confirm button.go').click();
+        expect(published('test/lamp/set')).toEqual(['OFF']);
+        expect(published('test/tv/set')).toEqual(['OFF']);
+    });
+
+    it('does nothing on taps in the editor', async () => {
+        window.feezal.isEditor = true;
+        await show();
+        el._onViewEvent({type: 'tap', piece: 'lamp-1', room: 'room-living'});
+        expect(conn.published).toEqual([]);
+    });
+});
+
+describe.runIf(hasWebgl2)('the sun and its shadows', () => {
+    it('stands where the compass and the clock put it, and dims the house at night', async () => {
+        await show({sun: 'real'});
+        const v = view();
+        v.setOptions({now: '2026-06-21T12:00:00Z'});
+        v._updateSun();
+        expect(v.sunInfo.mode).toBe('real');
+        expect(v.sunInfo.elevation).toBeGreaterThan(40);
+        const day = v.sun.intensity;
+        v.setOptions({now: '2026-06-21T23:30:00Z'});
+        v._updateSun();
+        expect(v.sunInfo.elevation).toBeLessThan(0);
+        expect(v.sun.intensity).toBeLessThan(day / 4);
+        el.setAttribute('sun', 'fixed');
+        await el.updateComplete;
+        expect(v.sunInfo.mode).toBe('fixed');
+    });
+
+    it('casts shadows on high, on medium only when the device says so, never on low; only the structure casts', async () => {
+        await show({quality: 'low'});
+        expect(view().shadowsOn).toBe(false);
+        el.setAttribute('quality', 'high');
+        await el.updateComplete;
+        expect(view().shadowsOn).toBe(true);
+        const casters = view().info.meshes.filter(m => m.mesh.castShadow).map(m => m.role);
+        expect(new Set(casters)).toEqual(new Set(['wall', 'floor', 'slab', 'ceiling'].filter(r => casters.includes(r))));
+        expect(casters).not.toContain('furniture');
+        el.setAttribute('quality', 'medium');
+        await el.updateComplete;
+        expect(view().shadowsOn).toBe(false);
+        localStorage.setItem('feezal-house-3d-shadows', 'on');
+        el._setShadows('on');
+        expect(view().shadowsOn).toBe(true);
+    });
+
+    it('draws the shadow map again only when something moved, not for a still house', async () => {
+        await show({quality: 'high'});
+        await frame();
+        const n = view().shadowUpdates;
+        view().requestRender();
+        await frame();
+        expect(view().shadowUpdates).toBe(n);
+        el.setState('upper', {animate: false});
+        await frame();
+        expect(view().shadowUpdates).toBeGreaterThan(n);
+    });
+});
+
+describe.runIf(hasWebgl2)('the inspector binds devices', () => {
+    it('matches rooms to discovery areas, binds the devices with the editor\'s stamp, and edits a binding', async () => {
+        const entities = [
+            {component: 'light', discovery_id: 'light/lamp', name: 'Lamp', __area: 'Living',
+                config: {name: 'Lamp', state_topic: 'z2m/lamp', command_topic: 'z2m/lamp/set', schema: 'json', supported_color_modes: ['brightness']}},
+            {component: 'binary_sensor', discovery_id: 'bs/door', name: 'Door contact', __area: 'living',
+                config: {name: 'Door contact', device_class: 'door', state_topic: 'z2m/door', payload_on: true}},
+            {component: 'switch', discovery_id: 'switch/x', name: 'Plug', __area: '', config: {state_topic: 'z2m/plug'}},
+        ];
+        const stamped = [];
+        window.feezal.discovery = {
+            entities: async () => entities,
+            resolveElementTag: (component, family) => `feezal-element-${family}-${component === 'binary_sensor' ? 'contact' : component}`,
+            stamp: (el, e) => {
+                stamped.push(el.localName);
+                el.setAttribute('subscribe', e.config.state_topic);
+                if (e.config.command_topic) el.setAttribute('publish', e.config.command_topic);
+                el.setAttribute('discovery-id', e.discovery_id);
+                return true;
+            },
+            label: e => e.name,
+            knownComponents: () => ['light', 'switch', 'binary_sensor'],
+        };
+        await show({bindings: ''});
+        const insp = document.createElement('feezal-element-basic-house-3d-inspector');
+        insp.addEventListener('feezal-attribute-changed', e => el.setAttribute(e.detail.name, e.detail.value));
+        insp.element = el;
+        document.body.append(insp);
+        await insp.updateComplete;
+        await insp._autoBind();
+        await insp.updateComplete;
+        const b = el.bindingDefs;
+        expect(b.rooms['room-living']).toEqual({area: 'Living'});
+        expect(b.devices.map(d => [d.label, d.fn, d.node, d.tag])).toEqual([
+            ['Lamp', 'light', 'lamp-1', 'feezal-element-glass-light'],
+            ['Door contact', 'contact', 'door-front', 'feezal-element-glass-contact'],
+        ]);
+        expect(b.devices[0].attrs).toEqual({subscribe: 'z2m/lamp', publish: 'z2m/lamp/set'});
+        expect(b.devices[0].discovery).toBe('light/lamp');
+        expect(insp._bindReport).toMatchObject({added: 2, withoutArea: 1});
+        expect(insp.renderRoot.textContent).toContain('Devices bound: 2');
+        // the element went live with them
+        expect(el.devices.map(d => d.id)).toEqual(['d1', 'd2']);
+        // by hand: the plug into the living room, then on the room as a whole, then removed
+        insp._addDevice('room-living', 'switch/x');
+        await insp.updateComplete;
+        expect(el.bindingDefs.devices.at(-1)).toMatchObject({label: 'Plug', fn: 'switch', room: 'room-living'});
+        insp._saveBindings(x => (x.devices = x.devices.filter(d => d.label !== 'Plug')));
+        insp._setRoom('room-living', 'view', 'living-panel');
+        expect(el.bindingDefs.rooms['room-living']).toEqual({area: 'Living', view: 'living-panel'});
+        insp.remove();
+        delete window.feezal.discovery;
+    });
+});

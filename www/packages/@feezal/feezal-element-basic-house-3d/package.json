@@ -1,6 +1,6 @@
 {
     "name": "@feezal/feezal-element-basic-house-3d",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "description": "A house in 3D: a Sweet Home 3D plan imported in the editor, or any GLB model; whole house and storey views with an animated swing between them, rendering on demand",
     "main": "feezal-element-basic-house-3d.js",
     "author": {
@@ -22,6 +22,12 @@
         "url": "https://github.com/feezal/feezal.git"
     },
     "dependencies": {
+        "@feezal/feezal-controller-climate": "*",
+        "@feezal/feezal-controller-contact": "*",
+        "@feezal/feezal-controller-cover": "*",
+        "@feezal/feezal-controller-light": "*",
+        "@feezal/feezal-controller-lock": "*",
+        "@feezal/feezal-controller-sensor": "*",
         "@feezal/feezal-element": "*",
         "earcut": "^3.2.4",
         "fast-xml-parser": "^5.12.1",

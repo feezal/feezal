@@ -1,6 +1,9 @@
 /* global feezal */
 import {FeezalElement, feezalBaseStyles, html, css, feezalBoolean} from '@feezal/feezal-element';
 import {LitElement} from 'lit';
+import {tierShadows} from './runtime/tiers.js';
+import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText, parseRange, devicesOfRoom, FN, autoBind, bindEntity,
+    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea} from './bindings.js';
 
 /**
  * feezal-element-basic-house-3d — a house in 3D, from a Sweet Home 3D plan or any GLB.
@@ -20,8 +23,18 @@ import {LitElement} from 'lit';
  */
 
 const QUALITY_KEY = 'feezal-house-3d-quality';
+const SHADOWS_KEY = 'feezal-house-3d-shadows';
 const QUALITIES = ['low', 'medium', 'high'];
-const COLOR_ROLES = ['wall', 'floor', 'furniture', 'opening', 'accent'];
+const LAYERS = ['lights', 'temperature', 'presence', 'none'];
+const LAYER_NAMES = {lights: 'Lights', temperature: 'Temperature', presence: 'Presence', none: 'None'};
+// the colours the view takes from the theme: the element's own variables, then theme roles for states
+const COLOR_ROLES = {
+    wall: '--feezal-house-3d-wall-color', floor: '--feezal-house-3d-floor-color', furniture: '--feezal-house-3d-furniture-color',
+    opening: '--feezal-house-3d-opening-color', accent: '--feezal-house-3d-accent-color', light: '--feezal-house-3d-light-color',
+    cold: '--feezal-house-3d-cold-color', comfort: '--feezal-house-3d-comfort-color', warm: '--feezal-house-3d-warm-color',
+    warning: '--warning-color', error: '--error-color',
+};
+const LONG_PRESS_HINT = 'Tap a lamp or device to switch it, a room to open its panel; hold for details.';
 const TUNE_ICON = 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z';
 
 let _runtime = null;
@@ -46,6 +59,23 @@ export function setDeviceQuality(q) {
         if (QUALITIES.includes(q)) globalThis.localStorage?.setItem(QUALITY_KEY, q);
         else globalThis.localStorage?.removeItem(QUALITY_KEY);
     } catch { /* storage blocked: the attribute decides */ }
+}
+
+/** This device's shadow setting: 'auto' (the tier decides), 'on' (also on medium), 'off'. */
+export function deviceShadows() {
+    try {
+        const v = globalThis.localStorage?.getItem(SHADOWS_KEY);
+        return v === 'on' || v === 'off' ? v : 'auto';
+    } catch {
+        return 'auto';
+    }
+}
+
+export function setDeviceShadows(v) {
+    try {
+        if (v === 'on' || v === 'off') globalThis.localStorage?.setItem(SHADOWS_KEY, v);
+        else globalThis.localStorage?.removeItem(SHADOWS_KEY);
+    } catch { /* storage blocked */ }
 }
 
 /** The tier to use: an explicit attribute value, else this device's choice, else low. */
@@ -95,6 +125,18 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                     help: 'Turn the model slowly. It then renders all the time — not for wall tablets.'},
                 {name: 'cameras', type: 'string',
                     help: 'The saved views (set with "Save view" in the inspector).'},
+                {name: 'bindings', type: 'string',
+                    help: 'Which device belongs to which room, lamp, door or window (set in the inspector under "Devices").'},
+                {name: 'layer', type: 'select', options: LAYERS, default: 'lights',
+                    help: 'What colours the rooms: the lights that are on, the temperature, presence, or nothing. Can be changed on the dashboard in the settings menu.'},
+                {name: 'temperature-range', type: 'string', default: '18,24',
+                    help: 'The temperature layer: the coldest and the warmest value, e.g. "18,24". Below is cold, above is warm.'},
+                {name: 'sun', type: 'select', options: ['auto', 'real', 'fixed'], default: 'auto',
+                    help: 'real: the sun stands where it stands now, from the place in the plan\'s compass (night darkens the house); fixed: always from the south-west; auto: real when the plan has a place.'},
+                {name: 'summary', type: 'boolean', default: true,
+                    help: 'A short summary in the corner (lights on, windows open, doors unlocked) with "All off" for the house or the storey shown.'},
+                {name: 'panel-family', type: 'select', options: ['glass', 'metro', 'circle', 'material', 'eink'], default: 'glass',
+                    help: 'The cards of the room panel: the element family the devices are bound with in the inspector.'},
             ],
             styles: [
                 'top', 'left', 'width', 'height',
@@ -103,7 +145,11 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                 {property: '--feezal-house-3d-floor-color', type: 'color', default: 'var(--secondary-background-color)', help: 'Floors.'},
                 {property: '--feezal-house-3d-furniture-color', type: 'color', default: 'var(--disabled-text-color)', help: 'Furniture.'},
                 {property: '--feezal-house-3d-opening-color', type: 'color', default: 'var(--secondary-text-color)', help: 'Doors and windows.'},
-                {property: '--feezal-house-3d-accent-color', type: 'color', default: 'var(--primary-color)', help: 'The selected storey, glass, highlights.'},
+                {property: '--feezal-house-3d-accent-color', type: 'color', default: 'var(--primary-color)', help: 'The selected storey, glass, highlights, open doors and windows, presence.'},
+                {property: '--feezal-house-3d-light-color', type: 'color', default: 'var(--warning-color)', help: 'Lamps that are on (when the lamp has no colour of its own).'},
+                {property: '--feezal-house-3d-cold-color', type: 'color', default: 'var(--info-color)', help: 'The temperature layer: cold.'},
+                {property: '--feezal-house-3d-comfort-color', type: 'color', default: 'var(--success-color)', help: 'The temperature layer: comfortable.'},
+                {property: '--feezal-house-3d-warm-color', type: 'color', default: 'var(--error-color)', help: 'The temperature layer: warm.'},
             ],
             restrict: {minWidth: 120, minHeight: 90},
             defaultStyle: {width: '480px', height: '360px'},
@@ -123,12 +169,22 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         idleReturn: {type: Number, reflect: true, attribute: 'idle-return'},
         autoRotate: {type: Boolean, reflect: true, attribute: 'auto-rotate', converter: feezalBoolean},
         cameras: {type: String, reflect: true},
+        bindings: {type: String, reflect: true},
+        layer: {type: String, reflect: true},
+        temperatureRange: {type: String, reflect: true, attribute: 'temperature-range'},
+        sun: {type: String, reflect: true},
+        summary: {type: Boolean, reflect: true, converter: feezalBoolean},
+        panelFamily: {type: String, reflect: true, attribute: 'panel-family'},
         _status: {state: true}, // 'empty' | 'loading' | 'ready' | 'error' | 'nowebgl'
         _error: {state: true},
         _storeys: {state: true},
         _state: {state: true},
         _menu: {state: true},
         _cameraEdit: {state: true},
+        _panel: {state: true},
+        _confirm: {state: true},
+        _layer: {state: true},
+        _tick: {state: true},
     };
 
     static styles = [feezalBaseStyles, css`
@@ -143,6 +199,10 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             --feezal-house-3d-furniture-color: var(--disabled-text-color);
             --feezal-house-3d-opening-color: var(--secondary-text-color);
             --feezal-house-3d-accent-color: var(--primary-color);
+            --feezal-house-3d-light-color: var(--warning-color);
+            --feezal-house-3d-cold-color: var(--info-color);
+            --feezal-house-3d-comfort-color: var(--success-color);
+            --feezal-house-3d-warm-color: var(--error-color);
         }
         .stage { position: absolute; inset: 0; }
         .bar {
@@ -190,6 +250,42 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             border: 1px solid var(--feezal-house-3d-accent-color);
         }
         .probe { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+        .summary {
+            position: absolute; right: 8px; top: 8px; z-index: 1; display: flex; gap: 6px; align-items: center;
+            max-width: calc(100% - 140px); flex-wrap: wrap; justify-content: flex-end;
+            padding: 4px 6px 4px 10px; border-radius: 6px; font-size: 12px;
+            color: var(--primary-text-color); border: 1px solid var(--divider-color);
+            background: color-mix(in srgb, var(--card-background-color) 88%, transparent);
+        }
+        .summary button, .panel button, .confirm button {
+            font: inherit; font-size: 12px; cursor: pointer; padding: 4px 10px; border-radius: 6px;
+            color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color);
+        }
+        .summary .quiet { color: var(--secondary-text-color); }
+        .panel {
+            position: absolute; top: 0; right: 0; bottom: 0; z-index: 3; width: min(340px, 85%);
+            display: flex; flex-direction: column; box-sizing: border-box;
+            color: var(--primary-text-color); background: var(--card-background-color);
+            border-left: 1px solid var(--divider-color); box-shadow: -4px 0 16px color-mix(in srgb, var(--primary-text-color) 18%, transparent);
+            animation: slide-in 220ms ease-out;
+        }
+        @keyframes slide-in { from { transform: translateX(100%); } to { transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+        .panel header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--divider-color); }
+        .panel header h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .panel-body { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+        .panel-body > .card { position: relative; width: 100%; flex: none; }
+        .panel-body > .row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--divider-color); }
+        .panel-body > .row .label { flex: 1; }
+        .panel-body > .row .state { color: var(--secondary-text-color); }
+        .panel-body > feezal-view { position: relative; display: block; flex: none; }
+        .panel .empty { color: var(--secondary-text-color); font-size: 13px; padding: 8px 4px; }
+        .confirm-wrap { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
+            background: color-mix(in srgb, var(--primary-text-color) 25%, transparent); }
+        .confirm { padding: 16px; border-radius: 8px; max-width: 80%; display: flex; flex-direction: column; gap: 12px; font-size: 14px;
+            color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); }
+        .confirm .actions { display: flex; gap: 8px; justify-content: flex-end; }
+        .confirm button.go { border-color: var(--feezal-house-3d-accent-color); color: var(--feezal-house-3d-accent-color); }
     `];
 
     constructor() {
@@ -206,6 +302,16 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this.idleReturn = 0;
         this.autoRotate = false;
         this.cameras = '';
+        this.bindings = '';
+        this.layer = 'lights';
+        this.temperatureRange = '18,24';
+        this.sun = 'auto';
+        this.summary = true;
+        this.panelFamily = 'glass';
+        this._panel = null; // {room, piece, title}
+        this._confirm = null; // {question, action, run}
+        this._layer = null; // the layer chosen on the dashboard (this session), else the attribute
+        this._tick = 0;
         this._status = 'empty';
         this._error = '';
         this._storeys = [];
@@ -217,6 +323,11 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this._loadedSrc = null;
         this._loadToken = 0;
         this._idleTimer = null;
+        this._live = []; // DeviceBinding[]
+        this._liveDef = null;
+        this._statesQueued = false;
+        this._index = null;
+        this._viewColors = {};
         this._stopEditorPointer = e => {
             // "adjust view" in the editor: the drag turns the camera, it must not move the element
             if (this._cameraEdit) e.stopPropagation();
@@ -273,11 +384,13 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     connectedCallback() {
         super.connectedCallback();
         if (this.hasUpdated) this._ensureView();
+        this._wireBindings();
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
         this.cameraEdit = false;
+        this._unwireBindings();
         clearTimeout(this._idleTimer);
         this._loadToken++;
         this._view?.dispose();
@@ -295,6 +408,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     updated(changed) {
         super.updated(changed);
         if (changed.has('src') && changed.get('src') !== undefined) queueMicrotask(() => this._ensureView());
+        if (this._panel) this._fillPanel();
         if (!this._view) return;
         const o = {};
         if (changed.has('quality')) o.quality = resolveQuality(this.quality);
@@ -307,6 +421,93 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (changed.has('cameras')) this._view.setCameras(parseCameras(this.cameras));
         // a new start view (the inspector's dropdown) is shown at once
         if (changed.has('start') && changed.get('start') !== undefined && this._status === 'ready') this.setState((this.start || 'house').trim());
+        if (changed.has('sun')) this._view.setOptions({sun: this.sun});
+        if (changed.has('quality')) this._view.setOptions({shadows: this._shadows()});
+        if (changed.has('layer') || changed.has('temperatureRange')) this._queueStates();
+    }
+
+    willUpdate(changed) {
+        if (changed.has('bindings') && this.isConnected) this._wireBindings();
+    }
+
+    // ---------- bindings ----------
+
+    /** The parsed bindings. */
+    get bindingDefs() {
+        return parseBindings(this.bindings);
+    }
+
+    /** The live device bindings (DeviceBinding), for scripts and tests. */
+    get devices() {
+        return this._live;
+    }
+
+    /** The rooms and pieces of the loaded house (see bindings.js buildIndex), or null. */
+    get houseIndex() {
+        return this._index;
+    }
+
+    _wireBindings() {
+        const raw = this.bindings || '';
+        if (this._liveDef === raw && this._live.length) return;
+        this._unwireBindings();
+        this._liveDef = raw;
+        const defs = parseBindings(raw);
+        this._live = defs.devices.map(d => new DeviceBinding(d, () => this._queueStates()));
+        if (this.__n37Paused) return;
+        for (const d of this._live) d.connect();
+        this._queueStates();
+    }
+
+    _unwireBindings() {
+        for (const d of this._live) d.disconnect();
+        this._live = [];
+        this._liveDef = null;
+    }
+
+    pauseSubscriptions() {
+        super.pauseSubscriptions();
+        for (const d of this._live) d.disconnect();
+    }
+
+    /** States come in bursts (a retained replay): draw them once per frame. */
+    _queueStates() {
+        if (this._statesQueued) return;
+        this._statesQueued = true;
+        const run = () => {
+            this._statesQueued = false;
+            this._pushStates();
+        };
+        if (typeof requestAnimationFrame === 'function' && document.visibilityState !== 'hidden') requestAnimationFrame(run);
+        else queueMicrotask(run);
+    }
+
+    _pushStates() {
+        this._tick++;
+        if (!this._view || this._status !== 'ready') return;
+        const states = new Map(this._live.map(d => [d.id, d.state]));
+        this._view.setStates(this._live.map(d => d.def), states, {
+            layer: this._currentLayer(), range: parseRange(this.temperatureRange), colors: this._viewColors,
+        });
+    }
+
+    _currentLayer() {
+        const l = this._layer || this.layer;
+        return LAYERS.includes(l) ? l : 'lights';
+    }
+
+    _shadows() {
+        return tierShadows(resolveQuality(this.quality), deviceShadows());
+    }
+
+    /** The live bindings on a piece, or of a room (its own and its pieces'). */
+    _devicesAt({piece = null, room = null}) {
+        if (piece) return this._live.filter(d => d.def.node === piece);
+        if (room) {
+            const ids = new Set(devicesOfRoom(this.bindingDefs, this._index, room).map(d => d.id));
+            return this._live.filter(d => ids.has(d.id));
+        }
+        return [];
     }
 
     /** The theme colours the clay look uses, resolved to rgb() by the browser. */
@@ -314,9 +515,9 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const probe = this.renderRoot?.querySelector('.probe');
         if (!probe) return {};
         const out = {};
-        for (const role of COLOR_ROLES) {
+        for (const [role, cssVar] of Object.entries(COLOR_ROLES)) {
             probe.style.color = '';
-            probe.style.color = `var(--feezal-house-3d-${role}-color)`;
+            probe.style.color = `var(${cssVar})`;
             const c = getComputedStyle(probe).color;
             if (c) out[role] = c;
         }
@@ -354,6 +555,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const stage = this.renderRoot.querySelector('.stage');
         if (!stage || token !== this._loadToken) return;
         if (!this._view) {
+            this._viewColors = this._colors();
             try {
                 this._view = new rt.HouseView(stage, {
                     quality: resolveQuality(this.quality),
@@ -363,7 +565,9 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                     furniture: this.furniture,
                     outdoor: this.outdoor,
                     autoRotate: this.autoRotate,
-                    colors: this._colors(),
+                    sun: this.sun,
+                    shadows: this._shadows(),
+                    colors: this._viewColors,
                     onState: e => this._onViewEvent(e),
                 });
             } catch (e) {
@@ -376,10 +580,13 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             if (token !== this._loadToken || !info) return;
             this._loadedSrc = src;
             this._storeys = info.storeys;
+            this._index = info.index;
+            this._panel = null;
             this._view.setCameras(parseCameras(this.cameras));
             this._view.setState((this.start || 'house').trim(), {animate: false});
             this._state = this._view.state;
             this._status = 'ready';
+            this._pushStates();
             this.dispatchEvent(new CustomEvent('feezal-house-3d-load', {bubbles: true, composed: true, detail: {mode: info.mode, storeys: info.storeys}}));
         } catch (e) {
             if (token !== this._loadToken) return;
@@ -393,11 +600,78 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             this._state = e.state;
             this.dispatchEvent(new CustomEvent('feezal-house-3d-state', {bubbles: true, composed: true, detail: {state: e.state}}));
         }
-        if (e.type === 'tap' && !feezal.isEditor && !this._cameraEdit) {
-            // in the house view a tap on a storey opens it; rooms answer taps in a later version
-            if (this._state === 'house' && e.storey) this.setState(e.storey);
+        if ((e.type === 'tap' || e.type === 'longpress') && !feezal.isEditor && !this._cameraEdit) {
+            if (e.type === 'tap') this.tap(e);
+            else this.longPress(e);
         }
-        if (e.type === 'tap' || e.type === 'interaction' || e.type === 'state') this._armIdle();
+        if (e.type === 'tap' || e.type === 'longpress' || e.type === 'interaction' || e.type === 'state') this._armIdle();
+    }
+
+    /**
+     * A tap on what the view picked ({storey, piece, room}): a bound lamp, switch or blind toggles; a lock or a garage
+     * door asks first; a piece without an action opens its details; in the house view the storey opens; in a storey
+     * view the room's panel opens.
+     */
+    tap(hit) {
+        const on = hit.piece ? this._devicesAt({piece: hit.piece}) : [];
+        const order = [FN.light, FN.switch, FN.lock, FN.garage, FN.blind];
+        const actionable = on.filter(d => d.tapAction).sort((a, b) => order.indexOf(a.fn) - order.indexOf(b.fn));
+        if (actionable.length) {
+            const d = actionable[0];
+            if (d.tapAction === 'confirm') this.askFirst(d);
+            else d.toggle();
+            return;
+        }
+        if (on.length) {
+            this.openPanel({piece: hit.piece});
+            return;
+        }
+        if (this._state === 'house' && hit.storey && this._storeys.length > 1) {
+            this.setState(hit.storey);
+            return;
+        }
+        if (hit.room) this.openPanel({room: hit.room});
+        else if (this._state === 'house' && hit.storey) this.setState(hit.storey);
+    }
+
+    /** A long press: the details of a bound piece, else the room's panel. */
+    longPress(hit) {
+        if (hit.piece && this._devicesAt({piece: hit.piece}).length) this.openPanel({piece: hit.piece});
+        else if (hit.room) this.openPanel({room: hit.room});
+    }
+
+    /** Ask before an action (locks, garage doors): the dialog's button carries it out. */
+    askFirst(d) {
+        const {question, action} = d.confirmText();
+        this._confirm = {question, action, run: () => d.toggle()};
+    }
+
+    /** Open the side panel of a room, or the details of a piece ({room} | {piece}). */
+    openPanel({room = null, piece = null}) {
+        const idx = this._index;
+        const p = piece ? idx?.piece(piece) : null;
+        const r = room ? idx?.room(room) : null;
+        const title = p ? (this._devicesAt({piece})[0]?.def.label || p.name || 'Device') : r?.name || room || 'Room';
+        this._panel = {room: r ? r.id : room, piece, title};
+        this.dispatchEvent(new CustomEvent('feezal-house-3d-panel', {bubbles: true, composed: true, detail: {room: this._panel.room, piece}}));
+    }
+
+    closePanel() {
+        this._panel = null;
+    }
+
+    /** "All off" for the house view or the storey shown: asks first, then switches off every lamp and device that is on. */
+    allOff() {
+        const scope = this._summaryScope();
+        const s = summarize(this._live, this._index, scope.storey);
+        if (!s.off.length) return;
+        const what = `${s.off.length} ${s.off.length === 1 ? 'light or device' : 'lights and devices'}`;
+        this._confirm = {question: `Switch off ${what} in ${scope.name}?`, action: 'Switch off', run: () => s.off.forEach(d => d.off())};
+    }
+
+    _summaryScope() {
+        const i = this._storeys.findIndex(x => x.id === this._state);
+        return i >= 0 ? {storey: i, name: this._storeys[i].name} : {storey: null, name: 'the house'};
     }
 
     _armIdle() {
@@ -418,7 +692,19 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     _setTier(q) {
         setDeviceQuality(q);
         this._menu = false;
-        this._view?.setOptions({quality: resolveQuality(this.quality)});
+        this._view?.setOptions({quality: resolveQuality(this.quality), shadows: this._shadows()});
+    }
+
+    _setShadows(v) {
+        setDeviceShadows(v);
+        this._menu = false;
+        this._view?.setOptions({shadows: this._shadows()});
+    }
+
+    _setLayer(l) {
+        this._layer = l;
+        this._menu = false;
+        this._pushStates();
     }
 
     _bar() {
@@ -442,7 +728,114 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             ${this._menu ? html`<div class="menu" role="menu">
                 <div class="title">${fixed ? `Quality: ${current} (set for all devices)` : 'Quality on this device'}</div>
                 ${fixed ? '' : QUALITIES.map(q => html`<button role="menuitemradio" aria-checked="${current === q}" @click="${() => this._setTier(q)}">${q}</button>`)}
+                ${current === 'medium' ? html`<div class="title">Sun shadows on this device</div>
+                    ${['auto', 'on', 'off'].map(v => html`<button role="menuitemradio" aria-checked="${deviceShadows() === v}" @click="${() => this._setShadows(v)}">${v === 'auto' ? 'off (auto)' : v}</button>`)}` : ''}
+                ${this._live.length ? html`<div class="title">Room colour</div>
+                    ${LAYERS.map(l => html`<button role="menuitemradio" aria-checked="${this._currentLayer() === l}" @click="${() => this._setLayer(l)}">${LAYER_NAMES[l]}</button>`)}` : ''}
             </div>` : ''}`;
+    }
+
+    _summary() {
+        if (this._status !== 'ready' || !this.summary || !this._live.length || this._panel) return '';
+        const scope = this._summaryScope();
+        const s = summarize(this._live, this._index, scope.storey);
+        const parts = summaryText(s);
+        return html`<div class="summary" part="summary" aria-live="polite">
+            <span class="${parts.length ? '' : 'quiet'}">${parts.length ? parts.join(' · ') : 'All off, all closed'}</span>
+            ${s.off.length ? html`<button @click="${() => this.allOff()}" title="Switch off every lamp and device in ${scope.name}">All off</button>` : ''}
+        </div>`;
+    }
+
+    _panelView() {
+        const p = this._panel;
+        if (!p) return '';
+        return html`<aside class="panel" part="panel" role="dialog" aria-label="${p.title}">
+            <header><h2>${p.title}</h2><button title="Close" aria-label="Close" @click="${() => this.closePanel()}">Close</button></header>
+            <div class="panel-body"></div>
+        </aside>`;
+    }
+
+    /** Fill the panel: the room's own view when one is set, else a card per device (generated). */
+    _fillPanel() {
+        const body = this.renderRoot.querySelector('.panel-body');
+        const p = this._panel;
+        if (!body || !p) return;
+        const key = `${p.room}|${p.piece}|${this.bindings}`;
+        if (body.dataset.key === key) return;
+        body.dataset.key = key;
+        const defs = this.bindingDefs;
+        const view = !p.piece && p.room ? defs.rooms[p.room]?.view : null;
+        if (view) {
+            const src = globalThis.feezal?.site?.querySelector?.(`feezal-view[name="${CSS.escape(view)}"]`);
+            if (src && src.closest('feezal-view') !== this.closest('feezal-view')) {
+                // like the View element: a live copy of the chosen view
+                const clone = src.cloneNode(true);
+                clone.style.display = '';
+                clone.querySelectorAll('*').forEach(el => {
+                    if (el.tagName.startsWith('FEEZAL-ELEMENT-')) el.visible = true;
+                });
+                body.replaceChildren(clone);
+                return;
+            }
+        }
+        const list = this._devicesAt(p.piece ? {piece: p.piece} : {room: p.room});
+        if (!list.length) {
+            const note = document.createElement('div');
+            note.className = 'empty';
+            note.textContent = 'No devices are bound to this room yet.';
+            body.replaceChildren(note);
+            return;
+        }
+        body.replaceChildren(...list.map(d => this._card(d)));
+    }
+
+    /** The card of a bound device: the family element it was bound with, or a plain row when that is not loaded. */
+    _card(d) {
+        const tag = d.def.tag;
+        const cls = tag && customElements.get(tag);
+        if (cls) {
+            const el = document.createElement(tag);
+            for (const [k, v] of Object.entries(d.def.attrs)) el.setAttribute(k, v);
+            if (d.def.label && !el.hasAttribute('label')) el.setAttribute('label', d.def.label);
+            el.classList.add('card');
+            const h = cls.feezal?.defaultStyle?.height || '80px';
+            el.style.height = h;
+            return el;
+        }
+        const row = document.createElement('div');
+        row.className = 'row';
+        const label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = d.def.label || d.def.fn;
+        const state = document.createElement('span');
+        state.className = 'state';
+        state.textContent = stateText(d);
+        row.append(label, state);
+        if (d.tapAction) {
+            const b = document.createElement('button');
+            b.textContent = d.tapAction === 'confirm' ? d.confirmText().action : 'Toggle';
+            b.addEventListener('click', () => (d.tapAction === 'confirm' ? this.askFirst(d) : d.toggle()));
+            row.append(b);
+        }
+        return row;
+    }
+
+    _confirmView() {
+        const c = this._confirm;
+        if (!c) return '';
+        const close = () => (this._confirm = null);
+        return html`<div class="confirm-wrap" @click="${e => e.target === e.currentTarget && close()}">
+            <div class="confirm" role="alertdialog" aria-label="${c.question}">
+                <div>${c.question}</div>
+                <div class="actions">
+                    <button @click="${close}">Cancel</button>
+                    <button class="go" @click="${() => {
+                        close();
+                        c.run();
+                    }}">${c.action}</button>
+                </div>
+            </div>
+        </div>`;
     }
 
     _placeholder() {
@@ -465,10 +858,35 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             <div class="stage" part="stage"></div>
             <span class="probe" aria-hidden="true"></span>
             ${this._bar()}
+            ${this._summary()}
             ${this._settings()}
+            ${this._panelView()}
+            ${this._confirmView()}
             ${this._cameraEdit ? html`<div class="editing">Drag to turn, scroll to zoom, right-drag to move, then save the view in the inspector. Esc ends.</div>` : ''}
             ${this._placeholder()}
         `;
+    }
+}
+
+/** A device's state in words, for the plain panel rows. */
+function stateText(d) {
+    const st = d.state;
+    switch (d.fn) {
+        case FN.light:
+            return st.on ? `on${st.level < 1 ? ` ${Math.round(st.level * 100)} %` : ''}` : 'off';
+        case FN.contact:
+            return st.contact;
+        case FN.blind:
+        case FN.garage:
+            return st.position === null || st.position === undefined ? '' : st.position > 0 ? `open ${st.position} %` : 'closed';
+        case FN.lock:
+            return st.lock || '';
+        case FN.presence:
+            return st.active ? 'present' : 'nobody';
+        case FN.temperature:
+            return st.value === null || st.value === undefined ? '' : `${st.value} °`;
+        default:
+            return st.known ? (st.on ? 'on' : 'off') : '';
     }
 }
 
@@ -491,6 +909,10 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         _error: {state: true},
         _editing: {state: true},
         _tick: {state: true},
+        _entities: {state: true},
+        _bindBusy: {state: true},
+        _bindReport: {state: true},
+        _bindError: {state: true},
     };
 
     static styles = css`
@@ -511,6 +933,10 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         .error { color: var(--feezal-error, #c62828); font-size: 11px; }
         .report { font-size: 11px; line-height: 1.5; }
         .report ul { margin: 2px 0 0; padding-left: 16px; }
+        .room { border-top: 1px solid var(--feezal-border, #e0e0e0); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+        .room-name { font-weight: 600; }
+        .device .fn { font-size: 10px; opacity: 0.6; }
+        .device sl-select { width: 45%; }
         progress { width: 100%; }
         input[type=file] { display: none; }
     `;
@@ -524,6 +950,10 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._error = '';
         this._editing = false;
         this._tick = 0;
+        this._entities = null;
+        this._bindBusy = false;
+        this._bindReport = null;
+        this._bindError = '';
         this._onLoad = () => this._tick++;
         this._onCameraEdit = e => (this._editing = e.detail.on);
     }
@@ -590,6 +1020,135 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
             this._busy = false;
             this._progress = null;
         }
+    }
+
+    // ---------- devices ----------
+
+    _tools() {
+        const d = globalThis.feezal?.discovery;
+        if (!d) return null;
+        return {resolveTag: d.resolveElementTag, stamp: stampToAttrs(d.stamp), label: d.label};
+    }
+
+    async _loadEntities() {
+        const d = globalThis.feezal?.discovery;
+        if (!d) throw new Error('The discovery is only available in the editor.');
+        this._entities = await d.entities();
+        return this._entities;
+    }
+
+    async _autoBind() {
+        const index = this.element?.houseIndex;
+        const tools = this._tools();
+        if (!index || !tools) return;
+        this._bindBusy = true;
+        this._bindError = '';
+        try {
+            const entities = await this._loadEntities();
+            const {bindings, report} = autoBind(index, entities, this.element.bindingDefs, {family: this._attr('panel-family') || 'glass', tools});
+            this._bindReport = report;
+            this._emit('bindings', serializeBindings(bindings));
+        } catch (e) {
+            this._bindError = String(e?.message || e);
+        } finally {
+            this._bindBusy = false;
+        }
+    }
+
+    _saveBindings(mutate) {
+        const b = this.element.bindingDefs;
+        mutate(b);
+        this._emit('bindings', serializeBindings(b));
+    }
+
+    _setRoom(roomId, key, value) {
+        this._saveBindings(b => {
+            const r = {...(b.rooms[roomId] || {})};
+            if (value) r[key] = value;
+            else delete r[key];
+            b.rooms[roomId] = r;
+        });
+    }
+
+    _addDevice(roomId, discoveryId) {
+        const e = (this._entities || []).find(x => x.discovery_id === discoveryId);
+        const tools = this._tools();
+        if (!e || !tools) return;
+        this._saveBindings(b => {
+            const index = this.element.houseIndex;
+            const fnTaken = new Set(b.devices.filter(d => d.node).map(d => d.node));
+            const def = bindEntity(e, {room: roomId, family: this._attr('panel-family') || 'glass', id: nextDeviceId(b)}, tools);
+            if (!def) {
+                this._bindError = 'No card family has an element for this device.';
+                return;
+            }
+            def.node = proposeNode(index, roomId, def.fn, def.label, fnTaken, def.deviceClass);
+            b.devices.push(def);
+        });
+    }
+
+    _renderDevices() {
+        const index = this.element.houseIndex;
+        if (!index) return html`<div class="hint">Import or choose a house first; its rooms are listed here.</div>`;
+        const b = this.element.bindingDefs;
+        const tools = this._tools();
+        const areas = [...new Set((this._entities || []).map(entityArea).filter(Boolean))].sort();
+        const views = (() => {
+            try {
+                return [...(globalThis.feezal?.views || [])].map(v => v.getAttribute('name')).filter(Boolean);
+            } catch {
+                return [];
+            }
+        })();
+        const boundIds = new Set(b.devices.map(d => d.discovery).filter(Boolean));
+        const free = (this._entities || []).filter(e => !boundIds.has(e.discovery_id));
+        const r = this._bindReport;
+        return html`
+            <div class="row">${this._select('panel-family', ['glass', 'metro', 'circle', 'material', 'eink'], 'glass')}</div>
+            <div class="row">
+                <sl-button size="small" variant="primary" ?disabled="${this._bindBusy || !tools}" @click="${() => this._autoBind()}">Match rooms and devices</sl-button>
+                <sl-button size="small" ?disabled="${this._bindBusy || !tools}" @click="${() => this._loadEntities().catch(e => (this._bindError = String(e?.message || e)))}">Load devices</sl-button>
+            </div>
+            ${this._bindError ? html`<div class="error">${this._bindError}</div>` : ''}
+            ${r ? html`<div class="report">Rooms matched to an area: ${r.matched.length} of ${r.rooms}${r.unmatched.length ? html` (no area: ${r.unmatched.join(', ')})` : ''}.
+                Devices bound: ${r.added}.${r.withoutRoom.length ? ` In an area without a room: ${r.withoutRoom.length}.` : ''}${r.withoutArea ? ` Without an area: ${r.withoutArea} (add them by hand below).` : ''}</div>` : ''}
+            ${index.rooms.map(room => {
+                const mine = b.devices.filter(d => d.room === room.id || (d.node && (index.piece(d.node)?.room === room.id)));
+                const rb = b.rooms[room.id] || {};
+                return html`<div class="room">
+                    <div class="room-name">${room.name}</div>
+                    <div class="row">
+                        <div class="field"><label>area</label>
+                            <sl-select size="small" hoist clearable .value="${rb.area || ''}" placeholder="—"
+                                @sl-change="${e => this._setRoom(room.id, 'area', e.target.value)}">
+                                ${[...new Set([...areas, ...(rb.area ? [rb.area] : [])])].map(a => html`<sl-option value="${a}">${a}</sl-option>`)}
+                            </sl-select></div>
+                        <div class="field"><label>panel view</label>
+                            <sl-select size="small" hoist clearable .value="${rb.view || ''}" placeholder="generated"
+                                @sl-change="${e => this._setRoom(room.id, 'view', e.target.value)}">
+                                ${views.map(v => html`<sl-option value="${v}">${v}</sl-option>`)}
+                            </sl-select></div>
+                    </div>
+                    ${mine.map(d => html`<div class="row device">
+                        <span class="name" title="${d.tag || ''}">${d.label || d.id} <span class="fn">${d.fn}</span></span>
+                        <sl-select size="small" hoist .value="${d.node || ''}" placeholder="the room"
+                            @sl-change="${e => this._saveBindings(x => {
+                                const t = x.devices.find(y => y.id === d.id);
+                                t.node = e.target.value || null;
+                                t.room = room.id;
+                            })}">
+                            <sl-option value="">the room</sl-option>
+                            ${candidateNodes(index, room.id, d.fn).map(p => html`<sl-option value="${p.id}">${p.name || p.id}</sl-option>`)}
+                        </sl-select>
+                        <sl-button size="small" title="Remove" @click="${() => this._saveBindings(x => (x.devices = x.devices.filter(y => y.id !== d.id)))}">Remove</sl-button>
+                    </div>`)}
+                    ${this._entities ? html`<sl-select size="small" hoist placeholder="Add a device by hand …" .value="${''}"
+                        @sl-change="${e => e.target.value && this._addDevice(room.id, e.target.value)}">
+                        ${free.map(e => html`<sl-option value="${e.discovery_id}">${tools?.label(e) || e.discovery_id}${entityArea(e) ? ` (${entityArea(e)})` : ''}</sl-option>`)}
+                    </sl-select>` : ''}
+                </div>`;
+            })}
+            <div class="hint">"Match" gives each room the discovery area of the same name and binds the area's devices to the lamps, doors and windows of the room (a lamp to the lamp, a window contact to the window, …); the rest belong to the room as a whole. Fix the piece of a device in its row; devices without an area are added by hand. The room panel shows the devices as cards of the chosen family, or the chosen view instead. Bindings use the ids of the plan, so a re-import keeps them.</div>`;
     }
 
     _toggleEdit() {
@@ -688,6 +1247,11 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
             </div>
 
             <div class="section">
+                <div class="sec-head">Devices</div>
+                <div class="sec-body">${this._renderDevices()}</div>
+            </div>
+
+            <div class="section">
                 <div class="sec-head">Display</div>
                 <div class="sec-body">
                     <div class="row">
@@ -703,13 +1267,23 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                         ${this._check('outdoor', 'Outdoors', true)}
                         ${this._check('show-settings', 'Settings button', true)}
                         ${this._check('auto-rotate', 'Turn slowly', false)}
+                        ${this._check('summary', 'Summary', true)}
+                    </div>
+                    <div class="row">
+                        ${this._select('layer', ['lights', 'temperature', 'presence', 'none'], 'lights')}
+                        ${this._select('sun', ['auto', 'real', 'fixed'], 'auto')}
+                    </div>
+                    <div class="field">
+                        <label>temperature-range</label>
+                        <sl-input size="small" autocomplete="off" placeholder="18,24" .value="${this._attr('temperature-range') || ''}"
+                            @sl-change="${e => this._emit('temperature-range', e.target.value)}"></sl-input>
                     </div>
                     <div class="field">
                         <label>idle-return</label>
                         <sl-input size="small" type="number" min="0" autocomplete="off" .value="${this._attr('idle-return') || '0'}"
                             @sl-change="${e => this._emit('idle-return', e.target.value)}"></sl-input>
                     </div>
-                    <div class="hint">orbit "mouse" keeps touch screens tap-only. Quality "device" lets each device choose in the element's settings menu; low suits cheap wall tablets. idle-return: seconds until the view goes back to the house (0: never).</div>
+                    <div class="hint">layer: what colours the rooms (each dashboard can switch it in its settings menu). sun "real" follows the clock at the plan's place. orbit "mouse" keeps touch screens tap-only. Quality "device" lets each device choose in the element's settings menu; low suits cheap wall tablets. idle-return: seconds until the view goes back to the house (0: never).</div>
                 </div>
             </div>
         `;

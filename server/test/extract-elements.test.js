@@ -39,6 +39,15 @@ describe('extractUsedElements', () => {
         ]);
     });
 
+    it('picks up card tags named in a JSON attribute (the 3D house room panel)', () => {
+        const html = '<feezal-element-basic-house-3d bindings="{&quot;devices&quot;:[{&quot;id&quot;:&quot;d1&quot;,' +
+            '&quot;tag&quot;:&quot;feezal-element-glass-light&quot;,&quot;label&quot;:&quot;not feezal-element-x&quot;}]}"></feezal-element-basic-house-3d>';
+        expect(extractUsedElements(html)).toEqual([
+            'feezal-element-basic-house-3d',
+            'feezal-element-glass-light',
+        ]);
+    });
+
     it('returns [] for markup without feezal tags', () => {
         expect(extractUsedElements('<div><span>hi</span></div>')).toEqual([]);
     });

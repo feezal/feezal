@@ -1,0 +1,461 @@
+// The live state in the 3D house: lamps that glow and throw a pool of light, rooms tinted by a layer (lights,
+// temperature, presence), doors and windows whose leaves turn or tilt, blinds and garage doors as panes, switched
+// devices that glow, locks in a warning colour. Everything here is cheap on a wall tablet: no real lights, only
+// emissive colour, additive sprites and flat overlays — one extra draw call per bound piece or room at most.
+//
+// Pieces are merged per level in the house file (one mesh for all furniture of a storey). A bound piece is cut out
+// of its merged mesh into a mesh of its own (by the vertex ranges the importer recorded), so it can be coloured
+// alone; unbound pieces stay merged.
+import {
+    BufferGeometry, BufferAttribute, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, CanvasTexture, Color,
+    AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, ShapeUtils, DoubleSide, Quaternion, Vector3,
+} from 'three';
+import {KIND} from '../format.js';
+import {buildIndex, pointInPolygon, temperatureFraction, FN} from '../bindings.js';
+
+const TILT = (12 * Math.PI) / 180;
+
+/** Raw copy of vertices [first, first + count) of an attribute (plain or interleaved), keeping its type. */
+function sliceAttribute(attr, first, count) {
+    const size = attr.itemSize;
+    const inter = !!attr.isInterleavedBufferAttribute;
+    const src = inter ? attr.data.array : attr.array;
+    const stride = inter ? attr.data.stride : size;
+    const offset = inter ? attr.offset : 0;
+    const out = new src.constructor(count * size);
+    for (let i = 0; i < count; i++) {
+        for (let c = 0; c < size; c++) out[i * size + c] = src[(first + i) * stride + offset + c];
+    }
+    return new BufferAttribute(out, size, attr.normalized);
+}
+
+/**
+ * Cut the triangles of vertices [first, first + count) out of an indexed mesh: they leave its index and form a new
+ * geometry of their own. Returns the new geometry, or null when the range has no triangles.
+ */
+export function cutRange(geometry, first, count) {
+    const index = geometry.index;
+    if (!index || !count) return null;
+    const idx = index.array;
+    const keep = [];
+    const take = [];
+    for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i];
+        if (a >= first && a < first + count) take.push(idx[i] - first, idx[i + 1] - first, idx[i + 2] - first);
+        else keep.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    if (!take.length) return null;
+    geometry.setIndex(new BufferAttribute(new idx.constructor(keep), 1));
+    const g = new BufferGeometry();
+    for (const [name, attr] of Object.entries(geometry.attributes)) g.setAttribute(name, sliceAttribute(attr, first, count));
+    g.setIndex(new BufferAttribute(count > 65535 ? new Uint32Array(take) : new Uint16Array(take), 1));
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    return g;
+}
+
+/** A soft round spot (white centre, transparent edge), drawn once and shared. */
+function spotTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    return new CanvasTexture(c);
+}
+
+/** A flat mesh of a room's polygon a little above its floor. */
+function roomGeometry(room) {
+    const contour = room.polygon.map(([x, z]) => new Vector2(x, z));
+    const tris = ShapeUtils.triangulateShape(contour, []);
+    const y = (room.floorElevation || 0) + 0.02;
+    const pos = new Float32Array(contour.length * 3);
+    contour.forEach((p, i) => pos.set([p.x, y, p.y], i * 3));
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+    g.setIndex(tris.flat());
+    return g;
+}
+
+const color = (css, fallback) => {
+    const c = new Color(fallback);
+    if (css) {
+        try {
+            c.setStyle(css);
+        } catch { /* keep the fallback */ }
+    }
+    return c;
+};
+
+export class StateLayer {
+    /** @param {import('./house-view.js').HouseView} view  a view with a house loaded */
+    constructor(view) {
+        this.view = view;
+        const info = view.info;
+        this.levelNodes = new Map(); // level id → node
+        this.pieceNodes = new Map(); // piece id → {merged: node, extras, level}
+        this.doorNodes = new Map(); // piece id → door/window node
+        const levels = [];
+        view.root.traverse(o => {
+            const ud = o.userData || {};
+            if (ud.kind === KIND.level) this.levelNodes.set(ud.id, o);
+        });
+        for (const [id, node] of this.levelNodes) {
+            const storey = info.storeys.findIndex(s => s.levels.includes(id));
+            const rooms = [];
+            const pieces = [];
+            for (const c of node.children) {
+                const ud = c.userData || {};
+                if (ud.kind === KIND.room) rooms.push(ud);
+                if (Array.isArray(ud.pieces)) {
+                    for (const p of ud.pieces) {
+                        if (!p?.id) continue;
+                        pieces.push({...p, kind: p.kind === 'lights' ? 'light' : p.kind});
+                        this.pieceNodes.set(p.id, {merged: c, extras: p, level: id});
+                    }
+                }
+                if ((ud.kind === KIND.door || ud.kind === KIND.window) && ud.id) this.doorNodes.set(ud.id, c);
+            }
+            levels.push({id, storey: storey >= 0 ? storey : null, rooms, pieces});
+        }
+        this.index = buildIndex(levels);
+        this._cut = new Map(); // piece id → [meshes cut out]
+        this._overlays = []; // {object, storey}
+        this._spot = null;
+        this._defs = [];
+        this._states = new Map();
+        this.opts = {layer: 'lights', range: [18, 24], colors: {}};
+    }
+
+    // ---------- pieces of their own ----------
+
+    /** Cut a piece out of its merged mesh (once); returns its meshes. */
+    pieceMeshes(id) {
+        if (this._cut.has(id)) return this._cut.get(id);
+        const out = [];
+        const entry = this.pieceNodes.get(id);
+        if (entry) {
+            const meshes = [];
+            entry.merged.traverse(o => o.isMesh && meshes.push(o));
+            for (const m of meshes) {
+                const glass = m.userData.originalMaterial?.name === 'glass' || m.userData.originalMaterial?.transparent;
+                const range = entry.extras.ranges?.[glass ? 'glass' : 'opaque'];
+                if (!range) continue;
+                const g = cutRange(m.geometry, range[0], range[1]);
+                if (!g) continue;
+                const mesh = new Mesh(g, m.material);
+                mesh.name = `piece:${id}`;
+                mesh.userData = {originalMaterial: m.userData.originalMaterial, pieceId: id};
+                m.parent.add(mesh);
+                const rec = this.view.info.meshes.find(x => x.mesh === m);
+                if (rec) this.view.info.meshes.push({...rec, mesh, piece: id});
+                out.push(mesh);
+            }
+        }
+        this._cut.set(id, out);
+        return out;
+    }
+
+    /** The piece behind a hit of the view's raycast, or null. */
+    pieceAt(hit) {
+        let o = hit.object;
+        if (o.userData?.pieceId) return o.userData.pieceId;
+        for (let p = o; p; p = p.parent) {
+            const ud = p.userData || {};
+            if (ud.kind === KIND.leaf && ud.piece) return ud.piece;
+            if ((ud.kind === KIND.door || ud.kind === KIND.window) && ud.id) return ud.id;
+            if (Array.isArray(ud.pieces) && hit.face) {
+                const glass = o.userData.originalMaterial?.name === 'glass' || o.userData.originalMaterial?.transparent;
+                const v = hit.face.a;
+                const piece = ud.pieces.find(x => {
+                    const r = x.ranges?.[glass ? 'glass' : 'opaque'];
+                    return r && v >= r[0] && v < r[0] + r[1];
+                });
+                return piece?.id ?? null;
+            }
+        }
+        return null;
+    }
+
+    /** The room at a point (world coordinates) of a level, or null. */
+    roomAt(levelId, point, levelOffset = 0) {
+        if (!point) return null;
+        const y = point[1] - levelOffset;
+        const rooms = this.index.rooms.filter(r => r.level === levelId);
+        // within the storey's height: floors and furniture, not the roof above
+        const r = rooms.find(x => pointInPolygon([point[0], point[2]], x.polygon) && y >= (x.floorElevation ?? 0) - 0.3);
+        return r ? r.id : null;
+    }
+
+    // ---------- state ----------
+
+    /**
+     * Show the states. `defs`: the binding definitions; `states`: Map id → state (DeviceBinding.state).
+     * o: {layer: 'lights'|'temperature'|'presence'|'none', range: [lo, hi], colors: {…css colours}}.
+     */
+    apply(defs, states, o = {}) {
+        this._defs = defs;
+        this._states = states;
+        this.opts = {...this.opts, ...o};
+        this._clearOverlays();
+        const k = this.opts.colors || {};
+        const C = {
+            light: color(k.light, '#ffc66d'),
+            accent: color(k.accent, '#03a9f4'),
+            cold: color(k.cold, '#2196f3'),
+            comfort: color(k.comfort, '#4caf50'),
+            warm: color(k.warm, '#f44336'),
+            warning: color(k.warning, '#ff9800'),
+            error: color(k.error, '#f44336'),
+            blind: color(k.opening, '#8796a8').multiplyScalar(0.8),
+        };
+        this.C = C;
+        const view = this.view;
+        const roomTint = new Map(); // room id → {color, opacity}
+        const lampRooms = new Map(); // room id → [lights on]
+        for (const d of defs) {
+            const st = states.get(d.id);
+            if (!st) continue;
+            const piece = d.node ? this.index.piece(d.node) : null;
+            switch (d.fn) {
+                case FN.light: {
+                    const c = st.color ? new Color(...st.color) : C.light.clone();
+                    if (piece) this._glowPiece(piece, st.on ? c : null, st.level);
+                    if (st.on) {
+                        const room = d.room || piece?.room;
+                        if (room) lampRooms.set(room, [...(lampRooms.get(room) || []), {c, level: st.level}]);
+                        this._pools(piece, room, c, st.level);
+                    }
+                    break;
+                }
+                case FN.switch:
+                case FN.device:
+                    if (piece) this._glowPiece(piece, st.on ? C.accent : null, 0.6);
+                    break;
+                case FN.contact:
+                    if (piece) this._leaves(piece, st.contact, C.accent);
+                    break;
+                case FN.lock:
+                    if (piece) this._tintLeaves(piece, st.lock === 'jammed' ? C.error : st.lock === 'unlocked' ? C.warning : null);
+                    break;
+                case FN.blind:
+                case FN.garage:
+                    if (piece) this._pane(piece, st.position, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
+                    break;
+                default:
+            }
+        }
+        // the room layer
+        const layer = this.opts.layer;
+        if (layer === 'lights') {
+            for (const [room, lamps] of lampRooms) {
+                const c = new Color(0, 0, 0);
+                let level = 0;
+                for (const l of lamps) {
+                    c.add(l.c);
+                    level = Math.max(level, l.level);
+                }
+                c.multiplyScalar(1 / lamps.length);
+                roomTint.set(room, {color: c, opacity: 0.12 + 0.2 * level});
+            }
+        } else if (layer === 'temperature' || layer === 'presence') {
+            for (const d of defs) {
+                const st = states.get(d.id);
+                const room = d.room || (d.node ? this.index.piece(d.node)?.room : null);
+                if (!st || !room) continue;
+                if (layer === 'temperature' && d.fn === FN.temperature) {
+                    const f = temperatureFraction(st.value, this.opts.range);
+                    if (f === null) continue;
+                    const c = f < 0.5 ? C.cold.clone().lerp(C.comfort, f * 2) : C.comfort.clone().lerp(C.warm, (f - 0.5) * 2);
+                    roomTint.set(room, {color: c, opacity: 0.35});
+                }
+                if (layer === 'presence' && d.fn === FN.presence && st.active) roomTint.set(room, {color: C.accent, opacity: 0.3});
+            }
+        }
+        for (const [id, t] of roomTint) this._roomTint(id, t.color, t.opacity);
+        view._applyStoreys(1, null, view.state);
+        view.requestRender();
+    }
+
+    /** Apply again with the last states (after the view rebuilt its materials). */
+    refresh() {
+        if (this._defs.length) this.apply(this._defs, this._states);
+    }
+
+    _storeyOf(levelId) {
+        const s = this.view.info.storeys.findIndex(x => x.levels.includes(levelId));
+        return s >= 0 ? s : 0;
+    }
+
+    _glowPiece(piece, c, level) {
+        const meshes = this.pieceMeshes(piece.id);
+        const storey = this._storeyOf(piece.level);
+        for (const m of meshes) {
+            const base = m.userData.baseMaterial || m.material;
+            if (!c) {
+                m.material = this.view._roleMaterial(m);
+                continue;
+            }
+            m.userData.baseMaterial = base;
+            const key = `glow:${piece.id}:${m.uuid}:${c.getHexString()}:${Math.round(level * 20)}`;
+            m.material = this.view._ownMaterial(storey, key, () => {
+                const mat = this.view._roleMaterial(m).clone();
+                if (mat.emissive) mat.emissive.copy(c).multiplyScalar(0.25 + 0.75 * level);
+                else mat.color.copy(c);
+                return mat;
+            });
+        }
+    }
+
+    _spotTex() {
+        this._spot ||= spotTexture();
+        return this._spot;
+    }
+
+    _overlay(object, levelId, opacity) {
+        const node = this.levelNodes.get(levelId);
+        if (!node) return;
+        object.userData.overlay = true;
+        object.userData.baseOpacity = opacity;
+        object.renderOrder = 2;
+        node.add(object);
+        this._overlays.push({object, storey: this._storeyOf(levelId)});
+    }
+
+    _pools(piece, roomId, c, level) {
+        const room = roomId ? this.index.room(roomId) : null;
+        const levelId = piece?.level || room?.level;
+        if (!levelId) return;
+        const sources = piece?.lightSources?.length ? piece.lightSources : [{position: room ? [room.centre[0], (room.floorElevation || 0) + 2.2, room.centre[2]] : null, diameter: 0.3}];
+        const floor = room ? room.floorElevation || 0 : piece?.position?.[1] || 0;
+        for (const s of sources) {
+            if (!s.position) continue;
+            const [x, y, z] = s.position;
+            const glow = new Sprite(new SpriteMaterial({map: this._spotTex(), color: c, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.9 * level}));
+            const size = Math.max(0.35, (s.diameter || 0.3) * 2.5);
+            glow.scale.set(size, size, 1);
+            glow.position.set(x, y, z);
+            glow.name = 'glow';
+            this._overlay(glow, levelId, 0.9 * level);
+            const r = Math.max(1.2, Math.min(2.6, (y - floor) * 0.9));
+            const pool = new Mesh(new PlaneGeometry(r * 2, r * 2), new MeshBasicMaterial({map: this._spotTex(), color: c, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 * level}));
+            pool.rotation.x = -Math.PI / 2;
+            pool.position.set(x, floor + 0.03, z);
+            pool.name = 'pool';
+            this._overlay(pool, levelId, 0.55 * level);
+        }
+    }
+
+    _roomTint(roomId, c, opacity) {
+        const room = this.index.room(roomId);
+        if (!room || room.polygon.length < 3) return;
+        const mesh = new Mesh(roomGeometry(room), new MeshBasicMaterial({color: c, transparent: true, opacity, depthWrite: false, side: DoubleSide}));
+        mesh.name = `tint:${roomId}`;
+        this._overlay(mesh, room.level, opacity);
+    }
+
+    _leafNodes(piece) {
+        const node = this.doorNodes.get(piece.id);
+        return node ? node.children.filter(c => c.userData?.kind === KIND.leaf) : [];
+    }
+
+    _leaves(piece, state, accent) {
+        const door = this.doorNodes.get(piece.id);
+        const sashes = door?.userData?.sashes || piece.sashes || [];
+        const a = piece.angle || 0;
+        const axis = new Vector3(Math.cos(a), 0, Math.sin(a)).normalize();
+        for (const leaf of this._leafNodes(piece)) {
+            leaf.userData.restQuaternion ||= leaf.quaternion.clone();
+            leaf.quaternion.copy(leaf.userData.restQuaternion);
+            const sash = sashes.find(s => s.index === leaf.userData.index);
+            if (state === 'open' && leaf.userData.type === 'hinge') {
+                const end = Number.isFinite(sash?.endAngle) ? sash.endAngle : -Math.PI / 2;
+                const start = Number.isFinite(sash?.startAngle) ? sash.startAngle : 0;
+                leaf.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -(end - start)));
+            } else if (state === 'tilted' && leaf.userData.type === 'hinge' && leaf.userData.index === 1) {
+                leaf.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, TILT * (piece.inside || 1)));
+            }
+        }
+        this._tintLeaves(piece, state === 'open' || state === 'tilted' ? accent : null);
+    }
+
+    _tintLeaves(piece, c) {
+        const storey = this._storeyOf(piece.level);
+        for (const leaf of this._leafNodes(piece)) {
+            leaf.traverse(o => {
+                if (!o.isMesh) return;
+                const glass = o.userData.originalMaterial?.name === 'glass' || o.userData.originalMaterial?.transparent;
+                if (glass) return;
+                if (!c) {
+                    if (o.userData.tinted) o.material = this.view._roleMaterial(o);
+                    o.userData.tinted = false;
+                    return;
+                }
+                o.userData.tinted = true;
+                o.material = this.view._ownMaterial(storey, `leaf:${c.getHexString()}`, () => {
+                    const mat = this.view._roleMaterial(o).clone();
+                    mat.color.copy(c);
+                    return mat;
+                });
+            });
+        }
+    }
+
+    _pane(piece, position, c) {
+        if (position === null || position === undefined) return;
+        const closed = 1 - Math.max(0, Math.min(100, position)) / 100;
+        const [w, h, d] = piece.size || [1, 1, 0.2];
+        const height = h * closed;
+        if (height < 0.01) return;
+        const a = piece.angle || 0;
+        const [x, y, z] = piece.position || [0, 0, 0];
+        const side = (piece.inside || 1) * (d / 2 + 0.03);
+        const n = [-Math.sin(a), Math.cos(a)];
+        const mesh = new Mesh(new BoxGeometry(w, height, 0.03), this.view._ownMaterial(this._storeyOf(piece.level), `blind:${c.getHexString()}`, () => {
+            const mat = this.view._roleMaterial(null, 'opening').clone();
+            mat.color.copy(c);
+            return mat;
+        }));
+        mesh.position.set(x + n[0] * side, y + h - height / 2, z + n[1] * side);
+        mesh.rotation.y = -a;
+        mesh.name = `pane:${piece.id}`;
+        mesh.userData.pieceId = piece.id;
+        mesh.userData.overlay = true;
+        const node = this.levelNodes.get(piece.level);
+        node?.add(mesh);
+        this._overlays.push({object: mesh, storey: this._storeyOf(piece.level), solid: true});
+    }
+
+    /** The overlays' opacity follows their storey's fade; called by the view with each storey's opacity. */
+    fade(storey, opacity) {
+        for (const o of this._overlays) {
+            if (o.storey !== storey || o.solid) continue;
+            o.object.material.opacity = (o.object.userData.baseOpacity ?? 1) * opacity;
+            o.object.visible = opacity > 0.01;
+        }
+    }
+
+    /** Overlay objects, for tests and picking. */
+    get overlays() {
+        return this._overlays.map(o => o.object);
+    }
+
+    _clearOverlays() {
+        for (const {object, solid} of this._overlays) {
+            object.removeFromParent();
+            object.geometry?.dispose();
+            if (!solid) object.material?.dispose();
+        }
+        this._overlays = [];
+    }
+
+    dispose() {
+        this._clearOverlays();
+        this._spot?.dispose();
+        this._spot = null;
+    }
+}

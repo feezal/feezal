@@ -1,0 +1,671 @@
+// Bindings of the 3D house: which device drives which room or piece, and the live state of each.
+//
+// No three.js here — the element, its inspector and the unit tests use this module; the view only receives the
+// states. A binding keeps the attributes a feezal card of its function would carry after the discovery stamped
+// it (`attrs`), together with that card's tag. So the very same wiring serves three things: the behaviour
+// controllers (light, contact, cover, lock, sensor, climate) read their topics from `attrs` through a small
+// stand-in host and drive the 3D state; the room panel creates the card itself from `tag` + `attrs`; and a
+// re-stamp from the discovery replaces `attrs` without touching the rest.
+//
+// The `bindings` attribute (JSON):
+//   {
+//     rooms:   {<room id>: {area: 'Living room', view: ''}},       area from the discovery, or typed by hand
+//     devices: [{id, node, room, fn, tag, label, discovery, component, deviceClass, attrs}]
+//   }
+// `node` is the id of a piece (lamp, door, window, furniture) or null for a device of the room as a whole;
+// `room` is the room the device belongs to (the panel and the per-storey summary use it). Ids are the stable ids
+// of the house file, so a re-import after moving furniture keeps every binding.
+import {getMessageProperty, payloadMatch} from '@feezal/feezal-element';
+import {LightController} from '@feezal/feezal-controller-light';
+import {ContactController} from '@feezal/feezal-controller-contact';
+import {CoverController} from '@feezal/feezal-controller-cover';
+import {LockController} from '@feezal/feezal-controller-lock';
+import {SensorController} from '@feezal/feezal-controller-sensor';
+import {ClimateController} from '@feezal/feezal-controller-climate';
+
+/** The functions a binding can have, and what each shows in 3D. */
+export const FN = Object.freeze({
+    light: 'light', // the lamp glows, its room takes the tint, a pool of light on the floor
+    switch: 'switch', // a switched device: the piece glows when on (a TV, a speaker)
+    contact: 'contact', // a door or window: the leaf turns, or tilts
+    blind: 'blind', // a pane over the window, lowered by the position
+    garage: 'garage', // a garage door or gate: a pane like a blind; acts only after a confirmation
+    lock: 'lock', // a door lock: coloured when unlocked or jammed; acts only after a confirmation
+    presence: 'presence', // motion, occupancy, presence of a room
+    temperature: 'temperature', // a room's temperature (a sensor, or a thermostat's actual temperature)
+    device: 'device', // anything else: shown in the room panel only
+});
+
+/** Functions whose tap asks first. */
+export const CONFIRM = new Set([FN.lock, FN.garage]);
+
+const OPENING_CLASSES = new Set(['door', 'window', 'garage_door', 'opening']);
+const PRESENCE_CLASSES = new Set(['motion', 'occupancy', 'presence', 'moving']);
+const GARAGE_CLASSES = new Set(['garage', 'gate']);
+
+/** The function of a discovered entity ({component, config: {device_class}}). */
+export function functionOf(entity) {
+    const c = entity?.component;
+    const dc = entity?.config?.device_class || entity?.deviceClass || '';
+    switch (c) {
+        case 'light':
+            return FN.light;
+        case 'switch':
+            return FN.switch;
+        case 'lock':
+            return FN.lock;
+        case 'cover':
+            return GARAGE_CLASSES.has(dc) ? FN.garage : FN.blind;
+        case 'climate':
+        case 'water_heater':
+            return FN.temperature;
+        case 'sensor':
+            return dc === 'temperature' ? FN.temperature : FN.device;
+        case 'binary_sensor':
+            if (OPENING_CLASSES.has(dc)) return FN.contact;
+            if (PRESENCE_CLASSES.has(dc)) return FN.presence;
+            return FN.device;
+        default:
+            return FN.device;
+    }
+}
+
+/** Which pieces a function may be bound to (kinds of the house file); empty: rooms only. */
+export const NODE_KINDS = Object.freeze({
+    [FN.light]: ['light'],
+    [FN.switch]: ['furniture', 'light'],
+    [FN.contact]: ['door', 'window'],
+    [FN.blind]: ['window', 'door'],
+    [FN.garage]: ['door'],
+    [FN.lock]: ['door'],
+    [FN.presence]: [],
+    [FN.temperature]: [],
+    [FN.device]: ['furniture', 'light'],
+});
+
+export function emptyBindings() {
+    return {rooms: {}, devices: []};
+}
+
+/** Parse the attribute; anything malformed yields an empty, valid structure. */
+export function parseBindings(value) {
+    const out = emptyBindings();
+    if (!value) return out;
+    let v;
+    try {
+        v = typeof value === 'string' ? JSON.parse(value) : value;
+    } catch {
+        return out;
+    }
+    if (!v || typeof v !== 'object') return out;
+    if (v.rooms && typeof v.rooms === 'object' && !Array.isArray(v.rooms)) {
+        for (const [id, r] of Object.entries(v.rooms)) {
+            if (!r || typeof r !== 'object') continue;
+            const room = {};
+            if (typeof r.area === 'string' && r.area) room.area = r.area;
+            if (typeof r.view === 'string' && r.view) room.view = r.view;
+            if (Object.keys(room).length) out.rooms[id] = room;
+        }
+    }
+    if (Array.isArray(v.devices)) {
+        const seen = new Set();
+        for (const d of v.devices) {
+            if (!d || typeof d !== 'object' || !d.attrs || typeof d.attrs !== 'object') continue;
+            const fn = Object.values(FN).includes(d.fn) ? d.fn : FN.device;
+            let id = typeof d.id === 'string' && d.id ? d.id : `d${out.devices.length + 1}`;
+            while (seen.has(id)) id += '_';
+            seen.add(id);
+            const attrs = {};
+            for (const [k, val] of Object.entries(d.attrs)) if (val !== null && val !== undefined) attrs[k] = String(val);
+            out.devices.push({
+                id, fn, attrs,
+                node: typeof d.node === 'string' && d.node ? d.node : null,
+                room: typeof d.room === 'string' && d.room ? d.room : null,
+                tag: typeof d.tag === 'string' && /^feezal-element-[a-z0-9-]+$/.test(d.tag) ? d.tag : null,
+                label: typeof d.label === 'string' ? d.label : '',
+                discovery: typeof d.discovery === 'string' ? d.discovery : '',
+                component: typeof d.component === 'string' ? d.component : '',
+                deviceClass: typeof d.deviceClass === 'string' ? d.deviceClass : '',
+            });
+        }
+    }
+    return out;
+}
+
+/** The attribute value; '' when nothing is bound. Empty fields are left out to keep the saved page lean. */
+export function serializeBindings(b) {
+    const rooms = {};
+    for (const [id, r] of Object.entries(b?.rooms || {})) {
+        const x = {};
+        if (r?.area) x.area = r.area;
+        if (r?.view) x.view = r.view;
+        if (Object.keys(x).length) rooms[id] = x;
+    }
+    const devices = (b?.devices || []).map(d => {
+        const x = {id: d.id, fn: d.fn};
+        for (const k of ['node', 'room', 'tag', 'label', 'discovery', 'component', 'deviceClass']) if (d[k]) x[k] = d[k];
+        x.attrs = d.attrs || {};
+        return x;
+    });
+    if (!Object.keys(rooms).length && !devices.length) return '';
+    return JSON.stringify({rooms, devices});
+}
+
+/** A fresh device id not used in `b`. */
+export function nextDeviceId(b) {
+    const used = new Set((b?.devices || []).map(d => d.id));
+    let i = used.size + 1;
+    while (used.has(`d${i}`)) i++;
+    return `d${i}`;
+}
+
+// ─── names ────────────────────────────────────────────────────────────────────
+
+/** Fold a name for matching: lower case, no accents, umlauts spelled out, only letters and digits. */
+export function foldName(s) {
+    return String(s ?? '')
+        .toLowerCase()
+        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+        .normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+/** The area among `areas` that names this room (equal after folding, or one containing the other); else null. */
+export function matchArea(roomName, areas) {
+    const r = foldName(roomName);
+    if (!r) return null;
+    const list = [...new Set(areas.filter(Boolean))];
+    const exact = list.find(a => foldName(a) === r);
+    if (exact) return exact;
+    const partial = list.filter(a => {
+        const f = foldName(a);
+        return f && (f.includes(r) || r.includes(f));
+    });
+    return partial.length === 1 ? partial[0] : null;
+}
+
+/** How well a device label fits a piece name: shared words, 0 when none. */
+export function nameScore(a, b) {
+    const wa = new Set(foldName(a).split(' ').filter(w => w.length > 2));
+    const wb = foldName(b).split(' ').filter(w => w.length > 2);
+    let n = 0;
+    for (const w of wb) if (wa.has(w) || [...wa].some(x => x.startsWith(w) || w.startsWith(x))) n++;
+    return n;
+}
+
+// ─── the house index (from the GLB's extras; built by the view, used by the inspector) ─────────────────────
+
+const pointInPolygon = ([x, z], poly) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i], [xj, zj] = poly[j];
+        if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+};
+export {pointInPolygon};
+
+/**
+ * The rooms and pieces of a house, flat. `levels`: [{id, storey, rooms: [room extras], pieces: [piece extras]}].
+ * Doors and windows stand in walls, so they belong to no room in the file; here they get the rooms on either
+ * side of them (`rooms`), found a little in front of and behind the piece.
+ * @returns {{rooms: object[], pieces: object[], room: (id) => object, piece: (id) => object}}
+ */
+export function buildIndex(levels) {
+    const rooms = [];
+    const pieces = [];
+    for (const lv of levels) {
+        for (const r of lv.rooms || []) {
+            if (!r?.id || !Array.isArray(r.polygon)) continue;
+            rooms.push({id: r.id, name: r.name || r.id, level: lv.id, storey: lv.storey ?? null, polygon: r.polygon, centre: r.centre, floorElevation: r.floorElevation ?? 0, area: r.area ?? 0});
+        }
+    }
+    for (const lv of levels) {
+        const here = rooms.filter(r => r.level === lv.id);
+        for (const p of lv.pieces || []) {
+            if (!p?.id) continue;
+            const x = {...p, level: lv.id, storey: lv.storey ?? null};
+            if (x.kind === 'door' || x.kind === 'window') {
+                const [px, , pz] = p.position || [0, 0, 0];
+                const a = p.angle || 0;
+                const d = (p.size?.[2] || 0.2) / 2 + 0.25;
+                // the piece's depth axis in the plan (y) → GL (x, z)
+                const nx = -Math.sin(a), nz = Math.cos(a);
+                const sides = [[px + nx * d, pz + nz * d], [px - nx * d, pz - nz * d]];
+                x.rooms = sides.map(pt => here.find(r => pointInPolygon(pt, r.polygon))?.id ?? null);
+                x.room = x.room || x.rooms.find(Boolean) || null;
+                x.inside = x.rooms[0] ? 1 : x.rooms[1] ? -1 : 0; // which side of the depth axis is indoors
+            }
+            pieces.push(x);
+        }
+    }
+    const byRoom = new Map(rooms.map(r => [r.id, r]));
+    const byPiece = new Map(pieces.map(p => [p.id, p]));
+    return {rooms, pieces, room: id => byRoom.get(id) ?? null, piece: id => byPiece.get(id) ?? null};
+}
+
+/** The pieces of a room a function can be bound to. */
+export function candidateNodes(index, roomId, fn) {
+    const kinds = NODE_KINDS[fn] || [];
+    return index.pieces.filter(p => kinds.includes(p.kind) && (p.room === roomId || p.rooms?.includes(roomId)));
+}
+
+/**
+ * The best piece for a device in a room: the only candidate, else the best name match, else null. Pieces in
+ * `taken` (already bound to a device of the same function) are passed over.
+ */
+export function proposeNode(index, roomId, fn, label, taken = new Set(), deviceClass = '') {
+    let list = candidateNodes(index, roomId, fn).filter(p => !taken.has(p.id));
+    if (fn === FN.contact && (deviceClass === 'door' || deviceClass === 'window')) {
+        const same = list.filter(p => p.kind === deviceClass);
+        if (same.length) list = same;
+    }
+    if (fn === FN.garage) {
+        const g = list.filter(p => /garage|tor\b|gate/i.test(`${p.name} ${p.catalogId || ''}`));
+        if (g.length) list = g;
+    }
+    if (!list.length) return null;
+    if (list.length === 1 && fn !== FN.switch && fn !== FN.device) return list[0].id;
+    let best = null, score = 0;
+    for (const p of list) {
+        const s = nameScore(label, p.name);
+        if (s > score) [best, score] = [p, s];
+    }
+    return best ? best.id : null;
+}
+
+// ─── live state ───────────────────────────────────────────────────────────────
+
+/**
+ * The host the behaviour controllers expect (a feezal element), for one binding: attributes from `attrs`,
+ * subscriptions through feezal.connection, an update callback instead of a render.
+ */
+export class BindingHost {
+    constructor(attrs, onChange) {
+        this.attrs = attrs || {};
+        this.onChange = onChange || (() => {});
+        this._subs = [];
+        this._controllers = [];
+        this.connected = false;
+    }
+
+    getAttribute(name) {
+        return Object.prototype.hasOwnProperty.call(this.attrs, name) ? String(this.attrs[name]) : null;
+    }
+
+    hasAttribute(name) {
+        return this.getAttribute(name) !== null;
+    }
+
+    getProperty(msg, prop) {
+        return getMessageProperty(msg, prop);
+    }
+
+    addController(c) {
+        this._controllers.push(c);
+    }
+
+    addSubscription(topic, cb) {
+        const conn = globalThis.feezal?.connection;
+        if (!topic || !conn) return;
+        this._subs.push(conn.sub(topic, cb));
+    }
+
+    _unsubscribe() {
+        const conn = globalThis.feezal?.connection;
+        for (const s of this._subs.splice(0)) conn?.unsubscribe(s);
+    }
+
+    requestUpdate() {
+        this.onChange();
+    }
+
+    connect() {
+        if (this.connected) return;
+        this.connected = true;
+        for (const c of this._controllers) c.hostConnected?.();
+    }
+
+    disconnect() {
+        if (!this.connected) return;
+        this.connected = false;
+        this._unsubscribe();
+        for (const c of this._controllers) c.hostDisconnected?.();
+    }
+}
+
+const num = v => {
+    const n = Number(v);
+    return v !== null && v !== undefined && v !== '' && Number.isFinite(n) ? n : null;
+};
+
+/** CSS colour of a light as [r, g, b] in 0..1, or null for the default warm white. */
+function lightRgb(c) {
+    if (!c.on) return null;
+    const hex = c.accentColor?.();
+    const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/**
+ * One bound device: its controller (or a small reader for plain switches and numbers), a normalised state for the
+ * view, and the commands a tap or the summary uses.
+ */
+export class DeviceBinding {
+    constructor(def, onChange) {
+        this.def = def;
+        this.host = new BindingHost(def.attrs, () => onChange?.(this));
+        this.ctl = null;
+        this.value = null; // switch: boolean, temperature from a sensor: number
+        const h = this.host;
+        switch (def.fn) {
+            case FN.light:
+                this.ctl = new LightController(h);
+                break;
+            case FN.contact:
+                this.ctl = new ContactController(h);
+                break;
+            case FN.blind:
+            case FN.garage:
+                this.ctl = new CoverController(h);
+                break;
+            case FN.lock:
+                this.ctl = new LockController(h);
+                break;
+            case FN.presence:
+                this.ctl = new SensorController(h);
+                break;
+            case FN.temperature:
+                if (def.component === 'climate' || def.component === 'water_heater') this.ctl = new ClimateController(h);
+                else h.addController({hostConnected: () => this._wireValue()});
+                break;
+            default:
+                h.addController({hostConnected: () => this._wireSwitch()});
+        }
+    }
+
+    get id() {
+        return this.def.id;
+    }
+
+    get fn() {
+        return this.def.fn;
+    }
+
+    connect() {
+        this.host.connect();
+    }
+
+    disconnect() {
+        this.host.disconnect();
+    }
+
+    _wireSwitch() {
+        const h = this.host;
+        const topic = h.getAttribute('subscribe');
+        if (!topic) return;
+        h.addSubscription(topic, msg => {
+            const v = h.getProperty(msg, h.getAttribute('message-property') || 'payload');
+            this.value = payloadMatch(v, h.getAttribute('payload-on') ?? 'ON');
+            h.requestUpdate();
+        });
+    }
+
+    _wireValue() {
+        const h = this.host;
+        const topic = h.getAttribute('subscribe');
+        if (!topic) return;
+        h.addSubscription(topic, msg => {
+            const v = num(h.getProperty(msg, h.getAttribute('message-property') || 'payload'));
+            if (v === null) return;
+            this.value = v;
+            h.requestUpdate();
+        });
+    }
+
+    /** The state the view draws. */
+    get state() {
+        const c = this.ctl;
+        switch (this.def.fn) {
+            case FN.light:
+                return {on: !!c.on, level: c.on ? (c.brt === null || c.mode === 'on_off' ? 1 : Math.max(0.15, c.brt / 100)) : 0, color: lightRgb(c)};
+            case FN.contact:
+                return {contact: c.state};
+            case FN.blind:
+            case FN.garage:
+                return {position: c.position, moving: !!c.moving};
+            case FN.lock:
+                return {lock: c.state, moving: !!c.moving};
+            case FN.presence:
+                return {active: !!c.active};
+            case FN.temperature:
+                return {value: c ? num(c.actual) : this.value};
+            default:
+                return {on: !!this.value, known: this.value !== null};
+        }
+    }
+
+    /** Is the device "on" for the summary: a lamp or a switched device that is on. */
+    get isOn() {
+        if (this.def.fn === FN.light) return !!this.ctl.on;
+        if (this.def.fn === FN.switch) return !!this.value;
+        return false;
+    }
+
+    /** What a tap does: 'toggle', 'confirm' (asks first), or null (the tap opens the details instead). */
+    get tapAction() {
+        if (CONFIRM.has(this.def.fn)) return 'confirm';
+        if (this.def.fn === FN.light || this.def.fn === FN.blind) return 'toggle';
+        if (this.def.fn === FN.switch && this.host.getAttribute('publish')) return 'toggle';
+        return null;
+    }
+
+    /** The question before a confirmed action, and the action's name. */
+    confirmText() {
+        const name = this.def.label || 'the device';
+        if (this.def.fn === FN.lock) {
+            return this.ctl.locked ? {question: `Unlock ${name}?`, action: 'Unlock'} : {question: `Lock ${name}?`, action: 'Lock'};
+        }
+        const open = (this.ctl.position ?? 0) > 0;
+        if (this.ctl.moving) return {question: `Stop ${name}?`, action: 'Stop'};
+        return open ? {question: `Close ${name}?`, action: 'Close'} : {question: `Open ${name}?`, action: 'Open'};
+    }
+
+    /** Toggle (lights, switches, blinds), or carry out the confirmed action (locks, garage doors). */
+    toggle() {
+        if (globalThis.feezal?.isEditor) return;
+        const c = this.ctl;
+        switch (this.def.fn) {
+            case FN.light:
+                c.toggle();
+                break;
+            case FN.blind:
+            case FN.garage:
+                if (c.moving) c.stop();
+                else if ((c.position ?? 0) > 0) c.down();
+                else c.up();
+                break;
+            case FN.lock:
+                if (c.locked) c.unlock();
+                else c.lock();
+                break;
+            case FN.switch:
+            case FN.device: {
+                const topic = this.host.getAttribute('publish');
+                if (!topic) return;
+                this.value = !this.value;
+                globalThis.feezal.connection.pub(topic, this.host.getAttribute(this.value ? 'payload-on' : 'payload-off') ?? (this.value ? 'ON' : 'OFF'));
+                this.host.requestUpdate();
+                break;
+            }
+            default:
+        }
+    }
+
+    /** Switch off if on (lights and switched devices); returns whether something was sent. */
+    off() {
+        if (globalThis.feezal?.isEditor || !this.isOn) return false;
+        this.toggle();
+        return true;
+    }
+}
+
+/** The bindings of a room: its own and those of pieces in it. */
+export function devicesOfRoom(bindings, index, roomId) {
+    return bindings.devices.filter(d => d.room === roomId || (d.node && (index?.piece(d.node)?.room === roomId || index?.piece(d.node)?.rooms?.includes(roomId))));
+}
+
+/** The storey of a binding (index of the house's storeys), or null when its room and piece are unknown. */
+export function storeyOf(def, index) {
+    const p = def.node ? index?.piece(def.node) : null;
+    if (p && p.storey !== null && p.storey !== undefined) return p.storey;
+    const r = def.room ? index?.room(def.room) : null;
+    return r ? r.storey : null;
+}
+
+/**
+ * The summary of the house or one storey: lamps and devices on, doors and windows open, locks open, rooms with
+ * presence. `live`: DeviceBinding[]; `storey`: a storey index or null for the whole house.
+ */
+export function summarize(live, index, storey = null) {
+    const inScope = d => storey === null || storeyOf(d.def, index) === storey;
+    const s = {lights: 0, devices: 0, open: 0, tilted: 0, unlocked: 0, presence: 0, off: []};
+    for (const d of live) {
+        if (!inScope(d)) continue;
+        const st = d.state;
+        if (d.fn === FN.light && st.on) s.lights++;
+        if (d.fn === FN.switch && st.on) s.devices++;
+        if (d.fn === FN.contact && st.contact === 'open') s.open++;
+        if (d.fn === FN.contact && st.contact === 'tilted') s.tilted++;
+        if (d.fn === FN.lock && st.lock && st.lock !== 'locked') s.unlocked++;
+        if (d.fn === FN.presence && st.active) s.presence++;
+        if (d.isOn) s.off.push(d);
+    }
+    return s;
+}
+
+/** The summary as short phrases, for the chip in the corner. */
+export function summaryText(s) {
+    const out = [];
+    const n = (k, one, many) => k && out.push(`${k} ${k === 1 ? one : many}`);
+    n(s.lights, 'light on', 'lights on');
+    n(s.devices, 'device on', 'devices on');
+    n(s.open, 'open', 'open');
+    n(s.tilted, 'tilted', 'tilted');
+    n(s.unlocked, 'unlocked', 'unlocked');
+    return out;
+}
+
+/** A temperature as a colour role between cold and warm: 0 (cold) … 1 (warm), clamped. */
+export function temperatureFraction(value, range = [18, 24]) {
+    const [lo, hi] = range;
+    if (value === null || value === undefined || !Number.isFinite(value) || hi <= lo) return null;
+    return Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
+}
+
+/** Parse "18,24" (or "18 24"); defaults when malformed. */
+export function parseRange(value, dflt = [18, 24]) {
+    const parts = String(value ?? '').split(/[\s,;]+/).map(Number).filter(Number.isFinite);
+    return parts.length === 2 && parts[1] > parts[0] ? parts : dflt;
+}
+
+// ─── binding devices from the discovery (the inspector and the dashboard generator) ───────────────────────────────
+
+const FAMILY_FALLBACK = ['glass', 'metro', 'circle', 'material', 'eink'];
+
+/** The area of a discovered entity (joined device-group area, else the device's suggested area), or ''. */
+export const entityArea = e => e?.__area || e?.config?.device?.suggested_area || '';
+
+/**
+ * One binding for a discovered entity. `tools`: {resolveTag(component, family, deviceClass), stamp(tag, entity) →
+ * attrs | null, label(entity)} — in the editor from feezal.discovery. Returns null when no card family can carry it.
+ */
+export function bindEntity(entity, {room = null, node = null, family = 'glass', id = 'd1'}, tools) {
+    const dc = entity?.config?.device_class || '';
+    for (const fam of [family, ...FAMILY_FALLBACK.filter(f => f !== family)]) {
+        const tag = tools.resolveTag(entity.component, fam, dc);
+        if (!tag) continue;
+        const attrs = tools.stamp(tag, entity);
+        if (!attrs) continue;
+        return {
+            id, fn: functionOf(entity), node, room, tag, attrs,
+            label: tools.label(entity) || '', discovery: entity.discovery_id || '', component: entity.component || '', deviceClass: dc,
+        };
+    }
+    return null;
+}
+
+/**
+ * Match rooms to discovery areas and bind the area's devices: a room without an area takes the area that names it
+ * (by name, see matchArea); each entity of a room's area that is not bound yet becomes a binding of that room, on the
+ * piece that fits it (proposeNode) or the room as a whole. Existing bindings and areas are kept.
+ * @returns {{bindings: object, report: {rooms: number, matched: string[], unmatched: string[], added: number,
+ *   withoutRoom: object[], withoutArea: number, failed: number}}}
+ */
+export function autoBind(index, entities, current, {family = 'glass', tools}) {
+    const b = parseBindings(serializeBindings(current) || '');
+    const areas = [...new Set(entities.map(entityArea).filter(Boolean))];
+    const report = {rooms: index.rooms.length, matched: [], unmatched: [], added: 0, withoutRoom: [], withoutArea: 0, failed: 0};
+    for (const r of index.rooms) {
+        const has = b.rooms[r.id]?.area;
+        const area = has || matchArea(r.name, areas);
+        if (area) {
+            b.rooms[r.id] = {...(b.rooms[r.id] || {}), area};
+            report.matched.push(r.name);
+        } else {
+            report.unmatched.push(r.name);
+        }
+    }
+    const roomOfArea = new Map();
+    for (const r of index.rooms) {
+        const a = b.rooms[r.id]?.area;
+        if (a && !roomOfArea.has(foldName(a))) roomOfArea.set(foldName(a), r.id);
+    }
+    const bound = new Set(b.devices.map(d => d.discovery).filter(Boolean));
+    const taken = new Map(); // fn → Set of piece ids
+    for (const d of b.devices) if (d.node) (taken.get(d.fn) || taken.set(d.fn, new Set()).get(d.fn)).add(d.node);
+    for (const e of entities) {
+        if (e.discovery_id && bound.has(e.discovery_id)) continue;
+        const area = entityArea(e);
+        if (!area) {
+            report.withoutArea++;
+            continue;
+        }
+        const room = roomOfArea.get(foldName(area));
+        if (!room) {
+            report.withoutRoom.push(e);
+            continue;
+        }
+        const fn = functionOf(e);
+        const set = taken.get(fn) || taken.set(fn, new Set()).get(fn);
+        const label = tools.label(e);
+        const node = proposeNode(index, room, fn, label, set, e.config?.device_class || '');
+        const def = bindEntity(e, {room, node, family, id: nextDeviceId(b)}, tools);
+        if (!def) {
+            report.failed++;
+            continue;
+        }
+        if (node) set.add(node);
+        b.devices.push(def);
+        if (e.discovery_id) bound.add(e.discovery_id);
+        report.added++;
+    }
+    return {bindings: b, report};
+}
+
+/** The stamp tool for the editor: stamp an entity onto a detached card and read its attributes back. */
+export function stampToAttrs(stamp) {
+    return (tag, entity) => {
+        const el = document.createElement(tag);
+        if (!stamp(el, entity)) return null;
+        const attrs = {};
+        for (const n of el.getAttributeNames()) {
+            if (n === 'class' || n === 'style' || n === 'discovery-id') continue;
+            attrs[n] = el.getAttribute(n);
+        }
+        return attrs;
+    };
+}

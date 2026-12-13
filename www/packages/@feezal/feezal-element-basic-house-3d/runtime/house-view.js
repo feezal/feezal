@@ -3,20 +3,22 @@
 // look changes — a wall panel showing a still house draws nothing.
 import {
     WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Color, Box3, Vector3, Vector2,
-    MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide,
+    MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, PCFShadowMap,
 } from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {houseView, storeyView, interpolateView, easeInOutCubic, validView, groupStoreys} from './camera.js';
 import {isHouse, KIND} from '../format.js';
+import {StateLayer} from './state-layer.js';
+import {TIERS, tierShadows} from './tiers.js';
+import {solarPosition, sunDirection, daylight, compassPlace} from './sun.js';
 
-/** Quality tiers (measured on a wall panel, a phone and a desktop): pixels drawn are the first lever. */
-export const TIERS = {
-    low: {pixelRatio: () => 1, antialias: false, standard: false},
-    medium: {pixelRatio: () => Math.min(globalThis.devicePixelRatio || 1, 2), antialias: false, standard: true},
-    high: {pixelRatio: () => globalThis.devicePixelRatio || 1, antialias: true, standard: true},
-};
+export {TIERS, tierShadows};
+
+const STRUCTURE_ROLES = new Set(['wall', 'floor', 'slab', 'ceiling']);
+const SUN_EVERY_MS = 5 * 60 * 1000;
+const LONG_PRESS_MS = 550;
 
 export function webgl2Available() {
     try {
@@ -66,7 +68,7 @@ export class HouseView {
      */
     constructor(container, o = {}) {
         this.container = container;
-        this.opts = {quality: 'low', look: 'auto', colors: {}, orbit: 'off', cameraEdit: false, furniture: true, outdoor: true, autoRotate: false, ...o};
+        this.opts = {quality: 'low', look: 'auto', colors: {}, orbit: 'off', cameraEdit: false, furniture: true, outdoor: true, autoRotate: false, sun: 'auto', shadows: false, ...o};
         this.onState = o.onState || (() => {});
         this.frames = 0; // frames drawn — render on demand keeps this still while nothing changes
         this.scene = new Scene();
@@ -84,6 +86,9 @@ export class HouseView {
         this._pending = false;
         this._disposed = false;
         this._materials = new Map();
+        this._own = new Map(); // storey → Map key → material: per-piece colours (glowing lamps, open leaves, blinds)
+        this.stateLayer = null;
+        this.sunInfo = {mode: 'fixed', elevation: null, azimuth: null};
         this._createRenderer();
         this._observe();
     }
@@ -96,6 +101,10 @@ export class HouseView {
         if (old) {
             this.controls?.dispose();
             this.controls = null;
+            old.domElement.removeEventListener('pointerdown', this._onDown);
+            old.domElement.removeEventListener('pointerup', this._onUp);
+            old.domElement.removeEventListener('pointermove', this._onMove);
+            old.domElement.removeEventListener('pointercancel', this._onCancel);
             old.domElement.remove();
             old.dispose();
         }
@@ -110,8 +119,11 @@ export class HouseView {
         this.container.appendChild(c);
         c.addEventListener('pointerdown', this._onDown = e => this._pointerDown(e));
         c.addEventListener('pointerup', this._onUp = e => this._pointerUp(e));
+        c.addEventListener('pointermove', this._onMove = e => this._pointerMove(e));
+        c.addEventListener('pointercancel', this._onCancel = () => this._cancelPress());
         c.addEventListener('webglcontextlost', e => e.preventDefault());
         this._applyOrbit();
+        this._applyShadows();
         this.resize();
     }
 
@@ -158,6 +170,12 @@ export class HouseView {
             if (this.opts.autoRotate && !this.anim) more = true;
             if (this.controls.update()) more = true;
         }
+        // a static shadow map: drawn again only when the sun or the storeys moved, not with every camera move
+        if (this._shadowDirty && this.renderer.shadowMap.enabled) {
+            this.renderer.shadowMap.needsUpdate = true;
+            this._shadowDirty = false;
+            this.shadowUpdates = (this.shadowUpdates || 0) + 1;
+        }
         this.renderer.render(this.scene, this.camera);
         this.frames++;
         if (more) this.requestRender();
@@ -175,15 +193,98 @@ export class HouseView {
                 this.renderer.setPixelRatio((TIERS[o.quality] || TIERS.low).pixelRatio());
                 this.resize();
             }
-            this._materials.clear();
+            this._applyShadows();
+            this._resetMaterials();
             this._applyMaterials();
         }
+        if ('shadows' in o && o.shadows !== prev.shadows) {
+            this._applyShadows();
+            this._resetMaterials();
+            this._applyMaterials();
+        }
+        if ('sun' in o && o.sun !== prev.sun) this._updateSun();
         if ((o.look && o.look !== prev.look) || o.colors) {
-            this._materials.clear();
+            this._resetMaterials();
             this._applyMaterials();
         }
         if ('orbit' in o || 'cameraEdit' in o || 'autoRotate' in o) this._applyOrbit();
         if ('furniture' in o || 'outdoor' in o) this._applyVisibility();
+        this.requestRender();
+    }
+
+    // ---------- sun and shadows ----------
+
+    /** Shadows on or off for the renderer, the sun and the meshes (only the structure casts; everything receives). */
+    _applyShadows() {
+        const tier = TIERS[this.opts.quality] || TIERS.low;
+        const on = !!this.opts.shadows && tier.shadows !== 'never';
+        this.renderer.shadowMap.enabled = on;
+        this.renderer.shadowMap.type = PCFShadowMap;
+        this.renderer.shadowMap.autoUpdate = false;
+        this.sun.castShadow = on;
+        if (on) {
+            const size = tier.shadowMap || 1024;
+            if (this.sun.shadow.mapSize.x !== size) {
+                this.sun.shadow.map?.dispose();
+                this.sun.shadow.map = null;
+                this.sun.shadow.mapSize.set(size, size);
+            }
+            this.sun.shadow.bias = -0.0005;
+            this.sun.shadow.normalBias = 0.02;
+        }
+        if (this.info) {
+            for (const m of this.info.meshes) {
+                m.mesh.castShadow = on && this.info.mode === 'house' && STRUCTURE_ROLES.has(m.role);
+                m.mesh.receiveShadow = on;
+            }
+            this._fitShadowCamera();
+        }
+        this._shadowDirty = true;
+        this.requestRender();
+    }
+
+    get shadowsOn() {
+        return this.renderer.shadowMap.enabled;
+    }
+
+    _fitShadowCamera() {
+        if (!this.info) return;
+        const r = this.info.radius * 1.1;
+        const cam = this.sun.shadow.camera;
+        cam.left = cam.bottom = -r;
+        cam.right = cam.top = r;
+        cam.near = 0.1;
+        cam.far = r * 6;
+        cam.updateProjectionMatrix();
+    }
+
+    /** Where the sun stands: from the house's compass and the clock ('real'), or fixed from the south-west. */
+    _updateSun() {
+        clearTimeout(this._sunTimer);
+        if (!this.info) return;
+        const c = this.info.all.getCenter(new Vector3());
+        const radius = this.info.radius;
+        const place = compassPlace(this.info.house?.compass);
+        const mode = this.opts.sun === 'fixed' || !place ? 'fixed' : 'real';
+        let dir = new Vector3(-0.5, 1, 0.6).normalize();
+        let light = {sun: 1, sky: 1};
+        if (mode === 'real') {
+            const now = this.opts.now ? new Date(this.opts.now) : new Date();
+            const pos = solarPosition(now, place.latitude, place.longitude);
+            dir = new Vector3(...sunDirection(pos, place.north));
+            if (dir.y < 0.05) dir.y = 0.05; // below the horizon: no shadows from under the floor
+            dir.normalize();
+            light = daylight(pos.elevation);
+            this.sunInfo = {mode, elevation: pos.elevation, azimuth: pos.azimuth};
+            if (!this.opts.now) this._sunTimer = setTimeout(() => this._updateSun(), SUN_EVERY_MS);
+        } else {
+            this.sunInfo = {mode, elevation: null, azimuth: null};
+        }
+        this.sun.position.copy(c).add(dir.multiplyScalar(radius * 3));
+        this.sun.target.position.copy(c);
+        this.sun.intensity = 1.4 * light.sun;
+        this.hemi.intensity = 1.9 * light.sky;
+        this._shadowDirty = true;
         this.requestRender();
     }
 
@@ -236,20 +337,26 @@ export class HouseView {
         this.scene.add(this.root);
         this.info = this._classify(this.root);
         this._fitScene();
-        this._materials.clear();
+        this.stateLayer = this.info.mode === 'house' ? new StateLayer(this) : null;
+        this._resetMaterials();
         this._applyMaterials();
         this._applyVisibility();
+        this._applyShadows();
+        this._updateSun();
         this._fitControls();
         this.state = 'house';
         this._usingDefault = true;
         this._jumpTo(this._viewFor('house'));
         this._applyStoreys(1, null, 'house');
         this.requestRender();
-        return {mode: this.info.mode, storeys: this.info.storeys.map(s => ({id: s.id, name: s.name})), house: this.info.house};
+        return {mode: this.info.mode, storeys: this.info.storeys.map(s => ({id: s.id, name: s.name})), house: this.info.house, index: this.stateLayer?.index ?? null};
     }
 
     _clearModel() {
         if (!this.root) return;
+        clearTimeout(this._sunTimer);
+        this.stateLayer?.dispose();
+        this.stateLayer = null;
         this.scene.remove(this.root);
         this.root.traverse(o => {
             if (o.isMesh) {
@@ -257,8 +364,7 @@ export class HouseView {
                 for (const m of [].concat(o.userData.originalMaterial || [])) m.dispose();
             }
         });
-        for (const set of this._materials.values()) for (const m of Object.values(set)) m.dispose();
-        this._materials.clear();
+        this._resetMaterials();
         this.root = null;
         this.info = null;
     }
@@ -377,6 +483,29 @@ export class HouseView {
         return set;
     }
 
+    /** Drop the material sets and the per-piece materials (a new look, tier or theme). */
+    _resetMaterials() {
+        for (const set of this._materials.values()) for (const m of Object.values(set)) m.dispose();
+        this._materials.clear();
+        for (const own of this._own.values()) for (const m of own.values()) m.dispose();
+        this._own.clear();
+    }
+
+    /** The shared material a mesh of the house gets by its role (or the material of `role` on storey 0). */
+    _roleMaterial(mesh, role = null) {
+        const rec = mesh ? this.info?.meshes.find(x => x.mesh === mesh) : null;
+        const set = this._materialSet(rec && rec.storey >= 0 ? rec.storey : 0);
+        return set[rec?.role || role] || set.wall;
+    }
+
+    /** A material of its own for a piece on a storey, made once per key; it fades with its storey. */
+    _ownMaterial(storey, key, make) {
+        let own = this._own.get(storey);
+        if (!own) this._own.set(storey, (own = new Map()));
+        if (!own.has(key)) own.set(key, make());
+        return own.get(key);
+    }
+
     _look() {
         const l = this.opts.look;
         if (l === 'clay' || l === 'colors') return l;
@@ -395,6 +524,7 @@ export class HouseView {
         }
         // the storeys' fade state lives on their materials
         if (this.info.storeys.length) this._applyStoreys(1, null, this.state);
+        this.stateLayer?.refresh();
         this.requestRender();
     }
 
@@ -531,7 +661,8 @@ export class HouseView {
             }
             const set = this._materialSet(i);
             const fading = s.opacity < 0.999;
-            for (const [role, m] of Object.entries(set)) {
+            const own = [...(this._own.get(i)?.values() || [])].map(m => [m.userData.glass ? 'glass' : 'own', m]);
+            for (const [role, m] of [...Object.entries(set), ...own]) {
                 const base = role === 'glass' ? 0.3 : 1;
                 const transparent = role === 'glass' || fading;
                 if (m.transparent !== transparent) {
@@ -541,7 +672,9 @@ export class HouseView {
                 m.opacity = base * s.opacity;
                 m.depthWrite = role !== 'glass' && !fading;
             }
+            this.stateLayer?.fade(i, s.opacity);
         });
+        this._shadowDirty = true; // the storeys may have moved: the shadows move with them (drawn at the next frame)
         // The house view looks into the top storey (a model without a roof would otherwise be a closed box);
         // a storey view opens the selected storey.
         const open = sel >= 0 ? sel : this.info.storeys.length - 1;
@@ -553,31 +686,77 @@ export class HouseView {
     // ---------- taps ----------
 
     _pointerDown(e) {
-        this._down = {x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId};
+        if (e.button !== undefined && e.button !== 0) return;
+        this._cancelPress();
+        const d = {x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, long: false};
+        this._down = d;
+        // a long press opens the details of what is under the finger
+        d.timer = setTimeout(() => {
+            if (this._down !== d) return;
+            d.long = true;
+            this.onState({type: 'longpress', ...this.pick(d.x, d.y)});
+        }, LONG_PRESS_MS);
+    }
+
+    _pointerMove(e) {
+        const d = this._down;
+        if (d && d.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_SLOP) this._cancelPress();
+    }
+
+    _cancelPress() {
+        if (this._down) clearTimeout(this._down.timer);
+        this._down = null;
     }
 
     _pointerUp(e) {
         const d = this._down;
-        this._down = null;
         if (!d || d.id !== e.pointerId) return;
+        clearTimeout(d.timer);
+        this._down = null;
+        if (d.long) return;
         if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_SLOP || performance.now() - d.t > TAP_TIME) return;
         const hit = this.pick(e.clientX, e.clientY);
         this.onState({type: 'tap', ...hit});
     }
 
-    /** What is under a point of the screen: {storey (id) | null, level, kind}. */
+    /** Show the live states of the bound devices (see StateLayer.apply). */
+    setStates(defs, states, o) {
+        this.stateLayer?.apply(defs, states, o);
+    }
+
+    /** The screen point (client coordinates) of a world point, or null when behind the camera. */
+    screenPoint(p) {
+        const v = new Vector3(...p).project(this.camera);
+        if (v.z > 1) return null;
+        const r = this.renderer.domElement.getBoundingClientRect();
+        return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
+    }
+
+    /**
+     * What is under a point of the screen: {storey (id) | null, level, kind, point, piece (id) | null,
+     * room (id) | null}.
+     */
     pick(clientX, clientY) {
         if (!this.info) return {storey: null};
         const r = this.renderer.domElement.getBoundingClientRect();
         const ndc = new Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
         const ray = new Raycaster();
         ray.setFromCamera(ndc, this.camera);
-        const targets = this.info.meshes.filter(m => m.mesh.visible && m.role !== 'glass' && this._shown(m.mesh)).map(m => m.mesh);
-        const hit = ray.intersectObjects(targets, false)[0];
-        if (!hit) return {storey: null};
+        // glass is see-through, except where it belongs to a bound piece (a lamp's shade)
+        const targets = this.info.meshes.filter(m => m.mesh.visible && (m.role !== 'glass' || m.piece) && this._shown(m.mesh)).map(m => m.mesh);
+        const panes = (this.stateLayer?.overlays || []).filter(o => o.isMesh && o.userData.pieceId && this._shown(o));
+        const hit = ray.intersectObjects([...targets, ...panes], false)[0];
+        if (!hit) return {storey: null, piece: null, room: null};
         const m = this.info.meshes.find(x => x.mesh === hit.object);
-        const s = m && m.storey >= 0 ? this.info.storeys[m.storey] : null;
-        return {storey: s ? s.id : null, level: m?.level ?? null, kind: m?.kind ?? null, point: hit.point.toArray()};
+        const layer = this.stateLayer;
+        const piece = layer ? layer.pieceAt(hit) : null;
+        const pieceInfo = piece ? layer.index.piece(piece) : null;
+        const level = m?.level ?? pieceInfo?.level ?? null;
+        const si = m ? m.storey : pieceInfo?.storey ?? -1;
+        const s = si >= 0 ? this.info.storeys[si] : null;
+        const point = hit.point.toArray();
+        const room = layer && level ? layer.roomAt(level, point, s?.offset || 0) : null;
+        return {storey: s ? s.id : null, level, kind: m?.kind ?? pieceInfo?.kind ?? null, point, piece, room};
     }
 
     _shown(o) {
@@ -598,6 +777,9 @@ export class HouseView {
         const c = this.renderer.domElement;
         c.removeEventListener('pointerdown', this._onDown);
         c.removeEventListener('pointerup', this._onUp);
+        c.removeEventListener('pointermove', this._onMove);
+        c.removeEventListener('pointercancel', this._onCancel);
+        this._cancelPress();
         c.remove();
         this.renderer.dispose();
         // give the context back at once: browsers allow only a handful per page
