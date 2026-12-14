@@ -7,6 +7,7 @@
 //   group, a tree, a stored camera).
 // - openingsHome(): one door model in the ways Sweet Home 3D files carry it — mirrored, hinged on the right,
 //   turned, drawn open by its catalogue (as some "open door" models are), with its glass as a group of its own.
+// - twoRoomsHome(): two rooms sharing a wall, a ceiling lamp close to that wall — whether light leaks through it.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -213,6 +214,26 @@ export function openingsHomeXml() {
 /** The doors' house as .sh3d bytes. */
 export function openingsHome() {
     return zip({'Home.xml': openingsHomeXml(), 'models/parts.mtl': MTL, 'models/pane-door.obj': paneDoorObj(), 'models/open-door.obj': openDoorObj()});
+}
+
+/** Two rooms side by side (x 0…400 and 400…800 cm) with a wall between them; a lamp 40 cm from that wall. */
+export function twoRoomsHomeXml() {
+    return `<?xml version='1.0'?>
+<home version='7200' name='two-rooms.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${rectWalls('w', 'ground', [0, 0], [800, 400], true)}
+  <wall id='w-mid' level='ground' xStart='400' yStart='0' xEnd='400' yEnd='400' height='250' thickness='20'/>
+  ${room("id='room-lit' level='ground' name='Lit'", [10, 10], [390, 390])}
+  ${room("id='room-dark' level='ground' name='Dark'", [410, 10], [790, 390])}
+  <light id='lamp-wall' level='ground' name='Ceiling lamp' model='models/lamp.obj' x='360' y='200' elevation='200' width='30' depth='30' height='20' power='0.5'>
+    <lightSource x='0.5' y='0.5' z='0.1' color='00FFEECC' diameter='0.3'/>
+  </light>
+</home>`;
+}
+
+/** The two rooms as .sh3d bytes. */
+export function twoRoomsHome() {
+    return zip({'Home.xml': twoRoomsHomeXml(), 'models/parts.mtl': MTL, 'models/lamp.obj': lampObj()});
 }
 
 /** A Home.xml (text) with each of its models replaced by a box. */

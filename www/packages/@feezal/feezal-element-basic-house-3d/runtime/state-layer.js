@@ -72,17 +72,41 @@ function spotTexture() {
     return new CanvasTexture(c);
 }
 
-/** A flat mesh of a room's polygon a little above its floor. */
-function roomGeometry(room) {
+/**
+ * A flat mesh of a room's polygon a little above its floor. With `spot` ({x, z, r}) it carries texture coordinates
+ * that put the round spot texture at (x, z) with radius r — a pool of light cut to the room, so it never reaches
+ * through a wall onto the next room's floor (lamps cast no shadows: no real lights, no shadow maps).
+ */
+function roomGeometry(room, {lift = 0.02, spot = null} = {}) {
     const contour = room.polygon.map(([x, z]) => new Vector2(x, z));
     const tris = ShapeUtils.triangulateShape(contour, []);
-    const y = (room.floorElevation || 0) + 0.02;
+    const y = (room.floorElevation || 0) + lift;
     const pos = new Float32Array(contour.length * 3);
     contour.forEach((p, i) => pos.set([p.x, y, p.y], i * 3));
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3));
+    if (spot) {
+        const uv = new Float32Array(contour.length * 2);
+        // the plane pool's mapping: u along +x, v along −z (a plane turned flat), centre at 0.5
+        contour.forEach((p, i) => uv.set([(p.x - spot.x) / (2 * spot.r) + 0.5, 0.5 - (p.y - spot.z) / (2 * spot.r)], i * 2));
+        g.setAttribute('uv', new BufferAttribute(uv, 2));
+    }
     g.setIndex(tris.flat());
     return g;
+}
+
+/** The distance from a point to the nearest edge of a polygon ([[x, z]…]). */
+function edgeDistance(polygon, x, z) {
+    let best = Infinity;
+    for (let i = 0; i < polygon.length; i++) {
+        const [ax, az] = polygon[i];
+        const [bx, bz] = polygon[(i + 1) % polygon.length];
+        const dx = bx - ax, dz = bz - az;
+        const len2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+        best = Math.min(best, Math.hypot(x - (ax + t * dx), z - (az + t * dz)));
+    }
+    return best;
 }
 
 const color = (css, fallback) => {
@@ -234,7 +258,7 @@ export class StateLayer {
                     const c = st.color ? new Color(...st.color) : C.light.clone();
                     for (const piece of pieces) this._glowPiece(piece, st.on ? c : null, st.level);
                     if (st.on) {
-                        if (pieces.length) for (const piece of pieces) this._pools(piece, d.room || piece.room, c, st.level);
+                        if (pieces.length) for (const piece of pieces) this._pools(piece, piece.room || d.room, c, st.level);
                         else this._pools(null, d.room, c, st.level);
                     }
                     break;
@@ -329,6 +353,12 @@ export class StateLayer {
         this._overlays.push({object, storey: this._storeyOf(levelId)});
     }
 
+    /**
+     * A lamp that is on: a glow at each light source and a pool of light on the floor. Inside a room both stay in
+     * the room — the pool is the room's floor polygon with the spot mapped onto it, the glow no larger than the
+     * distance to the room's walls — so no light shows through a wall in the next room. A lamp outside every room
+     * (the garden) keeps a round pool.
+     */
     _pools(piece, roomId, c, level) {
         const room = roomId ? this.index.room(roomId) : null;
         const levelId = piece?.level || room?.level;
@@ -338,16 +368,25 @@ export class StateLayer {
         for (const s of sources) {
             if (!s.position) continue;
             const [x, y, z] = s.position;
+            // the lamp's own room: the one its light source stands in (a device's room may be another)
+            const inside = room && room.polygon.length >= 3 && pointInPolygon([x, z], room.polygon) ? room : null;
+            const wall = inside ? edgeDistance(inside.polygon, x, z) : Infinity;
             const glow = new Sprite(new SpriteMaterial({map: this._spotTex(), color: c, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.9 * level}));
-            const size = Math.max(0.35, (s.diameter || 0.3) * 2.5);
+            const size = Math.min(Math.max(0.35, (s.diameter || 0.3) * 2.5), Math.max(0.1, 2 * wall * 0.9));
             glow.scale.set(size, size, 1);
             glow.position.set(x, y, z);
             glow.name = 'glow';
             this._overlay(glow, levelId, 0.9 * level);
             const r = Math.max(1.2, Math.min(2.6, (y - floor) * 0.9));
-            const pool = new Mesh(new PlaneGeometry(r * 2, r * 2), new MeshBasicMaterial({map: this._spotTex(), color: c, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 * level}));
-            pool.rotation.x = -Math.PI / 2;
-            pool.position.set(x, floor + 0.03, z);
+            const material = new MeshBasicMaterial({map: this._spotTex(), color: c, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.55 * level});
+            let pool;
+            if (inside) {
+                pool = new Mesh(roomGeometry(inside, {lift: 0.03, spot: {x, z, r}}), material);
+            } else {
+                pool = new Mesh(new PlaneGeometry(r * 2, r * 2), material);
+                pool.rotation.x = -Math.PI / 2;
+                pool.position.set(x, floor + 0.03, z);
+            }
             pool.name = 'pool';
             this._overlay(pool, levelId, 0.55 * level);
         }
