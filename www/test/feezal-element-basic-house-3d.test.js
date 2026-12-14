@@ -21,7 +21,9 @@ import {
 import {
     resolveQuality, setDeviceQuality, deviceQuality, parseCameras,
 } from '../packages/@feezal/feezal-element-basic-house-3d/feezal-element-basic-house-3d.js';
-import {syntheticHome, syntheticHomeXml, homeWithBoxes, openingsHome} from './fixtures/house-3d/homes.js';
+import {syntheticHome, syntheticHomeXml, homeWithBoxes, openingsHome, finRowObj, FIN_ROW, materialsHome, materialsHomeXml} from './fixtures/house-3d/homes.js';
+import {ModelLibrary, slotColors, slotModes} from '../packages/@feezal/feezal-element-basic-house-3d/import/models.js';
+import {strToU8} from 'fflate';
 import userGuideXml from './fixtures/house-3d/user-guide-example.xml?raw';
 
 async function loadGlb(glb) {
@@ -254,6 +256,91 @@ describe('import of the synthetic house', () => {
         const {report} = await importSh3d(syntheticHome(), {budget: {furniture: 60, total: 100000}});
         expect(report.triangles.furniture + report.triangles.outdoor).toBeLessThan(result.report.triangles.furniture + result.report.triangles.outdoor);
         expect(report.problems.join('\n')).toMatch(/simplified harder|more pieces than its triangle budget/);
+    });
+});
+
+describe('models of thin parts and material overrides', () => {
+    it('keeps the fins of a radiator-like model under a small budget instead of clustering them into a blob', () => {
+        const obj = strToU8(finRowObj());
+        const lib = new ModelLibrary({read: n => (n === 'fins.obj' ? obj : null), release() {}});
+        const model = lib.get('fins.obj');
+        expect(model.triangles).toBeGreaterThan(10000);
+        const {opaque: m} = lib.variant(model, {split: false, budget: 150}).groups[0];
+        const {fins, thickness: t, pitch} = FIN_ROW;
+        // the shape-keeping simplifier only collapses onto existing vertices: every vertex still lies on a fin,
+        // none in the gaps between them (clustering would put vertices there)
+        const finOf = x => {
+            const k = Math.round(x / pitch);
+            return x >= k * pitch - 1e-5 && x <= k * pitch + t + 1e-5 ? k : -1;
+        };
+        const seen = new Set();
+        for (let i = 0; i < m.pos.length; i += 3) {
+            const k = finOf(m.pos[i]);
+            expect(k, `vertex at x=${m.pos[i]}`).toBeGreaterThanOrEqual(0);
+            seen.add(k);
+        }
+        expect(seen.size).toBe(fins);
+        // still the full height and depth
+        const ys = [], zs = [];
+        for (let i = 0; i < m.pos.length; i += 3) ys.push(m.pos[i + 1]), zs.push(m.pos[i + 2]);
+        expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(0.6, 5);
+        expect(Math.max(...zs) - Math.min(...zs)).toBeCloseTo(0.1, 5);
+        // and far fewer triangles than the source, if more than the budget
+        expect(m.idx.length / 3).toBeLessThan(model.triangles / 10);
+    });
+
+    it('reads the alpha of per-piece material colours', () => {
+        const chairs = parseHomeXml(materialsHomeXml()).pieces;
+        const metal = id => chairs.find(p => p.id === id).materials.find(m => m.name === 'metal');
+        expect(chairs.find(p => p.id === 'chair-plain').materials).toEqual([]);
+        expect(metal('chair-hidden-legs').alpha).toBe(0);
+        expect(metal('chair-glass-legs').alpha).toBeCloseTo(0x80 / 255, 5);
+        expect(metal('chair-green-legs')).toMatchObject({alpha: 1, color: [0, 1, 0]});
+        const model = {slots: [{name: 'wood', color: [0.6, 0.4, 0.2]}, {name: 'metal', color: [0.7, 0.7, 0.72]}]};
+        expect(slotModes(chairs.find(p => p.id === 'chair-hidden-legs'), model)).toEqual(['keep', 'hide']);
+        expect(slotModes(chairs.find(p => p.id === 'chair-glass-legs'), model)).toEqual(['keep', 'glass']);
+        expect(slotModes(chairs.find(p => p.id === 'chair-plain'), model)).toEqual(['keep', 'keep']);
+        expect(slotColors(chairs.find(p => p.id === 'chair-green-legs'), model)).toEqual([[0.6, 0.4, 0.2], [0, 1, 0]]);
+    });
+
+    describe('in the house', () => {
+        let pieces, opaque, glass;
+        beforeAll(async () => {
+            const gltf = await loadGlb((await importSh3d(materialsHome())).glb);
+            const furniture = find(level(gltf, 'ground'), {kind: KIND.furniture});
+            pieces = Object.fromEntries(furniture.userData.pieces.map(p => [p.id, p.ranges]));
+            const meshes = [];
+            furniture.traverse(o => o.isMesh && meshes.push(o));
+            opaque = meshes.find(m => !m.material.transparent);
+            glass = meshes.find(m => m.material.transparent);
+        });
+        const colorsOf = (mesh, [start, count]) => {
+            const c = mesh.geometry.attributes.color;
+            const out = new Set();
+            for (let i = start; i < start + count; i++) out.add([c.getX(i), c.getY(i), c.getZ(i)].map(v => Math.round(v * 100) / 100).join(','));
+            return out;
+        };
+
+        it('leaves out the parts made invisible', () => {
+            const plain = pieces['chair-plain'].opaque[1];
+            expect(pieces['chair-hidden-legs'].opaque[1]).toBeGreaterThan(0);
+            expect(pieces['chair-hidden-legs'].opaque[1]).toBeLessThan(plain);
+            expect(pieces['chair-hidden-legs'].glass).toBeUndefined();
+            expect(colorsOf(opaque, pieces['chair-hidden-legs'].opaque).has('0,0,0')).toBe(false);
+        });
+
+        it('draws the parts made partly transparent with the glass, in their colour', () => {
+            const legs = pieces['chair-plain'].opaque[1] - pieces['chair-hidden-legs'].opaque[1];
+            expect(pieces['chair-glass-legs'].opaque[1]).toBe(pieces['chair-hidden-legs'].opaque[1]);
+            expect(pieces['chair-glass-legs'].glass[1]).toBe(legs);
+            expect([...colorsOf(glass, pieces['chair-glass-legs'].glass)]).toEqual(['1,0,0']);
+        });
+
+        it('applies a recoloured material', () => {
+            expect(pieces['chair-green-legs'].opaque[1]).toBe(pieces['chair-plain'].opaque[1]);
+            expect(colorsOf(opaque, pieces['chair-green-legs'].opaque).has('0,1,0')).toBe(true);
+            expect(colorsOf(opaque, pieces['chair-plain'].opaque).has('0,1,0')).toBe(false);
+        });
     });
 });
 

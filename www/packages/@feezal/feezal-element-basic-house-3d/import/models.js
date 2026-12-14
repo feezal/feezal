@@ -169,9 +169,17 @@ function hullProxy(m, maxTris) {
 function simplify(m, maxTris, error) {
     if (!m || triangles(m) <= maxTris) return m;
     const target = Math.max(3, maxTris * 3);
-    let [out] = MeshoptSimplifier.simplify(m.idx, m.pos, 3, target, error, []);
-    if (out.length > target * 1.2) [out] = MeshoptSimplifier.simplifySloppy(m.idx, m.pos, 3, null, target, 0.25);
-    if (out.length > target * 2) [out] = MeshoptSimplifier.simplifySloppy(m.idx, m.pos, 3, null, target, 1);
+    // The simplifier that keeps the shape (edge collapses bounded by an error relative to the piece's size),
+    // allowed a little more error when the budget asks for it. A model of many thin parts — a radiator's fins, a
+    // chair's spindles — cannot reach a small budget that way; it keeps more triangles than asked (the import
+    // spends less elsewhere) instead of being clustered into a blob. Only far over the budget (4×) does the
+    // clustering simplifier take over.
+    let out;
+    for (const e of [error, error * 2.5]) {
+        [out] = MeshoptSimplifier.simplify(m.idx, m.pos, 3, target, e, []);
+        if (out.length <= target * 1.2) break;
+    }
+    if (out.length > target * 4) [out] = MeshoptSimplifier.simplifySloppy(m.idx, m.pos, 3, null, target, 0.25);
     return compact(m, out);
 }
 
@@ -353,13 +361,28 @@ export function pieceTransform(piece, fit) {
  * Write a slot mesh, transformed by M and moved by -origin, into a MeshBuf with colours.
  * Returns the vertex range written: [start, count].
  */
-export function placeInto(target, m, M, colors, origin = [0, 0, 0]) {
+export function placeInto(target, m, M, colors, origin = [0, 0, 0], keep = null) {
     if (!m || !m.idx.length) return null;
+    // `keep(slot)`: only the triangles of the slots it accepts (a piece's materials made invisible or transparent)
+    let idx = m.idx, remap = null, nv = m.slot.length;
+    if (keep) {
+        const out = [];
+        for (let i = 0; i < m.idx.length; i += 3) if (keep(m.slot[m.idx[i]])) out.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]);
+        if (!out.length) return null;
+        if (out.length < m.idx.length) {
+            remap = new Int32Array(nv).fill(-1);
+            let n = 0;
+            for (const v of out) if (remap[v] < 0) remap[v] = n++;
+            idx = out.map(v => remap[v]);
+            nv = n;
+        }
+    }
     const {det, n: N} = mat4.normalMatrix(M);
-    const nv = m.slot.length;
-    target.reserve(nv, m.idx.length);
+    target.reserve(nv, idx.length);
     const base = target.vertexCount;
-    for (let i = 0; i < nv; i++) {
+    const count = m.slot.length;
+    for (let i = 0; i < count; i++) {
+        if (remap && remap[i] < 0) continue;
         const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2];
         const nx0 = m.nrm[i * 3], ny0 = m.nrm[i * 3 + 1], nz0 = m.nrm[i * 3 + 2];
         let nx = N[0] * nx0 + N[1] * ny0 + N[2] * nz0;
@@ -377,12 +400,49 @@ export function placeInto(target, m, M, colors, origin = [0, 0, 0]) {
         );
     }
     const flip = det < 0;
-    for (let i = 0; i < m.idx.length; i += 3) {
-        const a = base + m.idx[i], b = base + m.idx[i + 1], c = base + m.idx[i + 2];
+    for (let i = 0; i < idx.length; i += 3) {
+        const a = base + idx[i], b = base + idx[i + 1], c = base + idx[i + 2];
         if (flip) target.triangle(a, c, b);
         else target.triangle(a, b, c);
     }
     return [base, nv];
+}
+
+/**
+ * How a piece shows each slot of its model: 'hide' (a material the user made invisible in Sweet Home 3D: alpha 0),
+ * 'glass' (made partly transparent: drawn with the glass), or 'keep'.
+ */
+export function slotModes(piece, model) {
+    return model.slots.map(s => {
+        const over = piece.materials?.find(m => m.name === s.name || m.key === s.name);
+        const a = over?.alpha ?? 1;
+        if (a <= 0.01) return 'hide';
+        if (a < 0.99) return 'glass';
+        return 'keep';
+    });
+}
+
+/**
+ * Place a group's opaque and glass meshes into a pair of buffers, honouring the piece's slot modes. Returns the
+ * ranges {opaque, glass} ([firstVertex, count]) that were written.
+ */
+export function placeGroup(pair, g, M, colors, origin, modes) {
+    const ranges = {};
+    if (!modes || modes.every(x => x === 'keep')) {
+        for (const k of ['opaque', 'glass']) {
+            const r = placeInto(pair[k], g[k], M, colors, origin);
+            if (r) ranges[k] = r;
+        }
+        return ranges;
+    }
+    const o = placeInto(pair.opaque, g.opaque, M, colors, origin, s => modes[s] === 'keep');
+    if (o) ranges.opaque = o;
+    // the glass: parts made transparent, then the model's own glass, one after the other (one range)
+    const a = placeInto(pair.glass, g.opaque, M, colors, origin, s => modes[s] === 'glass');
+    const b = placeInto(pair.glass, g.glass, M, colors, origin, s => modes[s] !== 'hide');
+    if (a && b) ranges.glass = [a[0], a[1] + b[1]];
+    else if (a || b) ranges.glass = a || b;
+    return ranges;
 }
 
 export {slotColors, toGl};

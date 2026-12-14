@@ -22,6 +22,15 @@ export function argb(hex) {
 }
 
 /**
+ * The alpha of an AARRGGBB colour (0…1); 1 for a colour without one. Sweet Home 3D writes a model material the
+ * user made invisible as `<material name='…' color='00000000'/>` — alpha 0.
+ */
+export function alphaOf(hex) {
+    if (!hex || String(hex).length !== 8) return 1;
+    return ((parseInt(hex, 16) >>> 24) & 255) / 255;
+}
+
+/**
  * Open the archive lazily: list the entries, inflate Home.xml; `read(name)` inflates an entry on demand and
  * `prefetch(names)` inflates many in one pass over the zip. `release(name)` drops an inflated entry again.
  */
@@ -162,7 +171,7 @@ export function parseHomeXml(xml) {
                     modelMirrored: bool(p.modelMirrored),
                     visible: groupVisible && bool(p.visible, true),
                     color: argb(p.color),
-                    materials: (p.material || []).map(m => ({name: m.name, key: m.key, color: argb(m.color)})),
+                    materials: (p.material || []).map(m => ({name: m.name, key: m.key, color: argb(m.color), alpha: alphaOf(m.color)})),
                     cutOutShape: p.cutOutShape ?? null,
                     sashes: (p.sash || []).map(s => ({xAxis: num(s.xAxis), yAxis: num(s.yAxis), width: num(s.width), startAngle: num(s.startAngle), endAngle: num(s.endAngle)})),
                     power: num(p.power),

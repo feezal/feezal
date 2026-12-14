@@ -3,7 +3,7 @@
 import {MeshoptSimplifier} from 'meshoptimizer';
 import {openSh3d, parseHomeXml} from './sh3d.js';
 import {buildWalls, addRoom} from './structure.js';
-import {ModelLibrary, pieceTransform, placeInto, slotColors} from './models.js';
+import {ModelLibrary, pieceTransform, placeGroup, slotColors, slotModes} from './models.js';
 import {DEFAULT_BUDGET, wantedBudget, looksLikeVegetation, allocate} from './budget.js';
 import {MeshBuf, CM, toGl, round3, polygonArea, pointInPolygon, mat4} from './geom.js';
 import {writeGlb} from './glb.js';
@@ -203,9 +203,22 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
 
     // --- simplify once per model and budget, then place ---
     let done = 0;
+    let rebudgeted = false;
     for (const x of pieces) {
         onProgress('simplify', done++, pieces.length);
         x.variant = lib.variant(x.model, {split: x.kind === KIND.door || x.kind === KIND.window, budget: x.budget});
+    }
+    // Models of many thin parts keep more triangles than their budget (see simplify): when the furniture came out
+    // clearly over its target, share a correspondingly smaller target out again (once)
+    const furnitureTarget = Math.max(0, Math.min(budget.furniture, afterStructure - sAlloc.planned));
+    const furnitureReal = furniture.reduce((s, x) => s + x.variant.triangles, 0);
+    if (furnitureReal > furnitureTarget * 1.05 && furnitureReal > 0) {
+        const again = allocate(furniture.map(x => x.item), Math.round((furnitureTarget * furnitureTarget) / furnitureReal), budget.floor);
+        furniture.forEach((x, i) => {
+            x.budget = again.budgets[i];
+            x.variant = lib.variant(x.model, {split: false, budget: x.budget});
+        });
+        rebudgeted = true;
     }
     onProgress('simplify', pieces.length, pieces.length);
     lib.releaseSources();
@@ -215,6 +228,8 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
         const {p, lv, room, variant} = x;
         const {M, frac} = pieceTransform(p, x.fit);
         const colors = slotColors(p, x.model);
+        // materials made invisible (dropped) or partly transparent (drawn as glass) in Sweet Home 3D
+        const modes = slotModes(p, x.model);
         const extras = {
             kind: x.kind === KIND.lights ? 'light' : x.kind, id: p.id, idSource: p.idSource, name: p.name, catalogId: p.catalogId,
             level: p.level.id, room: room ? room.room.id : null, group: p.group,
@@ -236,10 +251,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
         const ranges = {};
         for (const g of variant.groups) {
             if (g.type) continue; // leaves below
-            for (const k of ['opaque', 'glass']) {
-                const r = placeInto(lv[target][k], g[k], M, colors);
-                if (r) ranges[k] = r;
-            }
+            Object.assign(ranges, placeGroup(lv[target], g, M, colors, [0, 0, 0], modes));
         }
         extras.ranges = ranges;
         if (x.kind === KIND.lights) {
@@ -262,8 +274,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
                 const L = pose.bake ? mat4.mul(mat4.rotY(pose.bake), mat4.mul(mat4.translate(-pivot[0], -pivot[1], -pivot[2]), M)) : M;
                 const origin = pose.bake ? [0, 0, 0] : pivot;
                 const leaf = pair();
-                placeInto(leaf.opaque, g.opaque, L, colors, origin);
-                placeInto(leaf.glass, g.glass, L, colors, origin);
+                placeGroup(leaf, g, L, colors, origin, modes);
                 const lx = {kind: KIND.leaf, type: g.type, index: g.index, piece: p.id};
                 if (sash) {
                     lx.turn = round3(pose.turn); // the turn (radians about the vertical axis) from closed to open
@@ -349,7 +360,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
             models: lib.stats.models, sourceTriangles: lib.stats.sourceTriangles, hulls: lib.stats.hulls,
         },
         triangles,
-        budget: {...budget, outdoor, plannedStateful: sAlloc.planned, plannedFurniture: fAlloc.planned, scaled: {stateful: sAlloc.scaled, furniture: fAlloc.scaled}},
+        budget: {...budget, outdoor, plannedStateful: sAlloc.planned, plannedFurniture: fAlloc.planned, scaled: {stateful: sAlloc.scaled, furniture: fAlloc.scaled}, rebudgeted},
         stats,
         idsGenerated: home.idsGenerated,
         problems: [...problems],

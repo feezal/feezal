@@ -8,6 +8,10 @@
 // - openingsHome(): one door model in the ways Sweet Home 3D files carry it — mirrored, hinged on the right,
 //   turned, drawn open by its catalogue (as some "open door" models are), with its glass as a group of its own.
 // - twoRoomsHome(): two rooms sharing a wall, a ceiling lamp close to that wall — whether light leaks through it.
+// - finRowObj(): a radiator-like model of thin fins in a row, each face finely subdivided — whether simplifying
+//   it to a small budget keeps the fins.
+// - materialsHome(): one chair model four times, its metal made invisible, half transparent, recoloured, or left
+//   alone — how Sweet Home 3D's per-piece material overrides come through.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -234,6 +238,56 @@ export function twoRoomsHomeXml() {
 /** The two rooms as .sh3d bytes. */
 export function twoRoomsHome() {
     return zip({'Home.xml': twoRoomsHomeXml(), 'models/parts.mtl': MTL, 'models/lamp.obj': lampObj()});
+}
+
+/** A face of a box subdivided n×n: `corner` + i/n·u + j/n·v; returns the next vertex offset. */
+function grid(lines, base, corner, u, v, n) {
+    for (let j = 0; j <= n; j++) {
+        for (let i = 0; i <= n; i++) lines.push(`v ${[0, 1, 2].map(k => corner[k] + (u[k] * i) / n + (v[k] * j) / n).join(' ')}`);
+    }
+    const at = (i, j) => base + 1 + j * (n + 1) + i;
+    for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) lines.push(`f ${at(i, j)} ${at(i + 1, j)} ${at(i + 1, j + 1)}`, `f ${at(i, j)} ${at(i + 1, j + 1)} ${at(i, j + 1)}`);
+    }
+    return base + (n + 1) * (n + 1);
+}
+
+/** FIN_ROW.fins fins, FIN_ROW.thickness thick, FIN_ROW.pitch apart along x, 0.6 high and 0.1 deep; each face n×n. */
+export const FIN_ROW = {fins: 16, thickness: 0.004, pitch: 0.05};
+export function finRowObj(n = 8) {
+    const l = ['mtllib parts.mtl', 'g fins', 'usemtl metal'];
+    let b = 0;
+    const {fins, thickness: t, pitch} = FIN_ROW;
+    for (let k = 0; k < fins; k++) {
+        const x0 = k * pitch, x1 = x0 + t;
+        b = grid(l, b, [x0, 0, 0], [0, 0, 0.1], [0, 0.6, 0], n); // left face
+        b = grid(l, b, [x1, 0, 0], [0, 0.6, 0], [0, 0, 0.1], n); // right face
+        b = grid(l, b, [x0, 0, 0], [0, 0.6, 0], [t, 0, 0], n); // back
+        b = grid(l, b, [x0, 0, 0.1], [t, 0, 0], [0, 0.6, 0], n); // front
+        b = grid(l, b, [x0, 0, 0], [t, 0, 0], [0, 0, 0.1], n); // bottom
+        b = grid(l, b, [x0, 0.6, 0], [0, 0, 0.1], [t, 0, 0], n); // top
+    }
+    return l.join('\n');
+}
+
+/** One chair model four times: its metal (the legs) invisible, half transparent, recoloured green, or as drawn. */
+export function materialsHomeXml() {
+    const chair = (id, x, material) => `<pieceOfFurniture id='${id}' level='ground' name='Chair' model='models/chair.obj' x='${x}' y='200' width='45' depth='45' height='95'>${material}</pieceOfFurniture>`;
+    return `<?xml version='1.0'?>
+<home version='7200' name='materials.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${rectWalls('w', 'ground', [0, 0], [800, 400], true)}
+  ${room("id='room-inside' level='ground' name='Inside'", [10, 10], [790, 390])}
+  ${chair('chair-plain', 100, '')}
+  ${chair('chair-hidden-legs', 250, "<material name='metal' color='00000000'/>")}
+  ${chair('chair-glass-legs', 400, "<material name='metal' color='80FF0000'/>")}
+  ${chair('chair-green-legs', 550, "<material name='metal' color='FF00FF00'/>")}
+</home>`;
+}
+
+/** The chairs' house as .sh3d bytes. */
+export function materialsHome() {
+    return zip({'Home.xml': materialsHomeXml(), 'models/parts.mtl': MTL, 'models/chair.obj': chairObj()});
 }
 
 /** A Home.xml (text) with each of its models replaced by a box. */
