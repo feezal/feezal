@@ -10,7 +10,8 @@ import {ConvexHull} from 'three/examples/jsm/math/ConvexHull.js';
 import {parseObj, parseMtl, guessMaterial} from './obj.js';
 import {mat4, CM, toGl} from './geom.js';
 
-const LEAF_GROUP = /^sweethome3d_opening_on_(hinge|rail)_(\d+)/;
+// the moving parts of a door or window: the leaf, and its glass and mirror, on hinge or rail N
+const LEAF_GROUP = /^sweethome3d_(?:opening|window_pane|window_mirror)_on_(hinge|rail)_(\d+)/;
 
 /**
  * A "slot mesh": indexed triangles in the model's own space with a material slot per vertex. Slots are

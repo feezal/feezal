@@ -5,6 +5,8 @@
 //   (a garden level beside the ground floor, a hidden level, ids on some elements and not on others, a door
 //   and a window with a hinged leaf and glass, a lamp with a light source, a repeated chair, a furniture
 //   group, a tree, a stored camera).
+// - openingsHome(): one door model in the ways Sweet Home 3D files carry it — mirrored, hinged on the right,
+//   turned, drawn open by its catalogue (as some "open door" models are), with its glass as a group of its own.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -38,6 +40,33 @@ function openingObj() {
     b = box(l, b, [0.1, 0.9, 0], [0.9, 1, 0.1], 'frame', 'wood');
     b = box(l, b, [0.1, 0, 0.04], [0.9, 0.9, 0.06], 'sweethome3d_opening_on_hinge_1_leaf', 'wood');
     box(l, b, [0.2, 0.2, 0.045], [0.8, 0.8, 0.055], 'sweethome3d_opening_on_hinge_1_pane', 'glass');
+    return l.join('\n');
+}
+
+/**
+ * A door whose leaf is drawn as in some catalogues: open, standing out of the frame towards the front (+z) from a
+ * hinge at the left. The glass is a group of its own on the same hinge, as Sweet Home 3D's window panes are.
+ */
+function openDoorObj() {
+    const l = ['mtllib parts.mtl'];
+    let b = 0;
+    b = box(l, b, [0, 0, 0], [0.1, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.9, 0, 0], [1, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.1, 0.9, 0], [0.9, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.1, 0, 0.1], [0.14, 0.9, 0.9], 'sweethome3d_opening_on_hinge_1_leaf', 'wood');
+    box(l, b, [0.11, 0.2, 0.2], [0.13, 0.8, 0.8], 'sweethome3d_window_pane_on_hinge_1_glass', 'glass');
+    return l.join('\n');
+}
+
+/** A closed door with its glass as a window pane group of its own (the leaf group has no glass). */
+function paneDoorObj() {
+    const l = ['mtllib parts.mtl'];
+    let b = 0;
+    b = box(l, b, [0, 0, 0], [0.1, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.9, 0, 0], [1, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.1, 0.9, 0], [0.9, 1, 0.1], 'frame', 'wood');
+    b = box(l, b, [0.1, 0, 0.04], [0.9, 0.9, 0.06], 'sweethome3d_opening_on_hinge_1_leaf', 'wood');
+    box(l, b, [0.2, 0.2, 0.045], [0.8, 0.8, 0.055], 'sweethome3d_window_pane_on_hinge_1_glass', 'glass');
     return l.join('\n');
 }
 
@@ -155,6 +184,35 @@ function zip(files) {
 /** The synthetic house as .sh3d bytes. */
 export function syntheticHome() {
     return zip({'Home.xml': syntheticHomeXml(), ...modelFiles()});
+}
+
+// the sash of a door hinged at the left (xAxis 0) that opens towards its front (endAngle −90°), and of one hinged
+// at the right (xAxis 1) that turns from 180° to 270°: towards its front as well
+const SASH_LEFT = "<sash xAxis='0.0' yAxis='0.5' width='0.9' startAngle='0.0' endAngle='-1.5707964'/>";
+const SASH_RIGHT = "<sash xAxis='1.0' yAxis='0.5' width='0.9' startAngle='3.1415927' endAngle='4.712389'/>";
+// the open model is 0.9 deep: the hinge stands at the frame's front face (z = 0.1 of 0.9)
+const SASH_OPEN = "<sash xAxis='0.1111' yAxis='0.1111' width='0.9' startAngle='0.0' endAngle='-1.5707964'/>";
+
+/** Doors in a row on one wall (y = 400 cm), each 90 cm wide: what each is about is in its id. */
+export function openingsHomeXml() {
+    const door = (id, model, x, extra, sash, depth = 10) => `<doorOrWindow id='${id}' level='ground' name='Door' model='models/${model}.obj' x='${x}' y='400' elevation='0' width='90' depth='${depth}' height='200' wallThickness='1' wallDistance='0' ${extra}>${sash}</doorOrWindow>`;
+    return `<?xml version='1.0'?>
+<home version='7200' name='openings.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${rectWalls('w', 'ground', [0, 0], [1200, 400], true)}
+  ${room("id='room-inside' level='ground' name='Inside'", [10, 10], [1190, 390])}
+  ${door('door-plain', 'pane-door', 100, "angle='0'", SASH_LEFT)}
+  ${door('door-mirrored', 'pane-door', 300, "angle='0' modelMirrored='true'", SASH_LEFT)}
+  ${door('door-right', 'pane-door', 500, "angle='0'", SASH_RIGHT)}
+  ${door('door-turned', 'pane-door', 700, "angle='3.1415927'", SASH_LEFT)}
+  ${door('door-drawn-open', 'open-door', 900, "angle='0'", SASH_OPEN, 90)}
+  ${door('door-drawn-open-mirrored', 'open-door', 1100, "angle='0' modelMirrored='true'", SASH_OPEN, 90)}
+</home>`;
+}
+
+/** The doors' house as .sh3d bytes. */
+export function openingsHome() {
+    return zip({'Home.xml': openingsHomeXml(), 'models/parts.mtl': MTL, 'models/pane-door.obj': paneDoorObj(), 'models/open-door.obj': openDoorObj()});
 }
 
 /** A Home.xml (text) with each of its models replaced by a box. */

@@ -5,7 +5,7 @@ import {openSh3d, parseHomeXml} from './sh3d.js';
 import {buildWalls, addRoom} from './structure.js';
 import {ModelLibrary, pieceTransform, placeInto, slotColors} from './models.js';
 import {DEFAULT_BUDGET, wantedBudget, looksLikeVegetation, allocate} from './budget.js';
-import {MeshBuf, CM, toGl, round3, polygonArea, pointInPolygon} from './geom.js';
+import {MeshBuf, CM, toGl, round3, polygonArea, pointInPolygon, mat4} from './geom.js';
 import {writeGlb} from './glb.js';
 import {HOUSE_FORMAT, KIND} from '../format.js';
 
@@ -17,6 +17,59 @@ const MATERIALS = {
     colors: {color: [1, 1, 1], vertexColors: true, doubleSided: true, extras: {kind: 'colors'}},
     glass: {color: [1, 1, 1], opacity: 0.35, vertexColors: true, doubleSided: true, extras: {kind: 'glass'}},
 };
+
+/**
+ * The centre of a leaf's geometry (its slot meshes placed by M) relative to its hinge, in world metres: [dx, dz].
+ */
+export function leafOffset(meshes, M, pivot) {
+    let sx = 0, sz = 0, n = 0;
+    for (const m of meshes) {
+        if (!m?.pos) continue;
+        for (let i = 0; i < m.pos.length; i += 3) {
+            const [x, , z] = mat4.apply(M, m.pos[i], m.pos[i + 1], m.pos[i + 2]);
+            sx += x;
+            sz += z;
+            n++;
+        }
+    }
+    return n ? [sx / n - pivot[0], sz / n - pivot[2]] : null;
+}
+
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+const SNAP = (20 * Math.PI) / 180;
+const STEP = Math.PI / 12;
+
+/**
+ * How a hinged leaf stands and turns, from its sash in Home.xml. A sash gives the hinge (xAxis, yAxis: fractions
+ * of the piece's width and depth, as the catalogue model is drawn) and the swing from startAngle (closed) to
+ * endAngle (open), angles as the plan's arcs count them: counter-clockwise on screen, 0 along the width, −π/2
+ * towards the piece's front. A mirrored piece mirrors the swing. The direction of the closed leaf in the world is
+ * compared with where the model's leaf actually is (`offset` from the hinge: some catalogue models, such as an
+ * "open door", are drawn open), and the leaf is turned closed when they differ by more than a few degrees.
+ *
+ * Returns {bake, turn, side}: the turn (radians about the vertical axis, three.js's sense) that brings the model's
+ * leaf to closed, the turn from closed to open, and the side it opens to (+1 the piece's front, −1 its back).
+ */
+export function leafPose(sash, {mirrored = false, angle = 0, offset = null} = {}) {
+    // a plan direction as an angle in the world's x/z plane (y down the plan = +z)
+    const local = a => (mirrored ? Math.PI + a : -a);
+    const start = Number.isFinite(sash.startAngle) ? sash.startAngle : 0;
+    const end = Number.isFinite(sash.endAngle) ? sash.endAngle : -Math.PI / 2;
+    const closed = local(start) + angle;
+    // closed to open: the plan's counter-clockwise is a turn about +Y; mirrored, the other way (not wrapped: a swing
+    // may pass 180°)
+    const turn = (mirrored ? start - end : end - start) || 0;
+    // the side the open leaf stands on: +1 the piece's front, −1 its back (mirroring keeps front and back)
+    const side = -Math.sin(end) < 0 ? -1 : 1;
+    let bake = 0;
+    if (offset && Math.hypot(offset[0], offset[1]) > 1e-3) {
+        // the centre of a leaf is not quite on its line (handles, the hinge's offset): catalogue models are drawn
+        // at whole angles, so the turn is rounded to 15°
+        const d = wrapAngle(closed - Math.atan2(offset[1], offset[0]));
+        if (Math.abs(d) > SNAP) bake = -Math.round(d / STEP) * STEP;
+    }
+    return {bake, turn, side};
+}
 
 /** Door or window — the file does not say; a guess by name, catalog id and shape. */
 export function doorOrWindow(p) {
@@ -195,18 +248,30 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
         }
         lv.pieces[target].push(extras);
         if (x.kind === KIND.door || x.kind === KIND.window) {
-            extras.sashes = p.sashes.map((s, i) => ({index: i + 1, ...s, pivot: frac(s.xAxis, s.yAxis, 0).map(round3)}));
+            // a sash describes the model as drawn in the catalogue: a mirrored piece mirrors its hinge too
+            const hingeX = s => (p.modelMirrored ? 1 - s.xAxis : s.xAxis);
+            extras.sashes = p.sashes.map((s, i) => ({index: i + 1, ...s, pivot: frac(hingeX(s), s.yAxis, 0).map(round3)}));
+            if (p.modelMirrored) extras.mirrored = true;
             const leaves = [];
             for (const g of variant.groups) {
                 if (!g.type) continue;
                 const sash = g.type === 'hinge' ? p.sashes[g.index - 1] : null;
-                const pivot = sash ? frac(sash.xAxis, sash.yAxis, 0) : g.type === 'hinge' ? frac(0.5, 0.5, 0) : frac(0.5, 0.5, 0);
+                const pivot = sash ? frac(hingeX(sash), sash.yAxis, 0) : frac(0.5, 0.5, 0);
+                // where the leaf stands in the model (some catalogue models are drawn open): turn it closed
+                const pose = sash ? leafPose(sash, {mirrored: !!p.modelMirrored, angle: p.angle, offset: leafOffset([g.opaque, g.glass], M, pivot)}) : {bake: 0, turn: 0};
+                const L = pose.bake ? mat4.mul(mat4.rotY(pose.bake), mat4.mul(mat4.translate(-pivot[0], -pivot[1], -pivot[2]), M)) : M;
+                const origin = pose.bake ? [0, 0, 0] : pivot;
                 const leaf = pair();
-                placeInto(leaf.opaque, g.opaque, M, colors, pivot);
-                placeInto(leaf.glass, g.glass, M, colors, pivot);
+                placeInto(leaf.opaque, g.opaque, L, colors, origin);
+                placeInto(leaf.glass, g.glass, L, colors, origin);
+                const lx = {kind: KIND.leaf, type: g.type, index: g.index, piece: p.id};
+                if (sash) {
+                    lx.turn = round3(pose.turn); // the turn (radians about the vertical axis) from closed to open
+                    lx.side = pose.side;
+                }
                 leaves.push({
                     name: `leaf:${g.key}`,
-                    extras: {kind: KIND.leaf, type: g.type, index: g.index, piece: p.id},
+                    extras: lx,
                     translation: pivot.map(round3),
                     mesh: {primitives: prims(leaf)},
                 });

@@ -8,6 +8,7 @@
  * The house is the synthetic one of test/fixtures/house-3d; the MQTT traffic goes through the fake connection.
  */
 import {describe, it, expect, beforeAll, beforeEach, afterEach} from 'vitest';
+import {Box3, Vector3} from 'three';
 import '@feezal/feezal-element-basic-house-3d';
 import '@feezal/feezal-element-glass-light';
 import {importSh3d} from '@feezal/feezal-element-basic-house-3d/import/import.js';
@@ -114,12 +115,23 @@ describe.runIf(hasWebgl2)('bindings drive the house', () => {
         await show();
         const leaf = layer()._leafNodes(layer().index.piece('door-front'))[0];
         const rest = leaf.quaternion.clone();
+        const pivot = leaf.getWorldPosition(new Vector3());
+        const centre = () => (leaf.updateMatrixWorld(true), new Box3().setFromObject(leaf).getCenter(new Vector3()));
+        // closed, the leaf spans the opening along the wall (+x from its hinge at the left)
+        expect(centre().x - pivot.x).toBeGreaterThan(0.3);
         await deliver('test/door', 'OPEN');
         expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(Math.PI / 2, 2);
+        // open, it stands out of the wall towards the side the sash swings to: the piece's front (+z here)
+        expect(centre().z - pivot.z).toBeGreaterThan(0.3);
+        expect(Math.abs(centre().x - pivot.x)).toBeLessThan(0.1);
         // the first state is shown as it is; a change turns the leaf (animated)
         await deliver('test/door', 'TILTED');
         await until(() => !layer().animating, {timeout: 3000});
         expect(leaf.quaternion.angleTo(rest)).toBeCloseTo((12 * Math.PI) / 180, 2);
+        // tilted, its top leans to the same side
+        leaf.updateMatrixWorld(true);
+        const box = new Box3().setFromObject(leaf);
+        expect(box.max.z - pivot.z).toBeGreaterThan(0.1);
         await deliver('test/door', 'CLOSED');
         await until(() => !layer().animating, {timeout: 3000});
         expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(0, 4);

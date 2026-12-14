@@ -8,7 +8,8 @@
 import {describe, it, expect, beforeAll} from 'vitest';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import {importSh3d, doorOrWindow} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
+import {Box3, Vector3, Quaternion} from 'three';
+import {importSh3d, doorOrWindow, leafPose} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
 import {parseHomeXml, openSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/import/sh3d.js';
 import {allocate, wantedBudget, looksLikeVegetation, DEFAULT_BUDGET} from '../packages/@feezal/feezal-element-basic-house-3d/import/budget.js';
 import {parseObj, parseMtl} from '../packages/@feezal/feezal-element-basic-house-3d/import/obj.js';
@@ -20,7 +21,7 @@ import {
 import {
     resolveQuality, setDeviceQuality, deviceQuality, parseCameras,
 } from '../packages/@feezal/feezal-element-basic-house-3d/feezal-element-basic-house-3d.js';
-import {syntheticHome, syntheticHomeXml, homeWithBoxes} from './fixtures/house-3d/homes.js';
+import {syntheticHome, syntheticHomeXml, homeWithBoxes, openingsHome} from './fixtures/house-3d/homes.js';
 import userGuideXml from './fixtures/house-3d/user-guide-example.xml?raw';
 
 async function loadGlb(glb) {
@@ -253,6 +254,72 @@ describe('import of the synthetic house', () => {
         const {report} = await importSh3d(syntheticHome(), {budget: {furniture: 60, total: 100000}});
         expect(report.triangles.furniture + report.triangles.outdoor).toBeLessThan(result.report.triangles.furniture + result.report.triangles.outdoor);
         expect(report.problems.join('\n')).toMatch(/simplified harder|more pieces than its triangle budget/);
+    });
+});
+
+describe('doors and windows: hinge, closed pose and swing from the sashes', () => {
+    let gltf;
+    beforeAll(async () => {
+        gltf = await loadGlb((await importSh3d(openingsHome(), {sourceName: 'openings.sh3d'})).glb);
+        gltf.scene.updateMatrixWorld(true);
+    });
+
+    const leafOf = id => find(find(gltf.scene, {kind: KIND.door, id}), {kind: KIND.leaf});
+    /** Where the leaf stands from its hinge, as a unit vector in the x/z plane, turned by `turn` about +Y. */
+    const reach = (leaf, turn = 0) => {
+        const rest = leaf.quaternion.clone();
+        leaf.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn));
+        leaf.updateMatrixWorld(true);
+        const c = new Box3().setFromObject(leaf).getCenter(new Vector3());
+        leaf.quaternion.copy(rest);
+        leaf.updateMatrixWorld(true);
+        const p = leaf.getWorldPosition(new Vector3());
+        const d = new Vector3(c.x - p.x, 0, c.z - p.z).normalize();
+        return [Math.round(d.x) + 0, Math.round(d.z) + 0];
+    };
+
+    it.each([
+        // id, hinge x (m), closed (towards), open (towards)
+        ['door-plain', 0.55, [1, 0], [0, 1]],
+        ['door-mirrored', 3.45, [-1, 0], [0, 1]],
+        ['door-right', 5.45, [-1, 0], [0, 1]],
+        ['door-turned', 7.45, [-1, 0], [0, -1]],
+        ['door-drawn-open', 8.65, [1, 0], [0, 1]],
+        ['door-drawn-open-mirrored', 11.35, [-1, 0], [0, 1]],
+    ])('%s: hinged at x = %f, closed at rest, opens to the side its sash says', (id, x, closed, open) => {
+        const leaf = leafOf(id);
+        expect(leaf.position.x).toBeCloseTo(x, 2);
+        expect(reach(leaf)).toEqual(closed);
+        expect(Math.abs(leaf.userData.turn)).toBeCloseTo(Math.PI / 2, 2);
+        expect(reach(leaf, leaf.userData.turn)).toEqual(open);
+    });
+
+    it('marks a mirrored piece and keeps its sash as the file has it, with the mirrored hinge', () => {
+        const door = find(gltf.scene, {kind: KIND.door, id: 'door-mirrored'});
+        expect(door.userData.mirrored).toBe(true);
+        expect(door.userData.sashes[0]).toMatchObject({xAxis: 0, startAngle: 0});
+        expect(door.userData.sashes[0].pivot[0]).toBeCloseTo(3.45, 2);
+    });
+
+    it('moves the glass with its leaf: a window pane group belongs to the leaf, not to the frame', () => {
+        for (const id of ['door-plain', 'door-drawn-open']) {
+            const leaf = leafOf(id);
+            const kinds = [];
+            leaf.traverse(o => o.isMesh && kinds.push(o.material.userData?.kind ?? o.material.name));
+            expect(kinds.some(k => /glass/.test(k))).toBe(true);
+            expect(kinds.length).toBeGreaterThanOrEqual(2);
+        }
+    });
+
+    it('turns the leaf the way the sash swings: a mirrored piece the other way; the side it opens to', () => {
+        const left = {xAxis: 0, yAxis: 0.5, startAngle: 0, endAngle: -Math.PI / 2};
+        expect(leafPose(left)).toMatchObject({bake: 0, side: 1});
+        expect(leafPose(left).turn).toBeCloseTo(-Math.PI / 2, 6);
+        expect(leafPose(left, {mirrored: true}).turn).toBeCloseTo(Math.PI / 2, 6);
+        expect(leafPose({...left, endAngle: Math.PI / 2}).side).toBe(-1);
+        // a leaf drawn half open (45° towards the front) is turned closed; one drawn 5° off is left alone
+        expect(leafPose(left, {offset: [Math.SQRT1_2, Math.SQRT1_2]}).bake).toBeCloseTo(Math.PI / 4, 6);
+        expect(leafPose(left, {offset: [1, Math.tan(0.09)]}).bake).toBe(0);
     });
 });
 

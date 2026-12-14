@@ -10,8 +10,11 @@
 //       furniture / outdoor   {kind:'furniture'|'outdoor', pieces:[…]}  merged; each piece with its vertex ranges
 //       openings              {kind:'openings', pieces:[…]}  the frames of doors and windows, merged
 //       lights                {kind:'lights', pieces:[…]}    lamps, merged; ranges let a lamp be tinted alone
-//       door:<name> / window:<name>   {kind, id, sashes, …}  no mesh of their own (the frame is in `openings`)
-//         leaf:hinge_N / leaf:rail_N  {kind:'leaf', type, index}  translation = the hinge; turn it to open
+//       door:<name> / window:<name>   {kind, id, sashes, mirrored, …}  no mesh of their own (the frame is in `openings`)
+//         leaf:hinge_N / leaf:rail_N  {kind:'leaf', type, index, turn, side}  translation = the hinge; the mesh
+//                               (with its glass) is closed; open = turned by `turn` radians about +Y; `side` +1/−1 =
+//                               it opens to the piece's front/back (a tilt leans that way). Without `turn`
+//                               (files before 0.4.1) the sash's swing is used.
 //
 // Every mesh hangs from a child node "<name>#mesh" that carries the quantization transform.
 // A piece's `ranges` are {opaque: [firstVertex, count], glass: [firstVertex, count]} in its merged mesh.

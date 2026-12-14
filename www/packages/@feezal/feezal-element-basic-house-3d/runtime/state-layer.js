@@ -359,11 +359,17 @@ export class StateLayer {
             const goal = leaf.userData.restQuaternion.clone();
             const sash = sashes.find(s => s.index === leaf.userData.index);
             if (state === 'open' && leaf.userData.type === 'hinge') {
-                const end = Number.isFinite(sash?.endAngle) ? sash.endAngle : -Math.PI / 2;
-                const start = Number.isFinite(sash?.startAngle) ? sash.startAngle : 0;
-                goal.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -(end - start)));
+                // the importer stores the turn from closed to open; older files: the sash's swing (plan angles
+                // count counter-clockwise on screen, a turn about +Y clockwise)
+                let turn = leaf.userData.turn;
+                if (!Number.isFinite(turn)) {
+                    const end = Number.isFinite(sash?.endAngle) ? sash.endAngle : -Math.PI / 2;
+                    const start = Number.isFinite(sash?.startAngle) ? sash.startAngle : 0;
+                    turn = (end - start) * (door?.userData?.mirrored ? -1 : 1);
+                }
+                goal.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn));
             } else if (state === 'tilted' && leaf.userData.type === 'hinge' && leaf.userData.index === 1) {
-                goal.premultiply(new Quaternion().setFromAxisAngle(axis, TILT * (piece.inside || 1)));
+                goal.premultiply(new Quaternion().setFromAxisAngle(axis, TILT * (leaf.userData.side || piece.inside || 1)));
             }
             this._turn(leaf, goal);
         }
