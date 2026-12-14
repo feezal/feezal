@@ -11,7 +11,7 @@ import {
     AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, ShapeUtils, DoubleSide, Quaternion, Vector3,
 } from 'three';
 import {KIND} from '../format.js';
-import {buildIndex, pointInPolygon, roomTints, FN} from '../bindings.js';
+import {buildIndex, pointInPolygon, roomTints, FN, nodesOf} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
 const LEAF_MS = 450; // a door or window turning to its new state
@@ -208,6 +208,9 @@ export class StateLayer {
         this._states = states;
         this.opts = {...this.opts, ...o};
         this._clearOverlays();
+        // pieces lit last time: those no device lights now (a piece taken off a device, picking ended) go dark
+        const lastGlow = this._glowed || new Set();
+        this._glowed = new Set();
         const k = this.opts.colors || {};
         const C = {
             light: color(k.light, '#ffc66d'),
@@ -224,30 +227,43 @@ export class StateLayer {
         for (const d of defs) {
             const st = states.get(d.id);
             if (!st) continue;
-            const piece = d.node ? this.index.piece(d.node) : null;
+            // every piece the device drives shows its state (one light for all the lamps of a room)
+            const pieces = nodesOf(d).map(n => this.index.piece(n)).filter(Boolean);
             switch (d.fn) {
                 case FN.light: {
                     const c = st.color ? new Color(...st.color) : C.light.clone();
-                    if (piece) this._glowPiece(piece, st.on ? c : null, st.level);
-                    if (st.on) this._pools(piece, d.room || piece?.room, c, st.level);
+                    for (const piece of pieces) this._glowPiece(piece, st.on ? c : null, st.level);
+                    if (st.on) {
+                        if (pieces.length) for (const piece of pieces) this._pools(piece, d.room || piece.room, c, st.level);
+                        else this._pools(null, d.room, c, st.level);
+                    }
                     break;
                 }
                 case FN.switch:
                 case FN.device:
-                    if (piece) this._glowPiece(piece, st.on ? C.accent : null, 0.6);
+                    for (const piece of pieces) this._glowPiece(piece, st.on ? C.accent : null, 0.6);
                     break;
                 case FN.contact:
-                    if (piece) this._leaves(piece, st.contact, C.accent);
+                    for (const piece of pieces) this._leaves(piece, st.contact, C.accent);
                     break;
                 case FN.lock:
-                    if (piece) this._tintLeaves(piece, st.lock === 'jammed' ? C.error : st.lock === 'unlocked' ? C.warning : null);
+                    for (const piece of pieces) this._tintLeaves(piece, st.lock === 'jammed' ? C.error : st.lock === 'unlocked' ? C.warning : null);
                     break;
                 case FN.blind:
                 case FN.garage:
-                    if (piece) this._pane(piece, st.position, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
+                    for (const piece of pieces) this._pane(piece, st.position, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
                     break;
                 default:
             }
+        }
+        // "pick in the house" (editor): the pieces of the device being edited, in the accent colour
+        for (const id of this.opts.picked || []) {
+            const piece = this.index.piece(id);
+            if (piece) this._glowPiece(piece, C.accent, 1);
+        }
+        for (const id of lastGlow) {
+            const piece = this._glowed.has(id) ? null : this.index.piece(id);
+            if (piece) this._glowPiece(piece, null, 0);
         }
         // the room layer (the floor plan tints the same rooms the same way)
         for (const [id, t] of roomTints(defs, states, this.index, {layer: this.opts.layer, range: this.opts.range})) {
@@ -286,6 +302,7 @@ export class StateLayer {
                 m.material = this.view._roleMaterial(m);
                 continue;
             }
+            this._glowed?.add(piece.id);
             m.userData.baseMaterial = base;
             const key = `glow:${piece.id}:${m.uuid}:${c.getHexString()}:${Math.round(level * 20)}`;
             m.material = this.view._ownMaterial(storey, key, () => {

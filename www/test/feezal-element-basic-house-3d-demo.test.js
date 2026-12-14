@@ -8,7 +8,7 @@ import {unzipSync} from 'fflate';
 import {importSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
 import {demoHouse, demoHomeXml, demoHouseFiles, DEMO_FILE_NAME} from '../packages/@feezal/feezal-element-basic-house-3d/demo/demo-house.js';
 import {readPlan} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/plan.js';
-import {autoBind, serializeBindings, parseBindings, devicesOfRoom} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
+import {autoBind, serializeBindings, parseBindings, devicesOfRoom, nodesOf, setNodes} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
 
 let res;
 beforeAll(async () => {
@@ -62,6 +62,9 @@ describe('the demo house', () => {
     it('a re-import after moving furniture and lamps keeps every binding', async () => {
         const index = readPlan(res.glb).index;
         const {bindings} = autoBind(index, ENTITIES, parseBindings(''), {family: 'glass', tools});
+        // the ceiling light drives both lamps of the living room (one device, several pieces)
+        const ceiling = bindings.devices.find(d => d.discovery === 'living-light');
+        setNodes(ceiling, ['lamp-living', 'lamp-living-floor']);
         const saved = serializeBindings(bindings);
         expect(bindings.devices.find(d => d.discovery === 'floor-light').node).toBe('lamp-living-floor');
         expect(bindings.devices.find(d => d.discovery === 'front').node).toBe('door-front');
@@ -75,9 +78,10 @@ describe('the demo house', () => {
         expect(again.piece('lamp-living-floor').position[0]).not.toBeCloseTo(index.piece('lamp-living-floor').position[0], 1);
         const b = parseBindings(saved);
         for (const d of b.devices) {
-            if (d.node) expect(again.piece(d.node), d.node).toBeTruthy();
+            for (const n of nodesOf(d)) expect(again.piece(n), n).toBeTruthy();
             if (d.room) expect(again.room(d.room), d.room).toBeTruthy();
         }
+        expect(b.devices.find(d => d.discovery === 'living-light').nodes).toEqual(['lamp-living', 'lamp-living-floor']);
         expect(devicesOfRoom(b, again, 'room-living').map(d => d.discovery).sort()).toEqual(devicesOfRoom(b, index, 'room-living').map(d => d.discovery).sort());
     });
 });

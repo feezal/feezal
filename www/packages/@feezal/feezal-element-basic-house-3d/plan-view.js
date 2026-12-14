@@ -7,7 +7,7 @@
 // Rooms and bound pieces are buttons (focusable, Enter/Space act like a tap, Shift+Enter like a long press); the
 // element handles the events (data-room, data-piece, data-storey).
 import {html, svg, nothing} from 'lit';
-import {FN, roomTints} from './bindings.js';
+import {FN, roomTints, nodesOf} from './bindings.js';
 import {storeyBounds} from './runtime/plan.js';
 
 const CM = 100; // the plan is drawn in centimetres: some browsers clamp font sizes below a pixel
@@ -81,6 +81,8 @@ function footprint(p) {
  */
 export function storeyPlan(o) {
     const {plan, storey, defs = [], states = new Map(), interactive = true} = o;
+    // "pick in the house" (editor): every piece can be tapped, the picked ones are marked
+    const picked = o.picked instanceof Set ? o.picked : null;
     const b = storeyBounds(plan, storey);
     if (!b) return html`<div class="plan-empty">This storey has no rooms.</div>`;
     const m = 0.4;
@@ -94,7 +96,7 @@ export function storeyPlan(o) {
     const pieces = levels.flatMap(l => l.pieces).filter(p => p.group !== 'outdoor');
     const tints = roomTints(defs, states, plan.index, {layer: o.layer, range: o.range});
     const byNode = new Map();
-    for (const d of defs) if (d.node) byNode.set(d.node, [...(byNode.get(d.node) || []), d]);
+    for (const d of defs) for (const n of nodesOf(d)) byNode.set(n, [...(byNode.get(n) || []), d]);
     const tab = interactive ? '0' : '-1';
     const roomLabel = r => {
         const t = tints.get(r.id);
@@ -115,7 +117,7 @@ export function storeyPlan(o) {
         const words = ds.map(d => stateText(d.fn, states.get(d.id) || {})).filter(Boolean);
         return `${name}${words.length ? `: ${words.join(', ')}` : ''}`;
     };
-    return html`<svg class="plan-svg" viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${plan.storeys[storey]?.name || 'Storey'}">
+    return html`<svg class="plan-svg ${picked ? 'picking' : ''}" viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${plan.storeys[storey]?.name || 'Storey'}">
         ${rooms.map(r => {
             const t = tints.get(r.id);
             const f = t ? tintFill(t, o.colors) : null;
@@ -129,8 +131,8 @@ export function storeyPlan(o) {
             const {ds, st} = pieceState(p);
             const fp = footprint(p);
             const bound = ds.length > 0;
-            const attrs = bound ? {tab, label: pieceLabel(p, ds)} : null;
-            const cls = ['piece', p.kind, bound ? 'bound' : ''];
+            const attrs = bound || (picked && interactive) ? {tab: picked ? '0' : tab, label: bound ? pieceLabel(p, ds) : p.name || p.kind} : null;
+            const cls = ['piece', p.kind, bound ? 'bound' : '', picked?.has(p.id) ? 'picked' : ''];
             let mark;
             if (p.kind === 'light') {
                 const on = st.light?.on;
@@ -152,7 +154,7 @@ export function storeyPlan(o) {
                     ${closed > 0.01 ? svg`<rect class="blind" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w * closed}" height="${fp.d}"></rect>` : nothing}`;
                 return pieceG(p, cls, fp.transform, mark, attrs);
             }
-            if (!bound) return svg`<rect class="furniture" transform="${fp.transform}" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>`;
+            if (!bound && !attrs) return svg`<rect class="furniture" transform="${fp.transform}" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>`;
             if ((st.switch || st.device)?.on) cls.push('on');
             mark = svg`<rect class="mark" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>`;
             return pieceG(p, cls, fp.transform, mark, attrs);

@@ -182,6 +182,67 @@ describe('the demo house', () => {
     });
 });
 
+describe('one device, several pieces (the living room\'s light on both its lamps)', () => {
+    const ONE = {rooms: {}, devices: [{id: 'living', fn: 'light', nodes: ['lamp-living', 'lamp-living-floor'], room: 'room-living', label: 'Living light',
+        attrs: {'payload-mode': 'separate', subscribe: 'demo/one', publish: 'demo/one/set', 'publish-state': 'demo/one/set', 'payload-on': 'ON', 'payload-off': 'OFF'}}]};
+    const published = topic => conn.published.filter(p => p.topic === topic).map(p => p.payload);
+
+    it.runIf(hasWebgl2)('3D: both lamps glow, a tap on either toggles the one device, the summary counts it once', async () => {
+        await show({bindings: serializeBindings(ONE), start: 'ground'});
+        const layer = () => el._view.stateLayer;
+        await deliver('demo/one', 'ON');
+        for (const id of ['lamp-living', 'lamp-living-floor']) expect(layer().pieceMeshes(id).some(m => m.material.emissive?.getHex()), id).toBe(true);
+        expect(layer().overlays.filter(o => o.name.startsWith('pool')).length).toBe(2);
+        expect($('.summary').textContent.trim()).toMatch(/^1 light on(?! ·)/);
+        el.tap({piece: 'lamp-living-floor', room: 'room-living'});
+        el.tap({piece: 'lamp-living', room: 'room-living'});
+        // the same device both times (it takes its new state at once): off, then on again
+        expect(published('demo/one/set')).toEqual(['OFF', 'ON']);
+        await deliver('demo/one', 'OFF');
+        for (const id of ['lamp-living', 'lamp-living-floor']) expect(layer().pieceMeshes(id).some(m => m.material.emissive?.getHex()), id).toBe(false);
+        el.longPress({piece: 'lamp-living-floor', room: 'room-living'});
+        await el.updateComplete;
+        expect(el._panel).toBeTruthy();
+    });
+
+    it('2D: both lamps light on the plan', async () => {
+        await show({bindings: serializeBindings(ONE), mode: '2d'});
+        el.setState('ground');
+        await el.updateComplete;
+        await deliver('demo/one', 'ON');
+        expect([...el.renderRoot.querySelectorAll('.piece.light.on')].map(p => p.dataset.piece).sort()).toEqual(['lamp-living', 'lamp-living-floor']);
+        expect($('.summary').textContent.trim()).toMatch(/^1 light on(?! ·)/);
+    });
+
+    it.runIf(hasWebgl2)('the match proposes the one light of a room for all its lamps; nothing is bound before it is accepted', async () => {
+        await show({bindings: ''});
+        window.feezal.discovery = {
+            entities: async () => [{component: 'light', discovery_id: 'l/living', name: 'Living light', __area: 'Living room', config: {state_topic: 'h/l', command_topic: 'h/l/set'}}],
+            resolveElementTag: (component, family) => `feezal-element-${family}-${component}`,
+            stamp: (card, e) => (card.setAttribute('subscribe', e.config.state_topic), true),
+            label: e => e.name,
+            knownComponents: () => ['light'],
+        };
+        const insp = document.createElement('feezal-element-basic-house-3d-inspector');
+        insp.addEventListener('feezal-attribute-changed', e => el.setAttribute(e.detail.name, e.detail.value));
+        insp.element = el;
+        document.body.append(insp);
+        try {
+            await insp._autoBind();
+            await insp.updateComplete;
+            const row = insp.renderRoot.querySelector('.proposal sl-checkbox.pick');
+            expect(row.textContent).toContain('Living room ceiling lamp, Floor lamp');
+            expect(el.bindingDefs.devices).toEqual([]);
+            insp.renderRoot.querySelector('.proposal sl-button.accept').click();
+            await insp.updateComplete;
+            expect(el.bindingDefs.devices.map(d => d.nodes)).toEqual([['lamp-living', 'lamp-living-floor']]);
+        } finally {
+            insp.remove();
+            delete window.feezal.discovery;
+        }
+    });
+});
+
 describe('the editor: the way to the demo house', () => {
     let origFetch;
     beforeEach(() => {

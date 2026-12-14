@@ -3,7 +3,7 @@ import {FeezalElement, feezalBaseStyles, html, css, feezalBoolean} from '@feezal
 import {LitElement} from 'lit';
 import {tierShadows, runProbe} from './runtime/tiers.js';
 import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText, parseRange, devicesOfRoom, FN, autoBind, bindEntity,
-    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf} from './bindings.js';
+    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS} from './bindings.js';
 import {readPlan, fetchModel, webgl2Available} from './runtime/plan.js';
 import {planView, stateText} from './plan-view.js';
 
@@ -243,6 +243,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         _state: {state: true},
         _menu: {state: true},
         _cameraEdit: {state: true},
+        _picking: {state: true},
         _panel: {state: true},
         _confirm: {state: true},
         _layer: {state: true},
@@ -306,6 +307,10 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             border: 1px dashed var(--divider-color); border-radius: 6px;
             background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
         }
+        .editing.picking { display: flex; gap: 8px; align-items: center; }
+        .editing .pick-done { font: inherit; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); cursor: pointer; }
+        .plan-svg .piece.picked .mark { stroke: var(--feezal-house-3d-accent-color); stroke-width: 4px; }
+        .plan-svg.picking .piece { cursor: pointer; }
         .editing {
             position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 2;
             font-size: 12px; padding: 4px 8px; border-radius: 6px;
@@ -436,6 +441,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this._state = 'house';
         this._menu = false;
         this._cameraEdit = false;
+        this._picking = null; // "pick in the house": {label, nodes: Set, toggle(pieceId), done()}
         // non-reactive
         this._view = null;
         this._plan = null; // the floor plan, when the house is shown in 2D
@@ -449,12 +455,13 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this._viewColors = {};
         this._stopEditorPointer = e => {
             // "adjust view" in the editor: the drag turns the camera, it must not move the element
-            if (this._cameraEdit) e.stopPropagation();
+            if (this._cameraEdit || this._picking) e.stopPropagation();
         };
         this._onDevice = () => this._applyDevice();
         // the editor ends the interactive mode (Escape, another selection)
         this.addEventListener('feezal-interactive-end', () => {
             if (this._cameraEdit) this.cameraEdit = false;
+            if (this._picking) this.endPick();
         });
     }
 
@@ -521,6 +528,40 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         return this._cameraEdit;
     }
 
+    /**
+     * The editor's "pick in the house" mode for one device: the element goes live on the canvas (the interactive
+     * mode), the device's pieces are marked, and a tap on a piece calls `toggle(pieceId)` (the inspector adds or
+     * removes it and calls `setPicked` with the new list). Escape, another selection or `endPick()` end it; `done()`
+     * is called then. o: {label, nodes: [ids], toggle(pieceId), done()}.
+     */
+    startPick(o) {
+        if (this._picking) this.endPick();
+        this.cameraEdit = false;
+        this._picking = {label: o.label || '', nodes: new Set(o.nodes || []), toggle: o.toggle, done: o.done};
+        this.setAttribute('feezal-interactive', '');
+        this._pushStates();
+    }
+
+    /** The pieces marked while picking. */
+    setPicked(nodes) {
+        if (!this._picking) return;
+        this._picking = {...this._picking, nodes: new Set(nodes || [])};
+        this._pushStates();
+    }
+
+    endPick() {
+        const p = this._picking;
+        if (!p) return;
+        this._picking = null;
+        this.removeAttribute('feezal-interactive');
+        this._pushStates();
+        p.done?.();
+    }
+
+    get picking() {
+        return !!this._picking;
+    }
+
     connectedCallback() {
         super.connectedCallback();
         globalThis.addEventListener?.(DEVICE_EVENT, this._onDevice);
@@ -532,6 +573,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         super.disconnectedCallback();
         globalThis.removeEventListener?.(DEVICE_EVENT, this._onDevice);
         this.cameraEdit = false;
+        this.endPick();
         this._unwireBindings();
         clearTimeout(this._idleTimer);
         this._loadToken++;
@@ -650,6 +692,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const states = new Map(this._live.map(d => [d.id, d.state]));
         this._view.setStates(this._live.map(d => d.def), states, {
             layer: this._currentLayer(), range: parseRange(this.temperatureRange), colors: this._viewColors,
+            picked: this._picking ? [...this._picking.nodes] : null,
         });
     }
 
@@ -664,7 +707,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
 
     /** The live bindings on a piece, or of a room (its own and its pieces'). */
     _devicesAt({piece = null, room = null}) {
-        if (piece) return this._live.filter(d => d.def.node === piece);
+        if (piece) return this._live.filter(d => nodesOf(d.def).includes(piece));
         if (room) {
             const ids = new Set(devicesOfRoom(this.bindingDefs, this._index, room).map(d => d.id));
             return this._live.filter(d => ids.has(d.id));
@@ -804,6 +847,10 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (e.type === 'state') {
             this._state = e.state;
             this.dispatchEvent(new CustomEvent('feezal-house-3d-state', {bubbles: true, composed: true, detail: {state: e.state}}));
+        }
+        if (this._picking && (e.type === 'tap' || e.type === 'longpress')) {
+            if (e.type === 'tap' && e.piece) this._picking.toggle?.(e.piece);
+            return;
         }
         if ((e.type === 'tap' || e.type === 'longpress') && !feezal.isEditor && !this._cameraEdit) {
             if (e.type === 'tap') this.tap(e);
@@ -1011,6 +1058,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (this._confirm) this._confirm = null;
         else if (this._panel) this.closePanel();
         else if (this._menu) this._menu = false;
+        else if (this._picking) this.endPick();
         else return;
         e.stopPropagation();
         e.preventDefault();
@@ -1149,7 +1197,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const size = wrap ? [wrap.clientWidth - 16, wrap.clientHeight - 16] : null;
         return html`<div class="plan-wrap" part="plan" @click="${this._planClick}" @keydown="${this._planKey}"
             @pointerdown="${this._planDown}" @pointerup="${this._planUp}" @pointercancel="${this._planUp}" @pointerleave="${this._planUp}">
-            ${planView({plan: this._plan, state: this._state, defs: this._live.map(d => d.def), states,
+            ${planView({plan: this._plan, state: this._state, defs: this._live.map(d => d.def), states, picked: this._picking?.nodes || null,
                 layer: this._currentLayer(), range: parseRange(this.temperatureRange), colors: this._viewColors, size})}
         </div>`;
     }
@@ -1248,6 +1296,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             ${this._confirmView()}
             ${this._probing ? html`<div class="measuring" role="status">Measuring this device …</div>` : ''}
             ${this._cameraEdit ? html`<div class="editing">Drag to turn, scroll to zoom, right-drag to move, then save the view in the inspector. Esc ends.</div>` : ''}
+            ${this._picking ? html`<div class="editing picking" role="status">Tap the pieces ${this._picking.label ? `"${this._picking.label}"` : 'the device'} drives (${this._picking.nodes.size} marked) · Esc ends
+                <button class="pick-done" @click="${() => this.endPick()}">Done</button></div>` : ''}
             ${this._placeholder()}
         `;
     }
@@ -1293,6 +1343,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         _proposal: {state: true},
         _undo: {state: true},
         _confirmClear: {state: true},
+        _pickingId: {state: true},
     };
 
     static styles = css`
@@ -1316,7 +1367,14 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         .room { border-top: 1px solid var(--feezal-border, #e0e0e0); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
         .room-name { font-weight: 600; }
         .device .fn { font-size: 10px; opacity: 0.6; }
-        .device feezal-search-select { width: 45%; }
+        .device { align-items: flex-start; }
+        .device .name { flex: 0 0 100%; }
+        .pieces { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1; min-width: 0; }
+        .chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px 1px 8px; border-radius: 10px; background: var(--feezal-bg-sub, #f0f0f0); border: 1px solid var(--feezal-border, #ddd); font-size: 11px; }
+        .chip.room-chip { padding-right: 8px; opacity: 0.7; }
+        .chip-x { border: 0; background: none; color: inherit; cursor: pointer; font: inherit; padding: 0 4px; opacity: 0.7; }
+        .chip-x:hover { opacity: 1; }
+        .pieces feezal-search-select.add-piece { width: 110px; }
         .room feezal-search-select, .field feezal-search-select { width: 100%; }
         .proposal { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
         .proposal .room-name { display: flex; gap: 6px; align-items: center; }
@@ -1341,6 +1399,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._proposal = null;
         this._undo = null;
         this._confirmClear = false;
+        this._pickingId = null;
         this._entitiesLoading = false;
         this._demoCredits = '';
         this._onLoad = () => this._tick++;
@@ -1353,6 +1412,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
             old?.removeEventListener('feezal-house-3d-load', this._onLoad);
             old?.removeEventListener('feezal-house-3d-camera-edit', this._onCameraEdit);
             if (old && this._editing) old.cameraEdit = false;
+            if (old && this._pickingId) old.endPick?.();
             this._editing = !!this.element?.cameraEdit;
             this.element?.addEventListener('feezal-house-3d-load', this._onLoad);
             this.element?.addEventListener('feezal-house-3d-camera-edit', this._onCameraEdit);
@@ -1364,6 +1424,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this.element?.removeEventListener('feezal-house-3d-load', this._onLoad);
         this.element?.removeEventListener('feezal-house-3d-camera-edit', this._onCameraEdit);
         if (this.element && this._editing) this.element.cameraEdit = false;
+        if (this.element && this._pickingId) this.element.endPick?.();
     }
 
     _attr(name, dflt = '') {
@@ -1508,6 +1569,55 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._undo = null;
     }
 
+    /**
+     * Add a piece to a device or take it off. A piece follows one device of a function: adding one that another
+     * device of the same function drives is refused with a message. Returns whether it changed.
+     */
+    _togglePiece(deviceId, pieceId) {
+        const b = this.element.bindingDefs;
+        const d = b.devices.find(x => x.id === deviceId);
+        if (!d) return false;
+        const nodes = nodesOf(d);
+        if (nodes.includes(pieceId)) {
+            this._setPieces(deviceId, nodes.filter(n => n !== pieceId));
+            return true;
+        }
+        const owner = pieceOwner(b, pieceId, d.fn, d.id);
+        if (owner) {
+            const name = this.element.houseIndex?.piece(pieceId)?.name || pieceId;
+            this._bindError = `"${name}" already follows "${owner.label || owner.id}" — a piece follows one device of a kind; take it off there first.`;
+            return false;
+        }
+        this._bindError = '';
+        this._setPieces(deviceId, [...nodes, pieceId]);
+        return true;
+    }
+
+    _setPieces(deviceId, nodes) {
+        this._saveBindings(x => {
+            const t = x.devices.find(y => y.id === deviceId);
+            if (t) setNodes(t, nodes);
+        });
+        if (this._pickingId === deviceId) this.element.setPicked(nodes);
+    }
+
+    /** "Pick in the house": the element goes live on the canvas; a tap on a piece adds or removes it. */
+    _pickInHouse(d) {
+        if (this._pickingId === d.id) {
+            this.element.endPick();
+            return;
+        }
+        this._pickingId = d.id;
+        this.element.startPick({
+            label: d.label || d.id,
+            nodes: nodesOf(this.element.bindingDefs.devices.find(x => x.id === d.id) || d),
+            toggle: pieceId => this._togglePiece(d.id, pieceId),
+            done: () => {
+                if (this._pickingId === d.id) this._pickingId = null;
+            },
+        });
+    }
+
     _clearDevices() {
         this._remember();
         this._saveBindings(b => (b.devices = []));
@@ -1535,15 +1645,44 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         if (!e || !tools) return;
         this._saveBindings(b => {
             const index = this.element.houseIndex;
-            const fnTaken = new Set(b.devices.filter(d => d.node).map(d => d.node));
+            const fnTaken = new Set(b.devices.filter(d => d.fn === functionOf(e)).flatMap(d => nodesOf(d)));
             const def = bindEntity(e, {room: roomId, family: this._attr('panel-family') || 'glass', id: nextDeviceId(b)}, tools);
             if (!def) {
                 this._bindError = 'No card family has an element for this device.';
                 return;
             }
-            def.node = proposeNode(index, roomId, def.fn, def.label, fnTaken, def.deviceClass);
+            const node = proposeNode(index, roomId, def.fn, def.label, fnTaken, def.deviceClass);
+            setNodes(def, node ? [node] : []);
             b.devices.push(def);
         });
+    }
+
+    /** The pieces of a device as chips (× takes one off), "+ piece" to add one, and "Pick in the house". */
+    _pieceChips(d, room) {
+        const index = this.element.houseIndex;
+        const nodes = nodesOf(d);
+        const name = id => index.piece(id)?.name || id;
+        const roomName = id => index.room(id)?.name || '';
+        const kinds = NODE_KINDS[d.fn] || [];
+        const fits = new Set(candidateNodes(index, room.id, d.fn).map(p => p.id));
+        const rank = p => (fits.has(p.id) ? 0 : kinds.includes(p.kind) ? 1 : p.room === room.id ? 2 : 3);
+        const groups = ['Fits in this room', `Other ${kinds[0] || 'piece'}s`, 'Elsewhere in this room', 'Other pieces'];
+        const options = index.pieces
+            .filter(p => !nodes.includes(p.id) && p.kind !== 'outdoor')
+            .map(p => ({p, r: rank(p)}))
+            .sort((x, y) => x.r - y.r || String(x.p.name).localeCompare(String(y.p.name)))
+            .map(({p, r}) => ({value: p.id, label: p.name || p.id, detail: [p.kind, roomName(p.room)].filter(Boolean).join(' · '), group: groups[r], keywords: [p.kind]}));
+        const picking = this._pickingId === d.id;
+        return html`<div class="pieces" data-device="${d.id}">
+            ${nodes.length ? nodes.map(n => html`<span class="chip" data-piece="${n}">${name(n)}<button class="chip-x" title="Take ${name(n)} off" aria-label="Take ${name(n)} off"
+                @click="${() => this._togglePiece(d.id, n)}">×</button></span>`) : html`<span class="chip room-chip">the room</span>`}
+            <feezal-search-select class="add-piece" placeholder="+ piece" label="Add a piece to ${d.label || d.id}" .options="${options}" .value="${''}"
+                @feezal-change="${e => {
+                    if (e.detail.value) this._togglePiece(d.id, e.detail.value);
+                    e.target.value = '';
+                }}"></feezal-search-select>
+            <sl-button size="small" class="pick ${picking ? 'on' : ''}" variant="${picking ? 'primary' : 'default'}" @click="${() => this._pickInHouse(d)}">${picking ? 'Done picking' : 'Pick in the house'}</sl-button>
+        </div>`;
     }
 
     _renderDevices() {
@@ -1608,7 +1747,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                         ${area ? html`<sl-checkbox size="small" .checked="${pr.picked.has(`area:${room.id}`)}"
                             @sl-change="${e => this._pickProposal([`area:${room.id}`], e.target.checked)}">area: ${area.area}</sl-checkbox>` : ''}
                         ${devs.map(d => html`<sl-checkbox size="small" class="pick" data-id="${d.id}" .checked="${pr.picked.has(d.id)}"
-                            @sl-change="${e => this._pickProposal([d.id], e.target.checked)}">${d.label || d.id} <span class="fn">${d.fn}${d.node ? ` → ${index.piece(d.node)?.name || d.node}` : ''}</span></sl-checkbox>`)}
+                            @sl-change="${e => this._pickProposal([d.id], e.target.checked)}">${d.label || d.id} <span class="fn">${d.fn}${nodesOf(d).length ? ` → ${nodesOf(d).map(n => index.piece(n)?.name || n).join(', ')}` : ''}</span></sl-checkbox>`)}
                     </div>`;
                 })}
                 <div class="row">
@@ -1618,7 +1757,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                 </div>
             </div>` : ''}
             ${index.rooms.map(room => {
-                const mine = b.devices.filter(d => d.room === room.id || (d.node && (index.piece(d.node)?.room === room.id)));
+                const mine = b.devices.filter(d => (d.room || index.piece(nodesOf(d)[0])?.room) === room.id);
                 const rb = b.rooms[room.id] || {};
                 return html`<div class="room">
                     <div class="room-name">${room.name}</div>
@@ -1635,14 +1774,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                     </div>
                     ${mine.map(d => html`<div class="row device">
                         <span class="name" title="${d.tag || ''}">${d.label || d.id} <span class="fn">${d.fn}</span></span>
-                        <feezal-search-select class="node" placeholder="the room" label="Piece of ${d.label || d.id}"
-                            .options="${[{value: '', label: 'the room'}, ...candidateNodes(index, room.id, d.fn).map(p => ({value: p.id, label: p.name || p.id, detail: p.kind || ''}))]}"
-                            .value="${d.node || ''}"
-                            @feezal-change="${e => this._saveBindings(x => {
-                                const t = x.devices.find(y => y.id === d.id);
-                                t.node = e.detail.value || null;
-                                t.room = room.id;
-                            })}"></feezal-search-select>
+                        ${this._pieceChips(d, room)}
                         <sl-button size="small" title="Remove" @click="${() => this._saveBindings(x => (x.devices = x.devices.filter(y => y.id !== d.id)))}">Remove</sl-button>
                     </div>`)}
                     ${this._entities ? html`<feezal-search-select class="add" placeholder="Add a device by hand …" label="Add a device to ${room.name}"
@@ -1653,7 +1785,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                         }}"></feezal-search-select>` : ''}
                 </div>`;
             })}
-            <div class="hint">Devices can always be added by hand (type to filter by name, id, area or kind). "Match" proposes, for review, each room the discovery area of the same name and the area's devices on the lamps, doors and windows of the room (a lamp to the lamp, a window contact to the window, …), the rest on the room as a whole; only what is left ticked is bound, and "Undo" takes it back. Fix the piece of a device in its row; devices without an area are added by hand. The room panel shows the devices as cards of the chosen family, or the chosen view instead. Bindings use the ids of the plan, so a re-import keeps them.</div>`;
+            <div class="hint">Devices can always be added by hand (type to filter by name, id, area or kind). "Match" proposes, for review, each room the discovery area of the same name and the area's devices on the lamps, doors and windows of the room (a lamp to the lamp, a window contact to the window, …), the rest on the room as a whole; only what is left ticked is bound, and "Undo" takes it back. A device may drive several pieces (one light for all the lamps of a room): add them with "+ piece" (fitting pieces first) or tap them in the house with "Pick in the house" (Esc or Done ends it); × takes one off. The room panel shows the devices as cards of the chosen family, or the chosen view instead. Bindings use the ids of the plan, so a re-import keeps them.</div>`;
     }
 
     _toggleEdit() {

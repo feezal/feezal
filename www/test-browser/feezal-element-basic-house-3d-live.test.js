@@ -374,6 +374,113 @@ describe.runIf(hasWebgl2)('the inspector binds devices', () => {
         delete window.feezal.discovery;
     });
 
+    it('a device drives several pieces: chips, "+ piece", a piece refused that another light drives, pick in the house', async () => {
+        const two = {rooms: {}, devices: [
+            {id: 'lamp', fn: 'light', node: 'lamp-1', room: 'room-living', label: 'Floor lamp', attrs: {subscribe: 'test/lamp', publish: 'test/lamp/set'}},
+            {id: 'other', fn: 'light', room: 'room-living', label: 'Other light', attrs: {subscribe: 'test/other'}},
+        ]};
+        await show({bindings: serializeBindings(two), start: 'ground'});
+        const insp = document.createElement('feezal-element-basic-house-3d-inspector');
+        insp.addEventListener('feezal-attribute-changed', e => el.setAttribute(e.detail.name, e.detail.value));
+        insp.element = el;
+        document.body.append(insp);
+        await insp.updateComplete;
+        const row = id => insp.renderRoot.querySelector(`.pieces[data-device="${id}"]`);
+        const chips = id => [...row(id).querySelectorAll('.chip[data-piece]')].map(c => c.dataset.piece);
+        const nodes = id => el.bindingDefs.devices.find(d => d.id === id).nodes;
+        // the old single node reads as one chip
+        expect(chips('lamp')).toEqual(['lamp-1']);
+        expect(row('other').textContent).toContain('the room');
+        // "+ piece": the fitting pieces first, then the rest; type and Enter
+        const add = row('lamp').querySelector('feezal-search-select.add-piece');
+        expect(add.options[0].group).toBe('Elsewhere in this room'); // the only lamp is taken by this device already
+        const input = add.renderRoot.querySelector('input');
+        input.focus();
+        input.value = 'chair';
+        input.dispatchEvent(new Event('input'));
+        await add.updateComplete;
+        input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+        await insp.updateComplete;
+        expect(nodes('lamp')).toHaveLength(2);
+        expect(nodes('lamp')[0]).toBe('lamp-1');
+        expect(el.bindingDefs.devices.find(d => d.id === 'lamp').nodes[1]).toMatch(/^chair/);
+        // written as a list
+        expect(JSON.parse(el.getAttribute('bindings')).devices[0].nodes).toEqual(nodes('lamp'));
+        // × takes one off
+        row('lamp').querySelector('.chip[data-piece="lamp-1"] .chip-x').click();
+        await insp.updateComplete;
+        expect(chips('lamp')).toEqual([nodes('lamp')[0]]);
+        expect(nodes('lamp')).not.toContain('lamp-1');
+        // the other light takes lamp-1; then the first may not have it back
+        insp._togglePiece('other', 'lamp-1');
+        await insp.updateComplete;
+        expect(nodes('other')).toEqual(['lamp-1']);
+        expect(insp._togglePiece('lamp', 'lamp-1')).toBe(false);
+        await insp.updateComplete;
+        expect(insp.renderRoot.querySelector('.error').textContent).toMatch(/already follows "Other light"/);
+        expect(nodes('lamp')).not.toContain('lamp-1');
+
+        // pick in the house: live on the canvas, the pieces marked, a tap adds or takes off
+        const chair = nodes('lamp')[0];
+        row('lamp').querySelector('sl-button.pick').click();
+        await insp.updateComplete;
+        expect(el.picking).toBe(true);
+        expect(el.hasAttribute('feezal-interactive')).toBe(true);
+        await frame();
+        const glows = id => layer().pieceMeshes(id).some(m => m.material.emissive?.getHex());
+        expect(glows(chair)).toBe(true);
+        expect(el.renderRoot.querySelector('.editing.picking').textContent).toContain('Floor lamp');
+        // a tap on a piece the other light drives is refused; a tap on the chair takes it off
+        el._onViewEvent({type: 'tap', piece: 'lamp-1', room: 'room-living'});
+        el._onViewEvent({type: 'tap', piece: chair, room: 'room-living'});
+        await insp.updateComplete;
+        await frame();
+        expect(nodes('lamp')).toEqual([]);
+        expect(glows(chair)).toBe(false);
+        el._onViewEvent({type: 'tap', piece: 'chair-3', room: 'room-living'});
+        await insp.updateComplete;
+        expect(nodes('lamp')).toEqual(['chair-3']);
+        // nothing was switched while picking
+        expect(published('test/lamp/set')).toEqual([]);
+        // Escape ends it
+        el.renderRoot.querySelector('.stage').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true}));
+        await insp.updateComplete;
+        expect(el.picking).toBe(false);
+        expect(el.hasAttribute('feezal-interactive')).toBe(false);
+        expect(row('lamp').querySelector('sl-button.pick').textContent).toContain('Pick in the house');
+        await frame();
+        expect(glows('chair-3')).toBe(false); // the device is off: the mark is gone
+        insp.remove();
+    });
+
+    it('pick in the house on the floor plan: a click on a piece toggles it, every piece can be clicked', async () => {
+        const one = {rooms: {}, devices: [{id: 'lamp', fn: 'light', node: 'lamp-1', room: 'room-living', label: 'Floor lamp', attrs: {subscribe: 'test/lamp'}}]};
+        el = document.createElement('feezal-element-basic-house-3d');
+        el.style.cssText = 'position:fixed;left:0;top:0;width:480px;height:360px';
+        el.setAttribute('src', houseUrl);
+        el.setAttribute('mode', '2d');
+        el.setAttribute('bindings', serializeBindings(one));
+        document.body.append(el);
+        await until(() => el._status === 'plan', {timeout: 20000});
+        el.setState('ground');
+        await el.updateComplete;
+        let list = ['lamp-1'];
+        el.startPick({label: 'Floor lamp', nodes: list, toggle: id => {
+            list = list.includes(id) ? list.filter(x => x !== id) : [...list, id];
+            el.setPicked(list);
+        }});
+        await el.updateComplete;
+        expect(el.renderRoot.querySelector('[data-piece="lamp-1"]').classList.contains('picked')).toBe(true);
+        // an unbound chair is clickable while picking
+        el.renderRoot.querySelector('[data-piece="chair-3"]').dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true}));
+        await el.updateComplete;
+        expect(list).toEqual(['lamp-1', 'chair-3']);
+        expect(el.renderRoot.querySelector('[data-piece="chair-3"]').classList.contains('picked')).toBe(true);
+        el.endPick();
+        await el.updateComplete;
+        expect(el.renderRoot.querySelector('[data-piece="chair-3"]')).toBeNull();
+    });
+
     it('adds a device by hand without a match: the picker loads the devices, filters, binds only the one picked', async () => {
         const entities = [
             {component: 'light', discovery_id: 'light/lamp', name: 'Lamp', __area: 'Living', config: {state_topic: 'z2m/lamp', command_topic: 'z2m/lamp/set'}},
@@ -417,9 +524,10 @@ describe.runIf(hasWebgl2)('the inspector binds devices', () => {
         const again = insp.renderRoot.querySelector('.room feezal-search-select.add');
         expect(again.options).toHaveLength(62);
         expect(again.value).toBe('');
-        // the device's piece is picked the same way
-        const node = insp.renderRoot.querySelector('.device feezal-search-select.node');
-        expect(node.options[0]).toEqual({value: '', label: 'the room'});
+        // the device's pieces: a switch is never placed by guessing, so it is on the room, with "+ piece" to add one
+        const pieces = insp.renderRoot.querySelector('.device .pieces');
+        expect(pieces.querySelector('.room-chip').textContent).toBe('the room');
+        expect(pieces.querySelector('feezal-search-select.add-piece')).toBeTruthy();
         insp.remove();
         delete window.feezal.discovery;
     });

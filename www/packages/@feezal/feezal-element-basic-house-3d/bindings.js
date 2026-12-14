@@ -10,9 +10,12 @@
 // The `bindings` attribute (JSON):
 //   {
 //     rooms:   {<room id>: {area: 'Living room', view: ''}},       area from the discovery, or typed by hand
-//     devices: [{id, node, room, fn, tag, label, discovery, component, deviceClass, attrs}]
+//     devices: [{id, nodes, room, fn, tag, label, discovery, component, deviceClass, attrs}]
 //   }
-// `node` is the id of a piece (lamp, door, window, furniture) or null for a device of the room as a whole;
+// `nodes` are the ids of the pieces (lamps, doors, windows, furniture) the device drives — one light may drive all
+// the lamps of a room —, none for a device of the room as a whole. Bindings written before 0.5.0 have one `node`;
+// it is read as a list of one and written as `nodes`. A piece follows one device of a function (a door may have a
+// contact and a lock, not two contacts).
 // `room` is the room the device belongs to (the panel and the per-storey summary use it). Ids are the stable ids
 // of the house file, so a re-import after moving furniture keeps every binding.
 import {getMessageProperty, payloadMatch} from '@feezal/feezal-element';
@@ -83,6 +86,31 @@ export const NODE_KINDS = Object.freeze({
     [FN.device]: ['furniture', 'light'],
 });
 
+/**
+ * The pieces a binding drives: `nodes` (since 0.5.0 a device may drive several pieces, e.g. one light for all the
+ * lamps of a room); a binding written before has the single `node`. Always a fresh array.
+ */
+export function nodesOf(def) {
+    if (Array.isArray(def?.nodes)) return [...def.nodes];
+    return def?.node ? [def.node] : [];
+}
+
+/** Set the pieces of a binding (`node` mirrors the first one, for readers of one piece). */
+export function setNodes(def, list) {
+    const nodes = [...new Set((list || []).filter(x => typeof x === 'string' && x))];
+    def.nodes = nodes;
+    def.node = nodes[0] || null;
+    return def;
+}
+
+/**
+ * Another binding of the same function that already drives `pieceId`, or null: a piece is driven by one device of
+ * a function (a lamp by one light; a door may still have its contact and its lock).
+ */
+export function pieceOwner(bindings, pieceId, fn, exceptId = null) {
+    return (bindings?.devices || []).find(d => d.id !== exceptId && d.fn === fn && nodesOf(d).includes(pieceId)) || null;
+}
+
 export function emptyBindings() {
     return {rooms: {}, devices: []};
 }
@@ -117,9 +145,12 @@ export function parseBindings(value) {
             seen.add(id);
             const attrs = {};
             for (const [k, val] of Object.entries(d.attrs)) if (val !== null && val !== undefined) attrs[k] = String(val);
+            const list = Array.isArray(d.nodes) ? d.nodes : typeof d.node === 'string' && d.node ? [d.node] : [];
+            const nodes = [...new Set(list.filter(x => typeof x === 'string' && x))];
             out.devices.push({
                 id, fn, attrs,
-                node: typeof d.node === 'string' && d.node ? d.node : null,
+                nodes,
+                node: nodes[0] || null,
                 room: typeof d.room === 'string' && d.room ? d.room : null,
                 tag: typeof d.tag === 'string' && /^feezal-element-[a-z0-9-]+$/.test(d.tag) ? d.tag : null,
                 label: typeof d.label === 'string' ? d.label : '',
@@ -143,7 +174,10 @@ export function serializeBindings(b) {
     }
     const devices = (b?.devices || []).map(d => {
         const x = {id: d.id, fn: d.fn};
-        for (const k of ['node', 'room', 'tag', 'label', 'discovery', 'component', 'deviceClass']) if (d[k]) x[k] = d[k];
+        // the pieces are written as `nodes`, also for a binding read with the old single `node`
+        const nodes = nodesOf(d);
+        if (nodes.length) x.nodes = nodes;
+        for (const k of ['room', 'tag', 'label', 'discovery', 'component', 'deviceClass']) if (d[k]) x[k] = d[k];
         x.attrs = d.attrs || {};
         return x;
     });
@@ -515,12 +549,13 @@ export class DeviceBinding {
 
 /** The bindings of a room: its own and those of pieces in it. */
 export function devicesOfRoom(bindings, index, roomId) {
-    return bindings.devices.filter(d => d.room === roomId || (d.node && (index?.piece(d.node)?.room === roomId || index?.piece(d.node)?.rooms?.includes(roomId))));
+    return bindings.devices.filter(d => d.room === roomId || nodesOf(d).some(n => index?.piece(n)?.room === roomId || index?.piece(n)?.rooms?.includes(roomId)));
 }
 
 /** The storey of a binding (index of the house's storeys), or null when its room and piece are unknown. */
 export function storeyOf(def, index) {
-    const p = def.node ? index?.piece(def.node) : null;
+    const first = nodesOf(def)[0];
+    const p = first ? index?.piece(first) : null;
     if (p && p.storey !== null && p.storey !== undefined) return p.storey;
     const r = def.room ? index?.room(def.room) : null;
     return r ? r.storey : null;
@@ -575,22 +610,24 @@ export function temperatureFraction(value, range = [18, 24]) {
  */
 export function roomTints(defs, states, index, {layer = 'lights', range = [18, 24]} = {}) {
     const out = new Map();
-    const roomOf = d => d.room || (d.node ? index?.piece(d.node)?.room : null) || null;
+    // a device lights every room it has a piece in (one light for the lamps of two rooms tints both)
+    const roomsOf = d => [...new Set([d.room, ...nodesOf(d).map(n => index?.piece(n)?.room)].filter(Boolean))];
     for (const d of defs) {
         const st = states.get(d.id);
-        const room = roomOf(d);
-        if (!st || !room) continue;
-        if (layer === 'lights' && d.fn === FN.light && st.on) {
-            const t = out.get(room) || {kind: 'light', colors: [], level: 0};
-            t.colors.push(st.color || null);
-            t.level = Math.max(t.level, st.level);
-            out.set(room, t);
+        if (!st) continue;
+        for (const room of roomsOf(d)) {
+            if (layer === 'lights' && d.fn === FN.light && st.on) {
+                const t = out.get(room) || {kind: 'light', colors: [], level: 0};
+                t.colors.push(st.color || null);
+                t.level = Math.max(t.level, st.level);
+                out.set(room, t);
+            }
+            if (layer === 'temperature' && d.fn === FN.temperature) {
+                const f = temperatureFraction(st.value, range);
+                if (f !== null) out.set(room, {kind: 'temperature', fraction: f});
+            }
+            if (layer === 'presence' && d.fn === FN.presence && st.active) out.set(room, {kind: 'presence'});
         }
-        if (layer === 'temperature' && d.fn === FN.temperature) {
-            const f = temperatureFraction(st.value, range);
-            if (f !== null) out.set(room, {kind: 'temperature', fraction: f});
-        }
-        if (layer === 'presence' && d.fn === FN.presence && st.active) out.set(room, {kind: 'presence'});
     }
     return out;
 }
@@ -612,7 +649,8 @@ export const entityArea = e => e?.__area || e?.config?.device?.suggested_area ||
  * One binding for a discovered entity. `tools`: {resolveTag(component, family, deviceClass), stamp(tag, entity) →
  * attrs | null, label(entity)} — in the editor from feezal.discovery. Returns null when no card family can carry it.
  */
-export function bindEntity(entity, {room = null, node = null, family = 'glass', id = 'd1'}, tools) {
+export function bindEntity(entity, {room = null, node = null, nodes = null, family = 'glass', id = 'd1'}, tools) {
+    const list = nodes || (node ? [node] : []);
     const dc = entity?.config?.device_class || '';
     for (const fam of [family, ...FAMILY_FALLBACK.filter(f => f !== family)]) {
         const tag = tools.resolveTag(entity.component, fam, dc);
@@ -620,7 +658,7 @@ export function bindEntity(entity, {room = null, node = null, family = 'glass', 
         const attrs = tools.stamp(tag, entity);
         if (!attrs) continue;
         return {
-            id, fn: functionOf(entity), node, room, tag, attrs,
+            id, fn: functionOf(entity), nodes: list, node: list[0] || null, room, tag, attrs,
             label: tools.label(entity) || '', discovery: entity.discovery_id || '', component: entity.component || '', deviceClass: dc,
         };
     }
@@ -656,7 +694,15 @@ export function autoBind(index, entities, current, {family = 'glass', tools, mat
     }
     const bound = new Set(b.devices.map(d => d.discovery).filter(Boolean));
     const taken = new Map(); // fn → Set of piece ids
-    for (const d of b.devices) if (d.node) (taken.get(d.fn) || taken.set(d.fn, new Set()).get(d.fn)).add(d.node);
+    for (const d of b.devices) for (const n of nodesOf(d)) (taken.get(d.fn) || taken.set(d.fn, new Set()).get(d.fn)).add(n);
+    // a room with several lamps and only one light device: that light drives all of them
+    const lightsOfRoom = new Map();
+    for (const d of b.devices) if (d.fn === FN.light && d.room) lightsOfRoom.set(d.room, (lightsOfRoom.get(d.room) || 0) + 1);
+    for (const e of entities) {
+        if ((e.discovery_id && bound.has(e.discovery_id)) || functionOf(e) !== FN.light) continue;
+        const room = roomOfArea.get(foldName(entityArea(e)));
+        if (room) lightsOfRoom.set(room, (lightsOfRoom.get(room) || 0) + 1);
+    }
     for (const e of entities) {
         if (e.discovery_id && bound.has(e.discovery_id)) continue;
         const area = entityArea(e);
@@ -672,13 +718,15 @@ export function autoBind(index, entities, current, {family = 'glass', tools, mat
         const fn = functionOf(e);
         const set = taken.get(fn) || taken.set(fn, new Set()).get(fn);
         const label = tools.label(e);
-        const node = proposeNode(index, room, fn, label, set, e.config?.device_class || '');
-        const def = bindEntity(e, {room, node, family, id: nextDeviceId(b)}, tools);
+        const lamps = fn === FN.light && lightsOfRoom.get(room) === 1 ? candidateNodes(index, room, fn).filter(p => !set.has(p.id)) : [];
+        const node = lamps.length > 1 ? null : proposeNode(index, room, fn, label, set, e.config?.device_class || '');
+        const nodes = lamps.length > 1 ? lamps.map(p => p.id) : node ? [node] : [];
+        const def = bindEntity(e, {room, nodes, family, id: nextDeviceId(b)}, tools);
         if (!def) {
             report.failed++;
             continue;
         }
-        if (node) set.add(node);
+        for (const n of nodes) set.add(n);
         b.devices.push(def);
         if (e.discovery_id) bound.add(e.discovery_id);
         report.added++;

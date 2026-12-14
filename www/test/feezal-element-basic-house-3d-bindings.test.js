@@ -3,7 +3,7 @@ import {describe, it, expect, beforeEach} from 'vitest';
 import {
     FN, functionOf, parseBindings, serializeBindings, foldName, matchArea, nameScore, buildIndex, candidateNodes,
     proposeNode, DeviceBinding, summarize, summaryText, temperatureFraction, parseRange, autoBind, bindEntity,
-    devicesOfRoom, storeyOf,
+    devicesOfRoom, storeyOf, nodesOf, setNodes, pieceOwner, roomTints,
 } from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
 import {solarPosition, sunDirection, daylight, compassPlace} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/sun.js';
 import {tierShadows} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/tiers.js';
@@ -68,6 +68,80 @@ describe('functions and the attribute', () => {
         expect(b.devices[0].attrs).toEqual({subscribe: 't', n: '5'});
         expect(parseBindings(serializeBindings(b))).toEqual(b);
         expect(serializeBindings({rooms: {}, devices: []})).toBe('');
+    });
+});
+
+describe('one device, several pieces', () => {
+    it('reads the old single node as a list and writes the list', () => {
+        const old = parseBindings(JSON.stringify({devices: [{id: 'd1', fn: 'light', node: 'lamp-1', attrs: {}}]}));
+        expect(old.devices[0]).toMatchObject({nodes: ['lamp-1'], node: 'lamp-1'});
+        const written = JSON.parse(serializeBindings(old));
+        expect(written.devices[0].nodes).toEqual(['lamp-1']);
+        expect(written.devices[0]).not.toHaveProperty('node');
+        const two = parseBindings(JSON.stringify({devices: [{id: 'd1', fn: 'light', nodes: ['lamp-1', 'lamp-2', 'lamp-1', 7, ''], node: 'x', attrs: {}}]}));
+        expect(two.devices[0]).toMatchObject({nodes: ['lamp-1', 'lamp-2'], node: 'lamp-1'});
+        expect(parseBindings(serializeBindings(two))).toEqual(two);
+        // no pieces: nothing written
+        const none = parseBindings(JSON.stringify({devices: [{id: 'd1', fn: 'light', attrs: {}}]}));
+        expect(none.devices[0]).toMatchObject({nodes: [], node: null});
+        expect(JSON.parse(serializeBindings(none)).devices[0]).not.toHaveProperty('nodes');
+    });
+
+    it('nodesOf and setNodes keep the list and the first piece in step', () => {
+        expect(nodesOf({node: 'a'})).toEqual(['a']);
+        expect(nodesOf({nodes: ['a', 'b'], node: 'zzz'})).toEqual(['a', 'b']);
+        expect(nodesOf({})).toEqual([]);
+        const d = setNodes({node: 'a'}, ['b', 'c', 'b']);
+        expect(d).toMatchObject({nodes: ['b', 'c'], node: 'b'});
+        expect(setNodes(d, [])).toMatchObject({nodes: [], node: null});
+    });
+
+    it('a piece follows one device of a function (a door may still have its contact and its lock)', () => {
+        const b = {devices: [
+            {id: 'd1', fn: 'light', nodes: ['lamp-1', 'lamp-2']},
+            {id: 'd2', fn: 'contact', nodes: ['door-1']},
+        ]};
+        expect(pieceOwner(b, 'lamp-2', 'light')?.id).toBe('d1');
+        expect(pieceOwner(b, 'lamp-2', 'light', 'd1')).toBeNull();
+        expect(pieceOwner(b, 'door-1', 'lock')).toBeNull();
+    });
+
+    it('rooms, storeys and room tints see every piece of a device', () => {
+        const idx = house();
+        const b = parseBindings(JSON.stringify({devices: [{id: 'd1', fn: 'light', nodes: ['lamp-2', 'lamp-1'], attrs: {}}]}));
+        expect(devicesOfRoom(b, idx, 'r-living').map(d => d.id)).toEqual(['d1']);
+        expect(devicesOfRoom(b, idx, 'r-kitchen').map(d => d.id)).toEqual(['d1']);
+        expect(storeyOf(b.devices[0], idx)).toBe(0);
+        const tints = roomTints(b.devices, new Map([['d1', {on: true, level: 1}]]), idx);
+        expect([...tints.keys()].sort()).toEqual(['r-kitchen', 'r-living']); // every room it has a lamp in
+    });
+
+    it('matching: a room with several lamps and one light proposes that light for all of them', () => {
+        const sq = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+        const idx = buildIndex([{id: 'g', storey: 0, rooms: [
+            {id: 'r-hobby', name: 'Hobbyraum', polygon: sq(0, 0, 5, 4), centre: [2.5, 0, 2], floorElevation: 0},
+            {id: 'r-bath', name: 'Bad', polygon: sq(5, 0, 8, 4), centre: [6.5, 0, 2], floorElevation: 0},
+        ], pieces: [
+            {id: 'l1', kind: 'light', name: 'Lampe 1', room: 'r-hobby', position: [1, 2.3, 1], size: [0.3, 0.1, 0.3]},
+            {id: 'l2', kind: 'light', name: 'Lampe 2', room: 'r-hobby', position: [3, 2.3, 1], size: [0.3, 0.1, 0.3]},
+            {id: 'l3', kind: 'light', name: 'Spiegel', room: 'r-bath', position: [6, 2.3, 1], size: [0.3, 0.1, 0.3]},
+            {id: 'l4', kind: 'light', name: 'Decke', room: 'r-bath', position: [7, 2.3, 1], size: [0.3, 0.1, 0.3]},
+        ]}]);
+        const entities = [
+            entity('light', 'Licht Hobbyraum', 'Hobbyraum'),
+            entity('light', 'Spiegel', 'Bad'),
+            entity('light', 'Decke Bad', 'Bad'),
+        ];
+        const {bindings} = autoBind(idx, entities, {rooms: {}, devices: []}, {tools});
+        const by = name => bindings.devices.find(d => d.label === name);
+        expect(by('Licht Hobbyraum').nodes).toEqual(['l1', 'l2']);
+        // two lights in the bathroom: one lamp each, as before
+        expect(by('Spiegel').nodes).toEqual(['l3']);
+        expect(by('Decke Bad').nodes).toEqual(['l4']);
+        // a light already bound in the room counts: a second one gets one lamp, not all
+        const pre = parseBindings(JSON.stringify({rooms: {'r-hobby': {area: 'Hobbyraum'}}, devices: [{id: 'd9', fn: 'light', room: 'r-hobby', nodes: ['l1'], attrs: {}}]}));
+        const again = autoBind(idx, [entity('light', 'Licht Hobbyraum', 'Hobbyraum')], pre, {tools});
+        expect(again.bindings.devices.find(d => d.label === 'Licht Hobbyraum').nodes).toEqual(['l2']);
     });
 });
 

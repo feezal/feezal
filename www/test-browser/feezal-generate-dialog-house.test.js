@@ -148,8 +148,8 @@ describe('Generate — 3D house', () => {
         expect(b.rooms['room-living'].area).toBe('Living');
         expect(b.rooms['room-terrace'].area).toBe('Sleeping room');
         const by = id => b.devices.find(d => d.discovery === id);
-        expect(by('lamp')).toMatchObject({fn: 'light', node: 'lamp-1', room: 'room-living', tag: 'feezal-element-glass-light'});
-        expect(by('door')).toMatchObject({fn: 'contact', node: 'door-front', room: 'room-living'});
+        expect(by('lamp')).toMatchObject({fn: 'light', nodes: ['lamp-1'], room: 'room-living', tag: 'feezal-element-glass-light'});
+        expect(by('door')).toMatchObject({fn: 'contact', nodes: ['door-front'], room: 'room-living'});
         expect(by('fan')).toMatchObject({fn: 'switch', room: 'room-terrace'});
         expect(by('radio').fn).toBe('switch');
         expect(by('nowhere')).toBeUndefined();
