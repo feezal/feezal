@@ -459,6 +459,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this._unwireBindings();
         clearTimeout(this._idleTimer);
         this._loadToken++;
+        clearTimeout(this._restoreTimer);
         this._view?.dispose();
         this._view = null;
         this._loadedSrc = null;
@@ -648,9 +649,11 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             this._loadedSrc = src;
             this._storeys = info.storeys;
             this._index = info.index;
-            this._panel = null;
+            const resume = this._resumeState;
+            this._resumeState = null;
+            if (!resume) this._panel = null; // a rebuild after a lost context keeps the open panel
             this._view.setCameras(parseCameras(this.cameras));
-            this._view.setState((this.start || 'house').trim(), {animate: false});
+            this._view.setState(resume || (this.start || 'house').trim(), {animate: false});
             this._state = this._view.state;
             this._status = 'ready';
             this._pushStates();
@@ -664,6 +667,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     }
 
     _onViewEvent(e) {
+        if (e.type === 'contextlost') this._contextLost();
+        if (e.type === 'contextrestored') this._rebuild();
         if (e.type === 'state') {
             this._state = e.state;
             this.dispatchEvent(new CustomEvent('feezal-house-3d-state', {bubbles: true, composed: true, detail: {state: e.state}}));
@@ -673,6 +678,31 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             else this.longPress(e);
         }
         if (e.type === 'tap' || e.type === 'longpress' || e.type === 'interaction' || e.type === 'state') this._armIdle();
+    }
+
+    /**
+     * The view lost its WebGL context: say so, and build it again when the context comes back — or, should it not
+     * come back within restoreTimeout, on a new canvas (where WebGL 2 is gone for good that ends in the fallback).
+     */
+    _contextLost() {
+        if (this._status !== 'ready') return;
+        this._status = 'lost';
+        this._menu = false;
+        clearTimeout(this._restoreTimer);
+        this._restoreTimer = setTimeout(() => this._rebuild(), FeezalElementBasicHouse3d.restoreTimeout);
+    }
+
+    /** Throw the view away and build it again from the cached model, in the state it showed, with the live states. */
+    _rebuild() {
+        clearTimeout(this._restoreTimer);
+        if (!this._view || !this.isConnected) return;
+        this._resumeState = this._state;
+        this._loadToken++;
+        this._view.dispose();
+        this._view = null;
+        this._loadedSrc = null;
+        this.rebuilds = (this.rebuilds || 0) + 1;
+        this._ensureView();
     }
 
     /**
@@ -944,6 +974,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                 return html`<div class="placeholder">3D house: import a Sweet Home 3D file or choose a GLB in the inspector.</div>`;
             case 'loading':
                 return html`<div class="placeholder">Loading the model …</div>`;
+            case 'lost':
+                return html`<div class="placeholder" role="status">The 3D view is being restored …</div>`;
             case 'nowebgl':
                 return html`<div class="placeholder">This browser cannot show 3D (WebGL 2 is missing).</div>`;
             case 'error':
@@ -1001,6 +1033,8 @@ function stateText(d) {
 
 /** Run the tier probe on a device's first start (tests switch it off to keep their frame counts). */
 FeezalElementBasicHouse3d.autoProbe = true;
+/** How long a house waits for a lost WebGL context to come back before it builds the view on a new canvas (ms). */
+FeezalElementBasicHouse3d.restoreTimeout = 4000;
 
 customElements.define('feezal-element-basic-house-3d', FeezalElementBasicHouse3d);
 

@@ -105,6 +105,8 @@ export class HouseView {
             old.domElement.removeEventListener('pointerup', this._onUp);
             old.domElement.removeEventListener('pointermove', this._onMove);
             old.domElement.removeEventListener('pointercancel', this._onCancel);
+            old.domElement.removeEventListener('webglcontextlost', this._onLost);
+            old.domElement.removeEventListener('webglcontextrestored', this._onRestored);
             old.domElement.remove();
             old.dispose();
         }
@@ -121,7 +123,21 @@ export class HouseView {
         c.addEventListener('pointerup', this._onUp = e => this._pointerUp(e));
         c.addEventListener('pointermove', this._onMove = e => this._pointerMove(e));
         c.addEventListener('pointercancel', this._onCancel = () => this._cancelPress());
-        c.addEventListener('webglcontextlost', e => e.preventDefault());
+        // A lost context (the GPU was reset, the browser reclaimed it): stop drawing and tell the element, which
+        // builds the view again when the context comes back (or gives up waiting and builds it on a new canvas).
+        this.contextLost = false;
+        c.addEventListener('webglcontextlost', this._onLost = e => {
+            e.preventDefault(); // allows the browser to restore it
+            this.contextLost = true;
+            if (this._raf) cancelAnimationFrame(this._raf);
+            this._raf = 0;
+            this._cancelPress();
+            this.onState({type: 'contextlost'});
+        });
+        c.addEventListener('webglcontextrestored', this._onRestored = () => {
+            this.contextLost = false;
+            this.onState({type: 'contextrestored'});
+        });
         this._applyOrbit();
         this._applyShadows();
         this.resize();
@@ -153,6 +169,7 @@ export class HouseView {
 
     requestRender() {
         if (this._disposed || this._raf) return;
+        if (this.contextLost) return;
         if (this._probing || !this._visible || document.visibilityState === 'hidden') {
             this._pending = true;
             return;
@@ -850,10 +867,13 @@ export class HouseView {
         c.removeEventListener('pointerup', this._onUp);
         c.removeEventListener('pointermove', this._onMove);
         c.removeEventListener('pointercancel', this._onCancel);
+        c.removeEventListener('webglcontextlost', this._onLost);
+        c.removeEventListener('webglcontextrestored', this._onRestored);
         this._cancelPress();
+        clearTimeout(this._sunTimer);
         c.remove();
         this.renderer.dispose();
-        // give the context back at once: browsers allow only a handful per page
-        this.renderer.forceContextLoss();
+        // give the context back at once: browsers allow only a handful per page (a lost one is gone already)
+        if (!this.contextLost) this.renderer.forceContextLoss();
     }
 }

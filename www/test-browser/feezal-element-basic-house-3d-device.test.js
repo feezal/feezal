@@ -8,6 +8,7 @@ import {describe, it, expect, beforeAll, beforeEach, afterEach} from 'vitest';
 import '@feezal/feezal-element-basic-house-3d';
 import {deviceProbe} from '@feezal/feezal-element-basic-house-3d';
 import {importSh3d} from '@feezal/feezal-element-basic-house-3d/import/import.js';
+import {serializeBindings} from '@feezal/feezal-element-basic-house-3d/bindings.js';
 import {syntheticHome} from '../test/fixtures/house-3d/homes.js';
 import {setupFeezal, until} from './helpers.js';
 
@@ -28,9 +29,15 @@ beforeAll(async () => {
     houseUrl = URL.createObjectURL(new Blob([res.glb], {type: 'model/gltf-binary'}));
 });
 
+const LAMP = serializeBindings({rooms: {}, devices: [
+    {id: 'lamp', fn: 'light', node: 'lamp-1', room: 'room-living', label: 'Floor lamp',
+        attrs: {subscribe: 'test/lamp', publish: 'test/lamp/set', 'payload-on': 'ON', 'payload-off': 'OFF'}},
+]});
+
 let els = [];
+let conn;
 beforeEach(() => {
-    setupFeezal();
+    conn = setupFeezal().connection;
     for (const k of KEYS) localStorage.removeItem(k);
     House.autoProbe = true;
 });
@@ -54,6 +61,7 @@ async function show(attrs = {}, {left = 0} = {}) {
 }
 
 const shadow = el => el.renderRoot;
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 const stored = k => localStorage.getItem(k);
 
 /** Replace a view's measurement by a table of frame rates per configuration; counts the calls. */
@@ -190,5 +198,77 @@ describe.runIf(hasWebgl2)('the tier probe', () => {
         expect(stored('feezal-house-3d-quality')).toBe('medium');
         expect(a._view.opts.quality).toBe('medium');
         expect(b._view.opts.quality).toBe('medium');
+    });
+});
+
+describe.runIf(hasWebgl2)('a lost WebGL context', () => {
+    beforeEach(() => {
+        localStorage.setItem('feezal-house-3d-quality', 'low');
+    });
+    afterEach(() => {
+        House.restoreTimeout = 4000;
+    });
+
+    it('says so while it is lost, then builds the view again with its storey, states and panel', async () => {
+        const el = await show({bindings: LAMP});
+        conn.deliver('test/lamp', 'ON');
+        await frame();
+        expect(el._view.stateLayer.overlays.some(o => o.name === 'pool')).toBe(true);
+        el.setState('ground', {animate: false});
+        el.openPanel({room: 'room-living'});
+        await el.updateComplete;
+        const old = el._view;
+        const ext = old.renderer.getContext().getExtension('WEBGL_lose_context');
+        ext.loseContext();
+        await until(() => el._status === 'lost', {timeout: 3000});
+        await el.updateComplete;
+        expect(shadow(el).textContent).toContain('The 3D view is being restored');
+        expect(old.contextLost).toBe(true);
+        const frames = old.frames;
+        old.requestRender();
+        await frame();
+        expect(old.frames).toBe(frames); // nothing is drawn on a lost context
+        ext.restoreContext();
+        await until(() => el._status === 'ready' && el._view && el._view !== old, {timeout: 10000});
+        await el.updateComplete;
+        // the old view is gone without a trace, the new one shows what the old one showed
+        expect(old._disposed).toBe(true);
+        expect(old.renderer.domElement.isConnected).toBe(false);
+        expect(shadow(el).querySelectorAll('.stage canvas').length).toBe(1);
+        expect(el.state).toBe('ground');
+        expect(el._view.state).toBe('ground');
+        expect(el._panel?.room).toBe('room-living');
+        await frame();
+        expect(el._view.stateLayer.overlays.some(o => o.name === 'pool')).toBe(true);
+        expect(el._view.frames).toBeGreaterThan(0);
+        expect(el.rebuilds).toBe(1);
+        // and it keeps following the device
+        conn.deliver('test/lamp', 'OFF');
+        await frame();
+        expect(el._view.stateLayer.overlays.some(o => o.name === 'pool')).toBe(false);
+    });
+
+    it('builds the view on a new canvas when the context does not come back', async () => {
+        House.restoreTimeout = 100;
+        const el = await show();
+        const old = el._view;
+        old.renderer.getContext().getExtension('WEBGL_lose_context').loseContext();
+        await until(() => el._status === 'lost', {timeout: 3000});
+        await until(() => el._status === 'ready' && el._view !== old, {timeout: 10000});
+        expect(old._disposed).toBe(true);
+        expect(el._view.renderer.getContext().isContextLost()).toBe(false);
+        expect(shadow(el).querySelectorAll('.stage canvas').length).toBe(1);
+    });
+
+    it('a house removed while its context is lost leaves nothing behind', async () => {
+        const el = await show();
+        const old = el._view;
+        old.renderer.getContext().getExtension('WEBGL_lose_context').loseContext();
+        await until(() => el._status === 'lost', {timeout: 3000});
+        el.remove();
+        els = [];
+        expect(old._disposed).toBe(true);
+        await new Promise(r => setTimeout(r, 50));
+        expect(el._view).toBeNull();
     });
 });
