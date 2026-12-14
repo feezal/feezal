@@ -112,6 +112,30 @@ describe.runIf(hasWebgl2)('bindings drive the house', () => {
         expect(lamp.every(m => !m.material.emissive || m.material.emissive.getHex() === 0)).toBe(true);
     });
 
+    it('a switch on a lamp lights it like a light, read from a JSON state; a lamp two devices drive glows when either is on', async () => {
+        const relay = {id: 'relay', fn: 'switch', nodes: ['lamp-1'], room: 'room-living', label: 'Relay',
+            attrs: {subscribe: 'test/relay', publish: 'test/relay/set', 'payload-on': 'true', 'payload-off': 'false'}};
+        await show({bindings: serializeBindings({...BINDINGS, devices: [...BINDINGS.devices, relay]})});
+        const lit = () => layer().pieceMeshes('lamp-1').some(m => m.material.emissive && m.material.emissive.getHex() !== 0);
+        await deliver('test/lamp', 'OFF');
+        await deliver('test/relay', {val: true, ts: 1}); // the connection hands JSON over parsed
+        expect(el.devices.find(d => d.id === 'relay').state.on).toBe(true);
+        expect(lit()).toBe(true);
+        expect(overlays('pool').length).toBe(1);
+        expect(overlays('tint:room-living').length).toBe(1);
+        expect(el.renderRoot.querySelector('.summary').textContent).toContain('1 light on');
+        // the bulb behind it on as well, then the relay off: still lit by the light
+        await deliver('test/lamp', 'ON');
+        await deliver('test/relay', {val: false, ts: 2});
+        expect(lit()).toBe(true);
+        await deliver('test/lamp', 'OFF');
+        expect(lit()).toBe(false);
+        expect(overlays('pool').length).toBe(0);
+        // a tap on the lamp toggles the light first (the piece's light), as before
+        el.tap({piece: 'lamp-1', room: 'room-living'});
+        expect(published('test/lamp/set')).toEqual(['ON']);
+    });
+
     it('a door opens and a window tilts about their hinges', async () => {
         await show();
         const leaf = layer()._leafNodes(layer().index.piece('door-front'))[0];

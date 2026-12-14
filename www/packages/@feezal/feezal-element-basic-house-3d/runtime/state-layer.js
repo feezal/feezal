@@ -11,7 +11,7 @@ import {
     AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, ShapeUtils, DoubleSide, Quaternion, Vector3,
 } from 'three';
 import {KIND} from '../format.js';
-import {buildIndex, pointInPolygon, roomTints, FN, nodesOf} from '../bindings.js';
+import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
 const LEAF_MS = 450; // a door or window turning to its new state
@@ -250,12 +250,17 @@ export class StateLayer {
         };
         this.C = C;
         const view = this.view;
-        for (const d of defs) {
-            const st = states.get(d.id);
+        // a lamp two devices drive (a relay and the bulb behind it) glows when either is on: the ones that are on last
+        const order = [...defs].sort((x, y) => Number(!!states.get(x.id)?.on) - Number(!!states.get(y.id)?.on));
+        for (const d of order) {
+            let st = states.get(d.id);
             if (!st) continue;
             // every piece the device drives shows its state (one light for all the lamps of a room)
             const pieces = nodesOf(d).map(n => this.index.piece(n)).filter(Boolean);
-            switch (d.fn) {
+            // a switch on lamps is a light here
+            const fn = isLight(d, this.index) ? FN.light : d.fn;
+            if (fn !== d.fn) st = lightState(d, st);
+            switch (fn) {
                 case FN.light: {
                     const c = st.color ? new Color(...st.color) : C.light.clone();
                     for (const piece of pieces) this._glowPiece(piece, st.on ? c : null, st.level);

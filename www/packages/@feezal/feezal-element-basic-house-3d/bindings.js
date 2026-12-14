@@ -333,7 +333,11 @@ export class BindingHost {
     }
 
     getProperty(msg, prop) {
-        return getMessageProperty(msg, prop);
+        const v = getMessageProperty(msg, prop);
+        // hm2mqtt's {"val": …, "ts": …} where a binding has no message-property (stamped from an entity whose template
+        // was not understood): the controllers read the value, not the object
+        if (prop === 'payload' && !this.hasAttribute('message-property') && v && typeof v === 'object' && !Array.isArray(v) && 'val' in v) return v.val;
+        return v;
     }
 
     addController(c) {
@@ -442,8 +446,7 @@ export class DeviceBinding {
         const topic = h.getAttribute('subscribe');
         if (!topic) return;
         h.addSubscription(topic, msg => {
-            const v = h.getProperty(msg, h.getAttribute('message-property') || 'payload');
-            this.value = payloadMatch(v, h.getAttribute('payload-on') ?? 'ON');
+            this.value = payloadMatch(this._read(msg), h.getAttribute('payload-on') ?? 'ON');
             h.requestUpdate();
         });
     }
@@ -453,11 +456,27 @@ export class DeviceBinding {
         const topic = h.getAttribute('subscribe');
         if (!topic) return;
         h.addSubscription(topic, msg => {
-            const v = num(h.getProperty(msg, h.getAttribute('message-property') || 'payload'));
+            const v = num(this._read(msg));
             if (v === null) return;
             this.value = v;
             h.requestUpdate();
         });
+    }
+
+    /**
+     * The value of a message for a plain switch or number: at `message-property` when set; without one, a JSON
+     * object's `val`, `state` or `value` (hm2mqtt publishes {"val": true, "ts": …}; bindings stamped from an entity
+     * whose template was not understood carry no message-property), else the payload.
+     */
+    _read(msg) {
+        const h = this.host;
+        const prop = h.getAttribute('message-property');
+        if (prop) return h.getProperty(msg, prop);
+        const v = h.getProperty(msg, 'payload');
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+            for (const k of ['val', 'state', 'value']) if (k in v) return v[k];
+        }
+        return v;
     }
 
     /** The state the view draws. */
@@ -565,14 +584,31 @@ export function storeyOf(def, index) {
  * The summary of the house or one storey: lamps and devices on, doors and windows open, locks open, rooms with
  * presence. `live`: DeviceBinding[]; `storey`: a storey index or null for the whole house.
  */
+/**
+ * Is a device a light to the house? A light is; so is a switch or a plain device that drives lamps (a relay behind
+ * spots): its lamps glow and light their room, and it counts as a light in the summary.
+ */
+export function isLight(def, index) {
+    if (def.fn === FN.light) return true;
+    if (def.fn !== FN.switch && def.fn !== FN.device) return false;
+    return nodesOf(def).some(n => index?.piece(n)?.kind === 'light');
+}
+
+/** The state of a light-like device as a light's: {on, level, color}. */
+export function lightState(def, st) {
+    if (def.fn === FN.light) return st;
+    return {on: !!st?.on, level: st?.on ? 1 : 0, color: null};
+}
+
 export function summarize(live, index, storey = null) {
     const inScope = d => storey === null || storeyOf(d.def, index) === storey;
     const s = {lights: 0, devices: 0, open: 0, tilted: 0, unlocked: 0, presence: 0, off: []};
     for (const d of live) {
         if (!inScope(d)) continue;
         const st = d.state;
-        if (d.fn === FN.light && st.on) s.lights++;
-        if (d.fn === FN.switch && st.on) s.devices++;
+        const light = isLight(d.def, index);
+        if (light && st.on) s.lights++;
+        if (!light && d.fn === FN.switch && st.on) s.devices++;
         if (d.fn === FN.contact && st.contact === 'open') s.open++;
         if (d.fn === FN.contact && st.contact === 'tilted') s.tilted++;
         if (d.fn === FN.lock && st.lock && st.lock !== 'locked') s.unlocked++;
@@ -616,10 +652,11 @@ export function roomTints(defs, states, index, {layer = 'lights', range = [18, 2
         const st = states.get(d.id);
         if (!st) continue;
         for (const room of roomsOf(d)) {
-            if (layer === 'lights' && d.fn === FN.light && st.on) {
+            if (layer === 'lights' && isLight(d, index) && st.on) {
+                const ls = lightState(d, st);
                 const t = out.get(room) || {kind: 'light', colors: [], level: 0};
-                t.colors.push(st.color || null);
-                t.level = Math.max(t.level, st.level);
+                t.colors.push(ls.color || null);
+                t.level = Math.max(t.level, ls.level);
                 out.set(room, t);
             }
             if (layer === 'temperature' && d.fn === FN.temperature) {

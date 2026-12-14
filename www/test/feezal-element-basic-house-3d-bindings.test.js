@@ -3,7 +3,7 @@ import {describe, it, expect, beforeEach} from 'vitest';
 import {
     FN, functionOf, parseBindings, serializeBindings, foldName, matchArea, nameScore, buildIndex, candidateNodes,
     proposeNode, DeviceBinding, summarize, summaryText, temperatureFraction, parseRange, autoBind, bindEntity,
-    devicesOfRoom, storeyOf, nodesOf, setNodes, pieceOwner, roomTints,
+    devicesOfRoom, storeyOf, nodesOf, setNodes, pieceOwner, roomTints, isLight, lightState,
 } from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
 import {solarPosition, sunDirection, daylight, compassPlace} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/sun.js';
 import {tierShadows} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/tiers.js';
@@ -321,6 +321,43 @@ describe('live state', () => {
         expect(summarize([a, b, c], idx, 1).lights).toBe(1);
         expect(storeyOf(c.def, idx)).toBe(1);
         expect(devicesOfRoom({devices: [a.def, b.def, c.def]}, idx, 'r-living').map(d => d.id)).toEqual(['a', 'b']);
+    });
+
+    it('a switch reads a JSON state without message-property (hm2mqtt {"val": …}) and with one', () => {
+        const s = live({id: 's', fn: 'switch', attrs: {subscribe: 's', publish: 's/set', 'payload-on': 'true', 'payload-off': 'false'}});
+        conn.deliver('s', {val: true, ts: 1});
+        expect(s.isOn).toBe(true);
+        conn.deliver('s', {val: false, ts: 2});
+        expect(s.isOn).toBe(false);
+        conn.deliver('s', {state: true});
+        expect(s.isOn).toBe(true);
+        conn.deliver('s', 'false');
+        expect(s.isOn).toBe(false);
+        const m = live({id: 'm', fn: 'switch', attrs: {subscribe: 'm', 'message-property': 'payload.on', 'payload-on': 'ON'}});
+        conn.deliver('m', {on: 'ON', val: false});
+        expect(m.isOn).toBe(true);
+        const t = live({id: 't', fn: 'temperature', component: 'sensor', attrs: {subscribe: 't'}});
+        conn.deliver('t', {val: 20.5});
+        expect(t.state).toEqual({value: 20.5});
+        // the controllers too: a contact from hm2mqtt without message-property
+        const c = live({id: 'c', fn: 'contact', attrs: {subscribe: 'c', 'payload-open': 'true'}});
+        conn.deliver('c', {val: true, ts: 3});
+        expect(c.state).toEqual({contact: 'open'});
+    });
+
+    it('a switch on lamps is a light: it counts as one, lights its rooms; a switch on furniture stays a device', () => {
+        const idx = house();
+        const relay = live({id: 'r', fn: 'switch', nodes: ['lamp-1', 'lamp-2'], attrs: {subscribe: 'r', publish: 'r/set', 'payload-on': 'true'}});
+        const plug = live({id: 'p', fn: 'switch', room: 'r-bed', attrs: {subscribe: 'p', publish: 'p/set', 'payload-on': 'ON'}});
+        expect(isLight(relay.def, idx)).toBe(true);
+        expect(isLight(plug.def, idx)).toBe(false);
+        conn.deliver('r', {val: true});
+        conn.deliver('p', 'ON');
+        expect(summaryText(summarize([relay, plug], idx))).toEqual(['1 light on', '1 device on']);
+        const tints = roomTints([relay.def, plug.def], new Map([['r', relay.state], ['p', plug.state]]), idx);
+        expect([...tints.keys()].sort()).toEqual(['r-kitchen', 'r-living']);
+        expect(tints.get('r-living')).toMatchObject({kind: 'light', level: 1});
+        expect(lightState(relay.def, relay.state)).toEqual({on: true, level: 1, color: null});
     });
 
     it('scales temperatures', () => {

@@ -143,6 +143,25 @@ describe('the floor plan instead of 3D', () => {
 });
 
 describe('the devices on the plan', () => {
+    it('a switch on a lamp lights it like a light; the lamp is on when either device is', async () => {
+        BINDINGS.devices.push({id: 'relay', fn: 'switch', nodes: ['lamp-1'], room: 'room-living', label: 'Relay', attrs: {subscribe: 'test/relay', publish: 'test/relay/set', 'payload-on': 'true'}});
+        try {
+            await show({mode: '2d'});
+            await openGround();
+            await deliver('test/lamp', 'OFF');
+            await deliver('test/relay', {val: true});
+            expect($('.piece.light.on[data-piece="lamp-1"] .glow')).toBeTruthy();
+            expect($('.room[data-room="room-living"] .tint')).toBeTruthy();
+            await deliver('test/relay', {val: false});
+            expect($('.piece.light.on')).toBeNull();
+            await deliver('test/lamp', 'ON');
+            expect($('.piece.light.on[data-piece="lamp-1"]')).toBeTruthy();
+        } finally {
+            BINDINGS.devices.pop();
+        }
+    });
+
+
     it('draws the states in the 3D vocabulary', async () => {
         await show({mode: '2d'});
         await openGround();

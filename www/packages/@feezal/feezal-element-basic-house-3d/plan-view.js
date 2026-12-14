@@ -7,7 +7,7 @@
 // Rooms and bound pieces are buttons (focusable, Enter/Space act like a tap, Shift+Enter like a long press); the
 // element handles the events (data-room, data-piece, data-storey).
 import {html, svg, nothing} from 'lit';
-import {FN, roomTints, nodesOf} from './bindings.js';
+import {FN, roomTints, nodesOf, isLight, lightState} from './bindings.js';
 import {storeyBounds} from './runtime/plan.js';
 
 const CM = 100; // the plan is drawn in centimetres: some browsers clamp font sizes below a pixel
@@ -108,7 +108,13 @@ export function storeyPlan(o) {
         const out = {};
         for (const d of ds) {
             const st = states.get(d.id);
-            if (st) out[d.fn] = st;
+            if (!st) continue;
+            // a switch on lamps lights them like a light; a lamp two devices drive is on when either is
+            if (isLight(d, plan.index)) {
+                if (!out.light?.on) out.light = lightState(d, st);
+            } else {
+                out[d.fn] = st;
+            }
         }
         return {ds, st: out};
     };
