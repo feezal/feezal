@@ -313,6 +313,20 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             border: 1px solid var(--feezal-house-3d-accent-color);
         }
         .probe { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+        button:focus-visible { outline: 2px solid var(--feezal-house-3d-accent-color); outline-offset: 1px; }
+        .rooms {
+            position: absolute; left: 8px; bottom: 8px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px;
+            max-width: calc(100% - 64px); padding: 4px; border-radius: 8px;
+            background: color-mix(in srgb, var(--card-background-color) 92%, transparent); border: 1px solid var(--divider-color);
+        }
+        .rooms.above-bar { bottom: 52px; }
+        /* reachable by Tab, seen only while the keyboard is in it */
+        .rooms:not(:focus-within) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; border: 0; }
+        .rooms .title { width: 100%; font-size: 11px; color: var(--secondary-text-color); padding: 0 2px; }
+        .rooms button {
+            font: inherit; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 6px;
+            color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color);
+        }
         .plan-wrap { position: absolute; inset: 0; }
         .plan { position: absolute; inset: 0; box-sizing: border-box; padding: 8px; display: flex; gap: 8px; }
         .plan.one > svg { width: 100%; height: 100%; }
@@ -533,6 +547,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     firstUpdated() {
         // inside the shadow root, so the editor's canvas listeners on the host never see an "adjust view" drag
         for (const t of ['pointerdown', 'mousedown', 'touchstart']) this.renderRoot.addEventListener(t, this._stopEditorPointer);
+        this.renderRoot.addEventListener('keydown', e => this._onKey(e));
         // after this update has finished: _ensureView sets reactive state
         queueMicrotask(() => this._ensureView());
     }
@@ -552,6 +567,10 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         }
         if (this._panel) this._fillPanel();
         if (this._status === 'plan') this._planInsets();
+        if (this._focusNext) {
+            this.renderRoot.querySelector(this._focusNext)?.focus();
+            this._focusNext = null;
+        }
         // a new start view (the inspector's dropdown) is shown at once
         if (changed.has('start') && changed.get('start') !== undefined && this._shown) this.setState((this.start || 'house').trim());
         if (changed.has('layer') || changed.has('temperatureRange')) this._queueStates();
@@ -855,6 +874,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     askFirst(d) {
         const {question, action} = d.confirmText();
         this._confirm = {question, action, run: () => d.toggle()};
+        this._focusNext = '.confirm .actions button';
     }
 
     /** Open the side panel of a room, or the details of a piece ({room} | {piece}). */
@@ -863,12 +883,18 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const p = piece ? idx?.piece(piece) : null;
         const r = room ? idx?.room(room) : null;
         const title = p ? (this._devicesAt({piece})[0]?.def.label || p.name || 'Device') : r?.name || room || 'Room';
+        // the focus goes into the panel, and back where it came from when the panel closes
+        if (!this._panel) this._panelReturn = this.renderRoot.activeElement || null;
         this._panel = {room: r ? r.id : room, piece, title};
+        this._focusNext = '.panel header button';
         this.dispatchEvent(new CustomEvent('feezal-house-3d-panel', {bubbles: true, composed: true, detail: {room: this._panel.room, piece}}));
     }
 
     closePanel() {
         this._panel = null;
+        const back = this._panelReturn;
+        this._panelReturn = null;
+        if (back?.isConnected) this.updateComplete.then(() => back.focus());
     }
 
     /** "All off" for the house view or the storey shown: asks first, then switches off every lamp and device that is on. */
@@ -878,6 +904,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (!s.off.length) return;
         const what = `${s.off.length} ${s.off.length === 1 ? 'light or device' : 'lights and devices'}`;
         this._confirm = {question: `Switch off ${what} in ${scope.name}?`, action: 'Switch off', run: () => s.off.forEach(d => d.off())};
+        this._focusNext = '.confirm .actions button';
     }
 
     _summaryScope() {
@@ -956,6 +983,37 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             <button part="storey" aria-pressed="${this._state === 'house'}" @click="${() => this._pick('house')}">House</button>
             ${list.map(s => html`<button part="storey" aria-pressed="${this._state === s.id}" @click="${() => this._pick(s.id)}">${s.name}</button>`)}
         </nav>`;
+    }
+
+    /**
+     * The rooms of the storey shown, as buttons for the keyboard (the 3D view has no focusable rooms): hidden until
+     * Tab reaches them; the focused room is marked in the house, Enter opens its panel.
+     */
+    _rooms() {
+        if (this._status !== 'ready' || !this._index) return '';
+        const si = this._storeys.findIndex(s => s.id === this._state);
+        const storey = si >= 0 ? si : this._storeys.length === 1 ? 0 : -1;
+        if (storey < 0) return ''; // the house: its storeys are in the bar
+        const rooms = this._index.rooms.filter(r => r.storey === storey);
+        if (!rooms.length) return '';
+        const name = this._storeys[storey]?.name || '';
+        return html`<nav class="rooms ${this.storeyBar === 'bottom' ? 'above-bar' : ''}" aria-label="Rooms ${name}">
+            <div class="title">Rooms — Enter opens the panel</div>
+            ${rooms.map(r => html`<button class="room-btn" data-room="${r.id}"
+                @focus="${() => this._view?.highlightRoom(r.id)}" @blur="${() => this._view?.highlightRoom(null)}"
+                @click="${() => this.openPanel({room: r.id})}">${r.name}</button>`)}
+        </nav>`;
+    }
+
+    /** Escape closes what is open: the question, the panel, the settings menu (in that order). */
+    _onKey(e) {
+        if (e.key !== 'Escape') return;
+        if (this._confirm) this._confirm = null;
+        else if (this._panel) this.closePanel();
+        else if (this._menu) this._menu = false;
+        else return;
+        e.stopPropagation();
+        e.preventDefault();
     }
 
     _settings() {
@@ -1183,6 +1241,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             ${this._status === 'plan' && this._plan ? this._planView() : ''}
             <span class="probe" aria-hidden="true"></span>
             ${this._bar()}
+            ${this._rooms()}
             ${this._summary()}
             ${this._settings()}
             ${this._panelView()}

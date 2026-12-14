@@ -116,9 +116,12 @@ describe.runIf(hasWebgl2)('bindings drive the house', () => {
         const rest = leaf.quaternion.clone();
         await deliver('test/door', 'OPEN');
         expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(Math.PI / 2, 2);
+        // the first state is shown as it is; a change turns the leaf (animated)
         await deliver('test/door', 'TILTED');
+        await until(() => !layer().animating, {timeout: 3000});
         expect(leaf.quaternion.angleTo(rest)).toBeCloseTo((12 * Math.PI) / 180, 2);
         await deliver('test/door', 'CLOSED');
+        await until(() => !layer().animating, {timeout: 3000});
         expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(0, 4);
     });
 

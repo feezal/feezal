@@ -1,6 +1,6 @@
 {
     "name": "@feezal/feezal-element-basic-house-3d",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "description": "A house in 3D: a Sweet Home 3D plan imported in the editor, or any GLB model; whole house and storey views with an animated swing between them, rendering on demand",
     "main": "feezal-element-basic-house-3d.js",
     "author": {

@@ -272,3 +272,118 @@ describe.runIf(hasWebgl2)('a lost WebGL context', () => {
         expect(el._view).toBeNull();
     });
 });
+
+describe.runIf(hasWebgl2)('keyboard and reduced motion', () => {
+    const DOOR = serializeBindings({rooms: {}, devices: [
+        {id: 'door', fn: 'contact', node: 'door-front', room: 'room-living', label: 'Front door contact', attrs: {subscribe: 'test/door', 'payload-open': 'OPEN'}},
+        {id: 'lock', fn: 'lock', node: 'door-front', room: 'room-living', label: 'Front door', attrs: {subscribe: 'test/lock', publish: 'test/lock/set'}},
+    ]});
+    let restoreMq;
+    beforeEach(() => {
+        localStorage.setItem('feezal-house-3d-quality', 'low');
+    });
+    afterEach(() => {
+        restoreMq?.();
+        restoreMq = null;
+    });
+    /** Pretend the user asks for reduced motion. */
+    function reduceMotion() {
+        const orig = window.matchMedia;
+        window.matchMedia = q => (q.includes('prefers-reduced-motion') ? {matches: true, media: q, addEventListener() {}, removeEventListener() {}} : orig.call(window, q));
+        restoreMq = () => (window.matchMedia = orig);
+    }
+    const focusOverlays = el => el._view.stateLayer.overlays.filter(o => o.name.startsWith('focus:')).map(o => o.name);
+
+    it('the rooms of the storey shown are buttons: focus marks the room, Enter opens the panel, Escape returns', async () => {
+        const el = await show({bindings: DOOR});
+        // the house view has none: its storeys are in the bar
+        expect(shadow(el).querySelector('.rooms')).toBeNull();
+        el.setState('ground', {animate: false});
+        await el.updateComplete;
+        const nav = shadow(el).querySelector('.rooms');
+        const buttons = [...nav.querySelectorAll('button')];
+        expect(buttons.map(b => b.textContent)).toEqual(['Living', 'Terrace']);
+        // hidden from the eye until the keyboard gets there
+        expect(nav.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+        buttons[0].focus();
+        expect(nav.getBoundingClientRect().width).toBeGreaterThan(20);
+        expect(focusOverlays(el)).toEqual(['focus:room-living']);
+        // the mark survives a state change of the devices
+        conn.deliver('test/door', 'OPEN');
+        await frame();
+        expect(focusOverlays(el)).toEqual(['focus:room-living']);
+        buttons[0].click();
+        await el.updateComplete;
+        expect(shadow(el).querySelector('.panel h2').textContent).toBe('Living');
+        expect(shadow(el).activeElement).toBe(shadow(el).querySelector('.panel header button'));
+        shadow(el).activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true}));
+        await el.updateComplete;
+        await el.updateComplete;
+        expect(el._panel).toBeNull();
+        expect(shadow(el).activeElement?.textContent).toBe('Living');
+        buttons[1].focus();
+        expect(focusOverlays(el)).toEqual(['focus:room-terrace']);
+        buttons[1].blur();
+        expect(focusOverlays(el)).toEqual([]);
+    });
+
+    it('a question takes the focus on Cancel; Escape cancels it', async () => {
+        const el = await show({bindings: DOOR});
+        el.setState('ground', {animate: false});
+        el.tap({storey: 'ground', piece: 'door-front', room: 'room-living'});
+        await el.updateComplete;
+        expect(shadow(el).activeElement?.textContent).toBe('Cancel');
+        shadow(el).activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true}));
+        await el.updateComplete;
+        expect(el._confirm).toBeNull();
+        expect(conn.published.filter(p => p.topic === 'test/lock/set')).toEqual([]);
+    });
+
+    it('a door turns to a new state over a few frames; its first state is shown as it is', async () => {
+        const el = await show({bindings: DOOR});
+        const layer = el._view.stateLayer;
+        const leaf = layer._leafNodes(layer.index.piece('door-front'))[0];
+        const rest = leaf.quaternion.clone();
+        conn.deliver('test/door', 'OPEN');
+        await frame();
+        expect(layer.animating).toBe(false);
+        expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(Math.PI / 2, 2);
+        conn.deliver('test/door', 'CLOSED');
+        await frame();
+        expect(layer.animating).toBe(true);
+        const midway = leaf.quaternion.angleTo(rest);
+        expect(midway).toBeGreaterThan(0.01);
+        const frames = el._view.frames;
+        await until(() => !layer.animating, {timeout: 3000});
+        expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(0, 4);
+        expect(el._view.frames).toBeGreaterThan(frames + 3);
+        // and then it is still again
+        const still = el._view.frames;
+        await frame();
+        await frame();
+        expect(el._view.frames).toBe(still);
+    });
+
+    it('reduced motion: the storey swing is a cut, the door jumps, auto-rotate stays still', async () => {
+        reduceMotion();
+        const el = await show({bindings: DOOR, 'auto-rotate': 'true'});
+        expect(el._view.controls?.autoRotate ?? false).toBe(false);
+        el.setState('ground');
+        expect(el._view.anim).toBeNull();
+        expect(el._view.state).toBe('ground');
+        const layer = el._view.stateLayer;
+        const leaf = layer._leafNodes(layer.index.piece('door-front'))[0];
+        const rest = leaf.quaternion.clone();
+        conn.deliver('test/door', 'OPEN');
+        await frame();
+        conn.deliver('test/door', 'CLOSED');
+        await frame();
+        expect(layer.animating).toBe(false);
+        expect(leaf.quaternion.angleTo(rest)).toBeCloseTo(0, 4);
+        // a still house draws nothing
+        const still = el._view.frames;
+        await frame();
+        await frame();
+        expect(el._view.frames).toBe(still);
+    });
+});

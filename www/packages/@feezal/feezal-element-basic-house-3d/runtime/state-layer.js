@@ -14,6 +14,10 @@ import {KIND} from '../format.js';
 import {buildIndex, pointInPolygon, roomTints, FN} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
+const LEAF_MS = 450; // a door or window turning to its new state
+
+/** Does the user ask for reduced motion? Then leaves jump instead of turning. */
+const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** Raw copy of vertices [first, first + count) of an attribute (plain or interleaved), keeping its type. */
 function sliceAttribute(attr, first, count) {
@@ -128,6 +132,8 @@ export class StateLayer {
         this._spot = null;
         this._defs = [];
         this._states = new Map();
+        this._moving = new Set(); // leaves turning to their new state
+        this.highlightId = null; // the room with the keyboard focus
         this.opts = {layer: 'lights', range: [18, 24], colors: {}};
     }
 
@@ -256,6 +262,7 @@ export class StateLayer {
                 this._roomTint(id, C.accent, 0.3);
             }
         }
+        if (this.highlightId) this._highlight();
         view._applyStoreys(1, null, view.state);
         view.requestRender();
     }
@@ -349,17 +356,84 @@ export class StateLayer {
         const axis = new Vector3(Math.cos(a), 0, Math.sin(a)).normalize();
         for (const leaf of this._leafNodes(piece)) {
             leaf.userData.restQuaternion ||= leaf.quaternion.clone();
-            leaf.quaternion.copy(leaf.userData.restQuaternion);
+            const goal = leaf.userData.restQuaternion.clone();
             const sash = sashes.find(s => s.index === leaf.userData.index);
             if (state === 'open' && leaf.userData.type === 'hinge') {
                 const end = Number.isFinite(sash?.endAngle) ? sash.endAngle : -Math.PI / 2;
                 const start = Number.isFinite(sash?.startAngle) ? sash.startAngle : 0;
-                leaf.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -(end - start)));
+                goal.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -(end - start)));
             } else if (state === 'tilted' && leaf.userData.type === 'hinge' && leaf.userData.index === 1) {
-                leaf.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, TILT * (piece.inside || 1)));
+                goal.premultiply(new Quaternion().setFromAxisAngle(axis, TILT * (piece.inside || 1)));
             }
+            this._turn(leaf, goal);
         }
         this._tintLeaves(piece, state === 'open' || state === 'tilted' ? accent : null);
+    }
+
+    /**
+     * Turn a leaf to `goal`: animated, unless it is the leaf's first state (a house that loads shows its doors as
+     * they are), the user asks for reduced motion, or it is there already.
+     */
+    _turn(leaf, goal) {
+        const ud = leaf.userData;
+        const target = ud.leafAnim ? ud.leafAnim.to : leaf.quaternion;
+        if (target.angleTo(goal) < 1e-4) return;
+        if (!ud.leafSeen || reducedMotion()) {
+            ud.leafSeen = true;
+            ud.leafAnim = null;
+            this._moving.delete(leaf);
+            leaf.quaternion.copy(goal);
+            return;
+        }
+        ud.leafAnim = {from: leaf.quaternion.clone(), to: goal, t0: performance.now()};
+        this._moving.add(leaf);
+        this.view.requestRender();
+    }
+
+    /** Is a door or window still turning? */
+    get animating() {
+        return this._moving.size > 0;
+    }
+
+    /** One frame of the turning leaves; returns whether more frames are needed. */
+    step(now) {
+        for (const leaf of this._moving) {
+            const a = leaf.userData.leafAnim;
+            const t = Math.min(1, Math.max(0, (now - a.t0) / LEAF_MS));
+            const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+            leaf.quaternion.slerpQuaternions(a.from, a.to, e);
+            if (t >= 1) {
+                leaf.userData.leafAnim = null;
+                this._moving.delete(leaf);
+            }
+        }
+        return this._moving.size > 0;
+    }
+
+    // ---------- the keyboard focus ----------
+
+    /** Mark a room (the one the keyboard focus is on), or none. */
+    setHighlight(roomId) {
+        this.highlightId = roomId || null;
+        for (const o of this._overlays.filter(x => x.object.name.startsWith('focus:'))) {
+            o.object.removeFromParent();
+            o.object.geometry?.dispose();
+            o.object.material?.dispose();
+        }
+        this._overlays = this._overlays.filter(x => !x.object.name.startsWith('focus:'));
+        if (this.highlightId) this._highlight();
+        this.view._applyStoreys(1, null, this.view.state);
+        this.view.requestRender();
+    }
+
+    _highlight() {
+        const room = this.index.room(this.highlightId);
+        if (!room || room.polygon.length < 3) return;
+        const c = color(this.opts.colors?.accent, '#03a9f4');
+        const mesh = new Mesh(roomGeometry(room), new MeshBasicMaterial({color: c, transparent: true, opacity: 0.45, depthWrite: false, depthTest: false, side: DoubleSide}));
+        mesh.name = `focus:${room.id}`;
+        this._overlay(mesh, room.level, 0.45);
+        mesh.renderOrder = 3;
     }
 
     _tintLeaves(piece, c) {

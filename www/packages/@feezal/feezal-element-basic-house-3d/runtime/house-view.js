@@ -132,6 +132,10 @@ export class HouseView {
             if (document.visibilityState === 'visible') this.requestRender();
         };
         document.addEventListener('visibilitychange', this._onVis);
+        // the user turns reduced motion on or off: auto-rotate follows
+        this._motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+        this._onMotion = () => this._applyOrbit();
+        this._motion?.addEventListener?.('change', this._onMotion);
     }
 
     resize() {
@@ -159,8 +163,9 @@ export class HouseView {
         if (this._disposed) return;
         let more = false;
         if (this.anim) more = this._stepAnim(now) || more;
+        if (this.stateLayer?.animating) more = this.stateLayer.step(now) || more;
         if (this.controls) {
-            if (this.opts.autoRotate && !this.anim) more = true;
+            if (this.controls.autoRotate && !this.anim) more = true;
             if (this.controls.update()) more = true;
         }
         // a static shadow map: drawn again only when the sun or the storeys moved, not with every camera move
@@ -354,7 +359,9 @@ export class HouseView {
 
     _applyOrbit() {
         const fine = globalThis.matchMedia?.('(pointer: fine)').matches;
-        const on = this.opts.cameraEdit || this.opts.orbit === 'on' || (this.opts.orbit === 'mouse' && fine) || this.opts.autoRotate;
+        // reduced motion: no turning by itself
+        const rotate = !!this.opts.autoRotate && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const on = this.opts.cameraEdit || this.opts.orbit === 'on' || (this.opts.orbit === 'mouse' && fine) || rotate;
         if (on && !this.controls) {
             this.controls = new OrbitControls(this.camera, this.renderer.domElement);
             this.controls.enableDamping = true;
@@ -372,7 +379,7 @@ export class HouseView {
         if (this.controls) {
             // auto-rotate without free orbit: turning, but no dragging
             this.controls.enableRotate = this.controls.enableZoom = this.controls.enablePan = !!(this.opts.cameraEdit || this.opts.orbit === 'on' || (this.opts.orbit === 'mouse' && fine));
-            this.controls.autoRotate = !!this.opts.autoRotate;
+            this.controls.autoRotate = rotate;
             this.controls.autoRotateSpeed = 1;
         }
         this.requestRender();
@@ -783,6 +790,11 @@ export class HouseView {
         this.onState({type: 'tap', ...hit});
     }
 
+    /** Mark the room the keyboard focus is on (null: none). */
+    highlightRoom(id) {
+        this.stateLayer?.setHighlight(id);
+    }
+
     /** Show the live states of the bound devices (see StateLayer.apply). */
     setStates(defs, states, o) {
         this.stateLayer?.apply(defs, states, o);
@@ -836,6 +848,7 @@ export class HouseView {
         this._ro?.disconnect();
         this._io?.disconnect();
         document.removeEventListener('visibilitychange', this._onVis);
+        this._motion?.removeEventListener?.('change', this._onMotion);
         this.controls?.dispose();
         this._clearModel();
         const c = this.renderer.domElement;
