@@ -96,8 +96,9 @@ describe('placeholders', () => {
 
     it('says so when the model cannot be loaded', async () => {
         await show({src: '/assets/nowhere/missing.glb'});
-        expect(el._status).toBe(hasWebgl2 ? 'error' : 'nowebgl');
-        expect(text()).toMatch(hasWebgl2 ? /could not be shown/ : /WebGL 2 is missing/);
+        // Without WebGL 2 the element still fetches the model for its floor plan, so a missing file is an error there too.
+        expect(el._status).toBe('error');
+        expect(text()).toMatch(/could not be shown/);
     });
 });
 
