@@ -27,6 +27,28 @@ export function valueTemplateLeaf(raw) {
     return m ? (m[1] || m[2]) : '';
 }
 
+// The path of a HA/z2m `value_template` that only reads a value out of the JSON payload, as a feezal
+// message-property: "{{ value_json.val }}" → "payload.val", "{{ value_json.a.b }}" and
+// "{{ value_json['a']['b'] }}" → "payload.a.b", also with a trailing filter that keeps the value's meaning
+// ("{{ value_json.val | lower }}", "| string", "| int", "| float", "| round(1)", "| tojson", "| trim").
+// A conditional that only turns a truthy value into the on-word — hm2mqtt's switches and binary sensors:
+// "{{ 'ON' if value_json.val else 'OFF' }}" → "payload.val" — when its first word is `on` (the entity's state_on,
+// default "ON"): the elements read the boolean itself and match true against their payload-on.
+// Returns '' for anything else (inverted conditionals, arithmetic, other variables): the attribute keeps its
+// default.
+export function valueTemplatePath(raw, {on = 'ON'} = {}) {
+    const PATH = /\.(\w+)|\[\s*["'](\w+)["']\s*\]/g;
+    const cond = /^\s*\{\{\s*(['"])([^'"]*)\1\s+if\s+value_json((?:\.\w+|\[\s*["']\w+["']\s*\])+)\s+else\s+(['"])[^'"]*\4\s*\}\}\s*$/.exec(String(raw ?? ''));
+    if (cond) {
+        if (String(cond[2]).toLowerCase() !== String(on).toLowerCase()) return '';
+        return 'payload.' + [...cond[3].matchAll(PATH)].map(k => k[1] || k[2]).join('.');
+    }
+    const m = /^\s*\{\{\s*value_json((?:\.\w+|\[\s*["']\w+["']\s*\])+)\s*((?:\|\s*(?:lower|upper|string|int|float|tojson|trim|bool|round(?:\(\s*\d*\s*\))?)\s*)*)\}\}\s*$/.exec(String(raw ?? ''));
+    if (!m) return '';
+    const keys = [...m[1].matchAll(PATH)].map(k => k[1] || k[2]);
+    return keys.length ? 'payload.' + keys.join('.') : '';
+}
+
 // U56: derive the per-attribute discriminator for a z2m/HA discovery entity,
 // first hit wins (returns '' for single-attribute entities → label unchanged):
 //   1. value_template leaf ({{ value_json.temperature }} → "temperature")
@@ -185,9 +207,10 @@ export function stampDiscovery(el, entity, variant = null) {
                 // Convert a HA value_template like "{{ value_json.state }}" to
                 // a feezal message-property path like "payload.state".
                 // E124: z2m also emits the bracket form ({{ value_json["x"] }}).
-                const leaf = valueTemplateLeaf(raw);
-                if (!leaf) continue; // complex/unsupported template — leave attribute at default
-                value = 'payload.' + leaf;
+                // Nested paths and value-keeping filters too (valueTemplatePath).
+                const path = valueTemplatePath(raw, {on: cfg.state_on ?? 'ON'});
+                if (!path) continue; // complex/unsupported template — leave attribute at default
+                value = path;
             } else if (spec.transform === 'mdiIcon') {
                 // E161: the discovered `icon` is a Material *Design Icons* name
                 // (mdi:lightbulb); feezal renders Material *Symbols*. Map via the

@@ -2,6 +2,7 @@ import {describe, it, expect, beforeAll} from 'vitest';
 
 import {
     valueTemplateLeaf,
+    valueTemplatePath,
     friendlyName,
     stampDiscovery,
     resolveElementTag,
@@ -133,6 +134,32 @@ describe('stampDiscovery — label normalization (U62)', () => {
     });
 });
 
+describe('valueTemplatePath', () => {
+    it('reads a value out of the JSON payload', () => {
+        expect(valueTemplatePath('{{ value_json.val }}')).toBe('payload.val');
+        expect(valueTemplatePath('{{value_json.a.b}}')).toBe('payload.a.b');
+        expect(valueTemplatePath("{{ value_json['a']['b'] }}")).toBe('payload.a.b');
+        expect(valueTemplatePath('{{ value_json["state"] }}')).toBe('payload.state');
+        expect(valueTemplatePath('{{ value_json.val | lower }}')).toBe('payload.val');
+        expect(valueTemplatePath('{{ value_json.temperature | round(1) }}')).toBe('payload.temperature');
+        expect(valueTemplatePath('{{ value_json.val | string | lower }}')).toBe('payload.val');
+    });
+    it('reads the value behind a conditional that turns it into the on-word (hm2mqtt)', () => {
+        expect(valueTemplatePath("{{ 'ON' if value_json.val else 'OFF' }}")).toBe('payload.val');
+        expect(valueTemplatePath("{{ 'open' if value_json.a.b else 'closed' }}", {on: 'open'})).toBe('payload.a.b');
+        // inverted: the value means the opposite — not a path
+        expect(valueTemplatePath("{{ 'OFF' if value_json.val else 'ON' }}")).toBe('');
+    });
+    it('leaves templates that compute something alone', () => {
+        expect(valueTemplatePath("{{ 'online' if (value | int(0)) >= 2 else 'offline' }}")).toBe('');
+        expect(valueTemplatePath('{{ value_json.val * 10 }}')).toBe('');
+        expect(valueTemplatePath('{{ value }}')).toBe('');
+        expect(valueTemplatePath('{{ value_json.val | default(0) }}')).toBe('');
+        expect(valueTemplatePath('')).toBe('');
+        expect(valueTemplatePath(undefined)).toBe('');
+    });
+});
+
 describe('valueTemplateLeaf', () => {
     it('parses dot form', () => expect(valueTemplateLeaf('{{ value_json.temperature }}')).toBe('temperature'));
     it('parses bracket form', () => expect(valueTemplateLeaf('{{ value_json["state"] }}')).toBe('state'));
@@ -160,7 +187,10 @@ describe('stampDiscovery', () => {
 
     it('converts value_template to a payload path, skipping unsupported ones', () => {
         expect(stamp({value_template: '{{ value_json.state }}'}).el.getAttribute('message-property')).toBe('payload.state');
-        expect(stamp({value_template: '{{ value_json.a.b }}'}).el.hasAttribute('message-property')).toBe(false);
+        expect(stamp({value_template: '{{ value_json.a.b }}'}).el.getAttribute('message-property')).toBe('payload.a.b');
+        expect(stamp({value_template: '{{ value_json.val | lower }}'}).el.getAttribute('message-property')).toBe('payload.val');
+        expect(stamp({value_template: "{{ 'ON' if value_json.val else 'OFF' }}"}).el.getAttribute('message-property')).toBe('payload.val');
+        expect(stamp({value_template: "{{ 'OFF' if value_json.val else 'ON' }}"}).el.hasAttribute('message-property')).toBe(false);
     });
 
     it('maps colour modes to a single centre control', () => {
