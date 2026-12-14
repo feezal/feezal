@@ -180,6 +180,20 @@ describe('Generate — 3D house', () => {
         expect(house.hasAttribute('bindings')).toBe(false);
     }, 30000);
 
+    it('"Use the demo house" imports the house that ships with the element', async () => {
+        mockServer();
+        const dlg = await openHouseStage();
+        const btn = dlg.renderRoot.querySelector('.house-demo');
+        expect(btn.textContent).toContain('Use the demo house');
+        await dlg._houseDemo();
+        await dlg.updateComplete;
+        expect(dlg._house.phase).toBe('review');
+        expect(dlg._house.report.counts).toMatchObject({rooms: 11, doors: 9, windows: 13, lights: 11});
+        expect(posted).toHaveLength(1);
+        expect(posted[0].url).toMatch(/path=house-3d%2Fdemo-house-[a-z0-9]+\.glb$/);
+        expect(dlg.renderRoot.textContent).toContain('Living room');
+    }, 30000);
+
     it('a file that is not a Sweet Home 3D file shows the error and stays on the file step', async () => {
         mockServer();
         const dlg = await openHouseStage();

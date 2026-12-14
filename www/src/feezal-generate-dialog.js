@@ -494,6 +494,12 @@ class FeezalGenerateDialog extends LitElement {
         }
     }
 
+    /** The demo house that ships with the element: built in memory, imported like a chosen file. */
+    async _houseDemo() {
+        const {demoHouseFile} = await import('@feezal/feezal-element-basic-house-3d/demo/demo-house.js');
+        return this._houseImport(demoHouseFile());
+    }
+
     _houseSetArea(id, area) {
         const h = this._house;
         this._house = {...h, rooms: h.rooms.map(r => (r.id === id ? {...r, area} : r))};
@@ -561,7 +567,8 @@ class FeezalGenerateDialog extends LitElement {
                     ${h.phase === 'importing'
                         ? html`<div class="loading"><sl-spinner></sl-spinner> Importing ${h.file}${p ? ` — ${p.phase}${p.total > 1 ? ` ${p.done}/${p.total}` : ''}` : ''} …</div>`
                         : html`<sl-button variant="primary" class="house-file"
-                            @click="${() => this.renderRoot.querySelector('.house-pick input[type=file]').click()}">Choose .sh3d file …</sl-button>`}
+                            @click="${() => this.renderRoot.querySelector('.house-pick input[type=file]').click()}">Choose .sh3d file …</sl-button>
+                            <sl-button variant="text" class="house-demo" @click="${this._houseDemo}">No plan at hand? Use the demo house</sl-button>`}
                     ${h.error ? html`<p class="newsite-err">${h.error}</p>` : ''}
                 </div>
                 <div slot="footer" class="footer">${back}<span class="spacer"></span>

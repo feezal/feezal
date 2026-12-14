@@ -122,7 +122,7 @@ export function storeyPlan(o) {
             return svg`<g class="room" data-room="${r.id}" tabindex="${tab}" role="${interactive ? 'button' : nothing}" aria-label="${roomLabel(r)}">
                 <polygon class="base" points="${pts(r.polygon)}"></polygon>
                 ${f ? svg`<polygon class="tint" points="${pts(r.polygon)}" style="fill: ${f.fill}; fill-opacity: ${f.opacity}"></polygon>` : nothing}
-                ${o.labels !== false && r.centre ? svg`<text class="name" x="${r.centre[0] * CM}" y="${r.centre[2] * CM}" style="font-size: ${font}px">${r.name || ''}</text>` : nothing}
+                ${o.labels !== false && r.centre && fits(r, font) ? svg`<text class="name" x="${r.centre[0] * CM}" y="${r.centre[2] * CM}" style="font-size: ${font}px">${r.name || ''}</text>` : nothing}
             </g>`;
         })}
         ${pieces.map(p => {
@@ -158,6 +158,12 @@ export function storeyPlan(o) {
             return pieceG(p, cls, fp.transform, mark, attrs);
         })}
     </svg>`;
+}
+
+/** Does a room's name fit into the room at this font size (a rough width: 0.55 em a letter)? */
+function fits(r, font) {
+    const xs = r.polygon.map(p => p[0] * CM);
+    return (r.name || '').length * font * 0.55 <= Math.max(...xs) - Math.min(...xs);
 }
 
 function pieceG(p, cls, transform, mark, attrs) {

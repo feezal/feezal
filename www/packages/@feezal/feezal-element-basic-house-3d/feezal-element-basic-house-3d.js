@@ -1331,6 +1331,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._bindBusy = false;
         this._bindReport = null;
         this._bindError = '';
+        this._demoCredits = '';
         this._onLoad = () => this._tick++;
         this._onCameraEdit = e => (this._editing = e.detail.on);
     }
@@ -1382,7 +1383,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         try {
             const {importAndStore} = await import('./import/client.js');
             const {src, report} = await importAndStore(file, {site: this._site()}, p => (this._progress = p));
-            this._report = report;
+            this._report = file.name === 'demo-house.sh3d' && this._demoCredits ? {...report, source: 'demo'} : report;
             this._emit('src', src);
         } catch (e) {
             this._error = String(e?.message || e);
@@ -1390,6 +1391,13 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
             this._busy = false;
             this._progress = null;
         }
+    }
+
+    /** The demo house that ships with the element: built in memory, imported and stored like a chosen file. */
+    async _importDemo() {
+        const {demoHouseFile, DEMO_CREDITS} = await import('./demo/demo-house.js');
+        this._demoCredits = DEMO_CREDITS;
+        return this._importFile(demoHouseFile());
     }
 
     // ---------- devices ----------
@@ -1564,6 +1572,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
             doors and windows ${fmtInt(t.openings)}, lamps ${fmtInt(t.lights)}), ${r.stats.drawCalls} draw calls,
             ${(r.stats.bytes / 1048576).toFixed(2)} MB.
             ${r.problems.length ? html`<ul>${r.problems.map(p => html`<li>${p}</li>`)}</ul>` : ''}
+            ${this._demoCredits && r.source === 'demo' ? html`<div class="hint">${this._demoCredits}</div>` : ''}
         </div>`;
     }
 
@@ -1580,6 +1589,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                     <div class="row">
                         <sl-button size="small" variant="primary" ?disabled="${this._busy}" @click="${() => this.renderRoot.querySelector('input[type=file]').click()}">Import Sweet Home 3D file …</sl-button>
                         <input type="file" accept=".sh3d" @change="${e => this._importFile(e.target.files[0])}">
+                        <sl-button size="small" class="demo" ?disabled="${this._busy}" @click="${() => this._importDemo()}">Use the demo house</sl-button>
                     </div>
                     ${p ? html`<div class="hint">${PHASES[p.phase] || p.phase} …</div><progress max="${p.total || 1}" value="${p.done}"></progress>` : ''}
                     ${this._error ? html`<div class="error">${this._error}</div>` : ''}
