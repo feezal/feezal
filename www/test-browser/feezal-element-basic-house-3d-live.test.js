@@ -324,6 +324,22 @@ describe.runIf(hasWebgl2)('the room view: a tap on a room flies into it', () => 
         }
         return hit;
     };
+    /** Is a wall point cut away: on the room's sides towards the camera, away from it, beside it, beyond it. */
+    function cutWalls(room) {
+        const u = view()._cutU;
+        const d = [u.fzD.value.x, u.fzD.value.y];
+        const f = [u.fzF.value.x, u.fzF.value.y];
+        const along = room.polygon.map(([x, z]) => (x - f[0]) * d[0] + (z - f[1]) * d[1]);
+        const across = room.polygon.map(([x, z]) => (x - f[0]) * d[1] - (z - f[1]) * d[0]);
+        const at = (s, t, y) => view()._isCut(new Vector3(f[0] + d[0] * s + d[1] * t, room.floorElevation + y, f[1] + d[1] * s - d[0] * t));
+        return {
+            near: at(Math.max(...along) + 0.05, 0, 2),
+            nearLow: at(Math.max(...along) + 0.05, 0, 0.5),
+            far: at(Math.min(...along) - 0.05, 0, 2),
+            side: at(0.3, Math.max(...across) + 0.05, 2),
+            behind: at(Math.min(...along) - 1.5, 0, 2),
+        };
+    }
     const pressed = () => [...el.renderRoot.querySelectorAll('.bar button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent.trim());
 
     it('a tap on the floor swings into the room, cuts the walls low, dims the rest and opens the panel; Close swings back', async () => {
@@ -351,10 +367,29 @@ describe.runIf(hasWebgl2)('the room view: a tap on a room flies into it', () => 
         expect(elevation).toBeGreaterThan(45);
         expect(elevation).toBeLessThan(75);
         expect(view().camera.position.distanceTo(before)).toBeGreaterThan(0.5);
-        // the walls of the storey are cut low, the ceiling is gone, the other rooms dim
+        // only the walls between the camera and the room are cut low; the others keep their full height
         expect(view()._cutH).toBeCloseTo(room.floorElevation + 1.05, 2);
-        expect(view()._materialSet(0).wall.clippingPlanes).toHaveLength(1);
-        expect(view()._materialSet(0).furniture.clippingPlanes ?? []).toHaveLength(0);
+        const wallsAt = cutWalls(room);
+        expect(wallsAt.near).toBe(true); // the room's wall on the camera's side, above the cut
+        expect(wallsAt.nearLow).toBe(false); // … below it
+        expect(wallsAt.far).toBe(false); // the wall opposite
+        expect(wallsAt.side).toBe(false); // a side wall
+        expect(wallsAt.behind).toBe(false); // a wall beyond the room, away from the camera
+        // the cut is in the walls' and openings' shaders, not in the furniture's
+        expect(view()._materialSet(0).wall.customProgramCacheKey()).toBe('fz-room-cut');
+        expect(view()._materialSet(0).opening.customProgramCacheKey()).toBe('fz-room-cut');
+        expect(view()._materialSet(0).furniture.customProgramCacheKey()).not.toBe('fz-room-cut');
+        // turning the camera in the room moves the cut with it: from the other side, the other wall is in the way
+        const u = view()._cutU;
+        const facing = [u.fzD.value.x, u.fzD.value.y];
+        const cam = view().camera.position.clone();
+        const behindCam = new Vector3(2 * u.fzF.value.x - cam.x, cam.y, 2 * u.fzF.value.y - cam.z);
+        view()._aimCut(behindCam);
+        expect(u.fzD.value.x * facing[0] + u.fzD.value.y * facing[1]).toBeCloseTo(-1, 3);
+        const turned = cutWalls(room);
+        view()._aimCut(cam);
+        expect(turned.near).toBe(true); // the wall now on the camera's side
+        expect(turned.far).toBe(false); // the one that was cut before
         expect(layer().focusId).toBe('room-living');
         expect(view().info.meshes.filter(m => m.kind === 'ceilings' && m.storey === 0).every(m => !m.mesh.visible)).toBe(true);
         expect(el.renderRoot.querySelector('.panel h2').textContent).toBe('Living');
@@ -366,7 +401,8 @@ describe.runIf(hasWebgl2)('the room view: a tap on a room flies into it', () => 
         expect(el.state).toBe('ground');
         await settled();
         expect(view()._cutH).toBeNull();
-        expect(view()._materialSet(0).wall.clippingPlanes ?? []).toHaveLength(0);
+        expect(view()._cutU.fzOn.value).toBe(0);
+        expect(cutWalls(room).near).toBe(false);
         expect(layer().focusId).toBeNull();
         expect(el.renderRoot.querySelector('.panel')).toBeNull();
         expect(states).toEqual(['room:room-living', 'ground']);

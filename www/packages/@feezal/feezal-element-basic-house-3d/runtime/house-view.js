@@ -3,12 +3,12 @@
 // look changes — a wall panel showing a still house draws nothing.
 import {
     WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Color, Box3, Vector3, Vector2,
-    MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, PCFShadowMap, Plane,
+    MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, PCFShadowMap, MeshDepthMaterial, RGBADepthPacking,
 } from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
-import {houseView, storeyView, roomView, interpolateView, easeInOutCubic, validView, groupStoreys} from './camera.js';
+import {houseView, storeyView, roomView, roomCentre, interpolateView, easeInOutCubic, validView, groupStoreys} from './camera.js';
 import {isHouse, KIND} from '../format.js';
 import {StateLayer} from './state-layer.js';
 import {TIERS, tierShadows} from './tiers.js';
@@ -31,7 +31,7 @@ const TAP_SLOP = 8; // px
 const TAP_TIME = 600; // ms
 const SWING_MS = 900;
 const ROOM_SWING_MS = 800;
-const ROOM_CUT = 1.05; // m above the floor: the walls of a storey in a room view are cut there (a doll's house)
+const ROOM_CUT = 1.05; // m above the floor: the walls between the camera and the room are cut there in a room view
 
 export class HouseView {
     /**
@@ -59,9 +59,13 @@ export class HouseView {
         this.state = 'house';
         this.saved = {};
         this.anim = null;
-        // the room view cuts the walls of its storey: what is above this plane is not drawn (null: no cut)
-        this._cutPlane = new Plane(new Vector3(0, -1, 0), 0);
+        // the room view cuts the walls between the camera and the room (see _applyCut); null: no cut
         this._cutH = null;
+        this._cutRoom = null;
+        this._cutU = {
+            fzOn: {value: 0}, fzY: {value: 0}, fzF: {value: new Vector2()}, fzD: {value: new Vector2(0, 1)},
+            fzR: {value: 0}, fzSmax: {value: 0},
+        };
         // a room view keeps the room clear of the side panel: the picture shifts left by half the panel's width
         this._inset = 0;
         this._insetGoal = 0;
@@ -96,7 +100,6 @@ export class HouseView {
         }
         this.renderer = new WebGLRenderer({antialias: tier.antialias, alpha: true, powerPreference: 'default'});
         this.renderer.setClearColor(0x000000, 0);
-        this.renderer.localClippingEnabled = true;
         this.renderer.setPixelRatio(tier.pixelRatio(this.opts));
         const c = this.renderer.domElement;
         c.style.display = 'block';
@@ -378,6 +381,8 @@ export class HouseView {
             this.controls.maxPolarAngle = Math.PI * 0.49;
             this.controls.addEventListener('change', () => {
                 this._usingDefault = false;
+                // turning in a room: the walls in the way follow the camera
+                if (this._cutH !== null && !this.anim) this._aimCut(this.camera.position);
                 this.requestRender();
             });
             this.controls.addEventListener('start', () => this.onState({type: 'interaction'}));
@@ -812,9 +817,11 @@ export class HouseView {
     }
 
     /**
-     * A room view cuts the walls, doors and windows of its storey at ROOM_CUT above the floor, so the room is not
-     * looked at through a wall: the cut comes down from the top of the walls as the camera swings in, and goes up
-     * again as it swings out.
+     * A room view gets the walls out of the way that stand between the camera and the room — the room's own wall on
+     * the camera's side, and any wall in front of it the view down into the room crosses — by cutting them (with
+     * their doors and windows) at ROOM_CUT above the floor; every other wall keeps its full height. The cut comes down
+     * while the camera swings in and rises as it swings out. It is decided in the walls' shader from a few uniforms
+     * (no per-wall data needed: the walls of a level are one mesh), and follows the camera while it is turned.
      */
     _applyCut(e, from, state, sel) {
         const room = this._room(state);
@@ -830,19 +837,94 @@ export class HouseView {
             if (!room && e >= 1) h = null;
         }
         if (h === null) storey = -1;
+        if (room) this._cutRoom = {room, top: top(storey)};
         this._cutH = h;
         this._cutStorey = storey;
-        this._cutPlane.constant = h ?? 0;
+        const u = this._cutU;
+        u.fzOn.value = h === null ? 0 : 1;
+        u.fzY.value = h ?? 0;
+        if (h === null) {
+            this._cutRoom = null;
+        } else if (this._cutRoom) {
+            // decided from where the camera ends up (during a swing: the view it swings to)
+            const to = a?.to?.position;
+            this._aimCut(to ? new Vector3(...to) : this.camera.position);
+        }
+        this._installCut();
+    }
+
+    /** The walls in the way, from a camera position: the corridor from the room towards the camera (horizontally). */
+    _aimCut(cam) {
+        const c = this._cutRoom;
+        if (!c) return;
+        const poly = c.room.polygon;
+        const [fx, fz] = roomCentre(poly);
+        let dx = cam.x - fx, dz = cam.z - fz;
+        const len = Math.hypot(dx, dz);
+        if (len < 1e-6) [dx, dz] = [0, 1];
+        else [dx, dz] = [dx / len, dz / len];
+        // the room's half width across the view, and how far its near side reaches towards the camera
+        let r = 0, near = 0;
+        for (const [x, z] of poly) {
+            const qx = x - fx, qz = z - fz;
+            r = Math.max(r, Math.abs(qx * dz - qz * dx));
+            near = Math.max(near, qx * dx + qz * dz);
+        }
+        // a wall in front of the room hides its floor as far as the wall's height reaches down the line of sight
+        const floor = c.room.floorElevation || 0;
+        const elevation = Math.atan2(Math.max(0.1, cam.y - floor), Math.max(0.1, len));
+        const reach = Math.min(len, near + 0.3 + (c.top - floor) / Math.tan(elevation));
+        const u = this._cutU;
+        u.fzF.value.set(fx, fz);
+        u.fzD.value.set(dx, dz);
+        u.fzR.value = Math.max(0, r - 0.02); // the side walls (at the room's half width) stay
+        u.fzSmax.value = reach;
+        this.requestRender();
+    }
+
+    /** Is a world point of a wall, door or window cut away now (the shader's rule, for picking)? */
+    _isCut(p) {
+        const u = this._cutU;
+        if (!u.fzOn.value || p.y <= u.fzY.value) return false;
+        const qx = p.x - u.fzF.value.x, qz = p.z - u.fzF.value.y;
+        const sAlong = qx * u.fzD.value.x + qz * u.fzD.value.y;
+        const t = Math.abs(qx * u.fzD.value.y - qz * u.fzD.value.x);
+        return sAlong > 0 && sAlong < u.fzSmax.value && t < u.fzR.value;
+    }
+
+    /** Give the walls', doors' and windows' materials the cut (once each; uniforms shared, off outside a room view). */
+    _installCut() {
         const CUT = new Set(['wall', 'opening', 'glass']);
+        const u = this._cutU;
+        const inject = shader => {
+            Object.assign(shader.uniforms, u);
+            shader.vertexShader = shader.vertexShader
+                .replace('#include <common>', '#include <common>\nvarying vec3 vFzWorld;')
+                .replace('#include <project_vertex>', '#include <project_vertex>\nvFzWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+            shader.fragmentShader = shader.fragmentShader
+                .replace('#include <common>', '#include <common>\nvarying vec3 vFzWorld;\nuniform float fzOn, fzY, fzR, fzSmax;\nuniform vec2 fzF, fzD;')
+                .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+                    if (fzOn > 0.5 && vFzWorld.y > fzY) {
+                        vec2 q = vFzWorld.xz - fzF;
+                        float along = dot(q, fzD);
+                        if (along > 0.0 && along < fzSmax && abs(q.x * fzD.y - q.y * fzD.x) < fzR) discard;
+                    }`);
+        };
+        // the walls cut away throw no shadow into the room either: their shadow pass takes the same cut
+        if (!this._cutDepth) {
+            this._cutDepth = new MeshDepthMaterial({depthPacking: RGBADepthPacking});
+            this._cutDepth.onBeforeCompile = inject;
+            this._cutDepth.customProgramCacheKey = () => 'fz-room-cut-depth';
+        }
+        for (const m of this.info.meshes) if (m.role === 'wall' || m.role === 'opening') m.mesh.customDepthMaterial = this._cutDepth;
         this.info.storeys.forEach((s, i) => {
-            const on = i === storey;
-            const mats = [...Object.entries(this._materialSet(i)).filter(([role]) => CUT.has(role)).map(([, m]) => m)];
+            const mats = Object.entries(this._materialSet(i)).filter(([role]) => CUT.has(role)).map(([, m]) => m);
             for (const [key, m] of this._own.get(i) || []) if (key.startsWith('leaf:') || key.startsWith('blind:')) mats.push(m);
             for (const m of mats) {
-                // a material cloned during a cut (a door turning its state colour) carries a copy of the plane
-                const cur = m.clippingPlanes?.length ? m.clippingPlanes : null;
-                if (on ? cur?.[0] === this._cutPlane : !cur) continue;
-                m.clippingPlanes = on ? [this._cutPlane] : null;
+                if (m.userData.fzCut === u) continue;
+                m.userData.fzCut = u;
+                m.onBeforeCompile = inject;
+                m.customProgramCacheKey = () => 'fz-room-cut';
                 m.needsUpdate = true;
             }
         });
@@ -915,7 +997,13 @@ export class HouseView {
         // glass is see-through, except where it belongs to a bound piece (a lamp's shade)
         const targets = this.info.meshes.filter(m => m.mesh.visible && (m.role !== 'glass' || m.piece) && this._shown(m.mesh)).map(m => m.mesh);
         const panes = (this.stateLayer?.overlays || []).filter(o => o.isMesh && o.userData.pieceId && this._shown(o));
-        const hit = ray.intersectObjects([...targets, ...panes], false)[0];
+        // the parts of walls, doors and windows cut away in a room view are not there to be hit
+        const CUT_ROLES = new Set(['wall', 'opening', 'glass']);
+        const hit = ray.intersectObjects([...targets, ...panes], false).find(h => {
+            if (this._cutH === null) return true;
+            const rec = this.info.meshes.find(x => x.mesh === h.object);
+            return !(rec && CUT_ROLES.has(rec.role) && this._isCut(h.point));
+        });
         if (!hit) return {storey: null, piece: null, room: null};
         const m = this.info.meshes.find(x => x.mesh === hit.object);
         const layer = this.stateLayer;
@@ -945,6 +1033,7 @@ export class HouseView {
         this._motion?.removeEventListener?.('change', this._onMotion);
         this.controls?.dispose();
         this._clearModel();
+        this._cutDepth?.dispose();
         const c = this.renderer.domElement;
         c.removeEventListener('pointerdown', this._onDown);
         c.removeEventListener('pointerup', this._onUp);
