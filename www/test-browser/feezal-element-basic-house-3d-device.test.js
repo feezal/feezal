@@ -48,9 +48,9 @@ afterEach(() => {
 });
 
 /** Mount a house; resolves once it is ready (or gave up). */
-async function show(attrs = {}, {left = 0} = {}) {
+async function show(attrs = {}, {left = 0, top = 0, width = 320, height = 240} = {}) {
     const el = document.createElement('feezal-element-basic-house-3d');
-    el.style.cssText = `position:fixed;left:${left}px;top:0;width:320px;height:240px`;
+    el.style.cssText = `position:fixed;left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
     el.setAttribute('src', houseUrl);
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
     document.body.append(el);
@@ -385,5 +385,57 @@ describe.runIf(hasWebgl2)('keyboard and reduced motion', () => {
         await frame();
         await frame();
         expect(el._view.frames).toBe(still);
+    });
+});
+
+describe.runIf(hasWebgl2)('several houses on one page', () => {
+    beforeEach(() => {
+        localStorage.setItem('feezal-house-3d-quality', 'low');
+    });
+
+    it('fetch the model once, draw only while their own house moves, and leave nothing behind', async () => {
+        const res = await importSh3d(syntheticHome(), {sourceName: 'several.sh3d'});
+        const url = URL.createObjectURL(new Blob([res.glb], {type: 'model/gltf-binary'}));
+        const origFetch = window.fetch;
+        let fetches = 0;
+        window.fetch = (u, ...rest) => {
+            if (String(u) === url) fetches++;
+            return origFetch.call(window, u, ...rest);
+        };
+        try {
+            // small and stacked, so all three are on screen (a house out of sight draws nothing anyway)
+            const houses = await Promise.all([0, 110, 220].map(top => show({src: url}, {top, width: 150, height: 100})));
+            expect(houses.every(h => h._view._visible)).toBe(true);
+            expect(houses.map(h => h._status)).toEqual(['ready', 'ready', 'ready']);
+            expect(fetches).toBe(1);
+            // one canvas (one WebGL context) each, each with its own scene
+            expect(houses.map(h => shadow(h).querySelectorAll('canvas').length)).toEqual([1, 1, 1]);
+            expect(new Set(houses.map(h => h._view.scene)).size).toBe(3);
+            await frame();
+            await frame();
+            const still = houses.map(h => h._view.frames);
+            await frame();
+            await frame();
+            expect(houses.map(h => h._view.frames)).toEqual(still);
+            // one house swings to a storey: only it draws
+            houses[1].setState('ground');
+            await until(() => !houses[1]._view.anim, {timeout: 5000});
+            const after = houses.map(h => h._view.frames);
+            expect(after[1]).toBeGreaterThan(still[1] + 3);
+            expect([after[0], after[2]]).toEqual([still[0], still[2]]);
+            // removed: every view disposed and its WebGL context given back
+            const views = houses.map(h => h._view);
+            for (const h of houses) h.remove();
+            els = [];
+            expect(views.every(v => v._disposed)).toBe(true);
+            expect(views.every(v => v.renderer.getContext().isContextLost())).toBe(true);
+            expect(views.every(v => !v.renderer.domElement.isConnected)).toBe(true);
+            // mounted again: from the cache, no new fetch
+            const again = await show({src: url});
+            expect(again._status).toBe('ready');
+            expect(fetches).toBe(1);
+        } finally {
+            window.fetch = origFetch;
+        }
     });
 });
