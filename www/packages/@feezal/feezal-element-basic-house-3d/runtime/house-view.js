@@ -474,22 +474,30 @@ export class HouseView {
         const storeyOfLevel = new Map();
         storeys.forEach((s, i) => s.levels.forEach(id => storeyOfLevel.set(id, i)));
         for (const m of meshes) m.storey = m.level != null && storeyOfLevel.has(m.level) ? storeyOfLevel.get(m.level) : -1;
-        // the default views frame the building (walls, floors), not the garden around it
+        // The default views — and so the point the camera turns about — frame the building, not the garden around
+        // it: its walls and ceilings. Floors are only the fallback: terraces, a garden or a whole plot drawn as rooms
+        // (often a separate level at the ground floor's elevation) have floors but no walls or ceilings, and would
+        // pull the centre far off the house.
         const STRUCTURE = new Set(['wall', 'floor', 'slab', 'ceiling']);
+        const BUILDING = new Set(['wall', 'ceiling']);
         const boxOf = list => {
             const b = new Box3();
             for (const m of list) b.expandByObject(m.mesh);
             return b;
         };
+        const frame = list => {
+            const building = boxOf(list.filter(m => BUILDING.has(m.role)));
+            return building.isEmpty() ? boxOf(list.filter(m => STRUCTURE.has(m.role))) : building;
+        };
         storeys.forEach((s, i) => {
             const mine = meshes.filter(m => m.storey === i);
-            const structure = mine.filter(m => STRUCTURE.has(m.role));
-            s.box = boxOf(structure.length ? structure : mine);
+            s.box = frame(mine);
+            if (s.box.isEmpty()) s.box = boxOf(mine);
             if (s.box.isEmpty()) for (const n of s.nodes) s.box.expandByObject(n);
         });
         const all = new Box3().setFromObject(root);
-        const structure = house ? meshes.filter(m => STRUCTURE.has(m.role) && m.storey >= 0) : [];
-        const box = structure.length ? boxOf(structure) : all.clone();
+        const box = house ? frame(meshes.filter(m => m.storey >= 0)) : all.clone();
+        if (box.isEmpty()) box.copy(all);
         const size = all.getSize(new Vector3());
         return {
             mode: house ? 'house' : 'plain',

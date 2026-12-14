@@ -10,8 +10,8 @@ import '@feezal/feezal-element-basic-house-3d';
 import {importSh3d} from '@feezal/feezal-element-basic-house-3d/import/import.js';
 import {importInWorker} from '@feezal/feezal-element-basic-house-3d/import/client.js';
 import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js';
-import {Scene, Mesh, BoxGeometry, MeshStandardMaterial} from 'three';
-import {syntheticHome} from '../test/fixtures/house-3d/homes.js';
+import {Scene, Mesh, BoxGeometry, MeshStandardMaterial, Vector3} from 'three';
+import {syntheticHome, offsetHome} from '../test/fixtures/house-3d/homes.js';
 import {setupFeezal, until} from './helpers.js';
 
 // these tests count frames and pick their tier themselves: no tier probe (it has its own tests)
@@ -25,7 +25,7 @@ const hasWebgl2 = (() => {
     }
 })();
 
-let houseUrl, plainUrl, report;
+let houseUrl, plainUrl, offsetUrl, report;
 const urls = [];
 
 beforeAll(async () => {
@@ -36,7 +36,8 @@ beforeAll(async () => {
     scene.add(new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({color: 0x3366cc})));
     const plain = await new GLTFExporter().parseAsync(scene, {binary: true});
     plainUrl = URL.createObjectURL(new Blob([plain], {type: 'model/gltf-binary'}));
-    urls.push(houseUrl, plainUrl);
+    offsetUrl = URL.createObjectURL(new Blob([(await importSh3d(offsetHome())).glb], {type: 'model/gltf-binary'}));
+    urls.push(houseUrl, plainUrl, offsetUrl);
 });
 
 let el;
@@ -191,6 +192,47 @@ describe.runIf(hasWebgl2)('the house', () => {
         expect(detail.storeys).toEqual([]);
         expect(buttons()).toEqual([]);
         expect(el.getCamera().fov).toBeGreaterThan(0);
+    });
+
+    it('turns about the middle of the house, also far from the plan origin and beside a large garden', async () => {
+        // the house's walls: x 12…20 m, z 8…14 m (plan y), walls from 0 to 5.12 m (two storeys); the garden, a room on
+        // a level of its own, reaches to x = −10 m — the turning point must not follow it
+        await show({src: offsetUrl, orbit: 'mouse', quality: 'high', start: 'house'});
+        await settled();
+        const target = () => (el._view.controls ? el._view.controls.target : new Vector3().fromArray(el._view._lastView.target));
+        const at = (x, z, y) => {
+            const t = target();
+            expect(t.x).toBeCloseTo(x, 1);
+            expect(t.z).toBeCloseTo(z, 1);
+            if (y !== undefined) expect(t.y).toBeCloseTo(y, 1);
+        };
+        at(16, 11, 2.56);
+        // the camera looks at it
+        const dir = new Vector3();
+        el._view.camera.getWorldDirection(dir);
+        const toTarget = target().clone().sub(el._view.camera.position).normalize();
+        expect(dir.dot(toTarget)).toBeGreaterThan(0.999);
+        el.setState('ground');
+        await settled();
+        at(16, 11, 0); // a storey: its middle, on its floor
+        el.setState('house');
+        await settled();
+        at(16, 11, 2.56);
+        // orbit switched on after the load, and the editor's adjust mode, take the same point
+        el.setAttribute('orbit', 'off');
+        await el.updateComplete;
+        expect(el._view.controls).toBeNull();
+        el.setAttribute('orbit', 'on');
+        await el.updateComplete;
+        expect(el._view.controls).toBeTruthy();
+        at(16, 11, 2.56);
+        el.setAttribute('orbit', 'off');
+        await el.updateComplete;
+        el.cameraEdit = true;
+        await el.updateComplete;
+        expect(el._view.controls).toBeTruthy();
+        at(16, 11, 2.56);
+        expect(el.getCamera().target[0]).toBeCloseTo(16, 1);
     });
 
     it('lets go of WebGL when removed', async () => {

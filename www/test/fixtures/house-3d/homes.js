@@ -12,6 +12,9 @@
 //   it to a small budget keeps the fins.
 // - materialsHome(): one chair model four times, its metal made invisible, half transparent, recoloured, or left
 //   alone — how Sweet Home 3D's per-piece material overrides come through.
+// - offsetHome(): a two-storey house drawn far from the plan's origin (x 12…20 m, y 8…14 m), as many Sweet Home 3D
+//   plans are, with a garden drawn as a room on a level of its own reaching far to one side — where the camera
+//   turns about.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -288,6 +291,30 @@ export function materialsHomeXml() {
 /** The chairs' house as .sh3d bytes. */
 export function materialsHome() {
     return zip({'Home.xml': materialsHomeXml(), 'models/parts.mtl': MTL, 'models/chair.obj': chairObj()});
+}
+
+/** The offset house's walls (cm): x 1200…2000, y 800…1400; storeys at 0 and 262 cm; the garden x −1000…2000. */
+export const OFFSET_HOME = {min: [1200, 800], max: [2000, 1400]};
+export function offsetHomeXml() {
+    const {min, max} = OFFSET_HOME;
+    const inner = d => [[min[0] + d, min[1] + d], [max[0] - d, max[1] - d]];
+    return `<?xml version='1.0'?>
+<home version='7200' name='offset.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  <level id='garden' name='Garden' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='1'/>
+  <level id='upper' name='Upper floor' elevation='262.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${rectWalls('wg', 'ground', min, max, true)}
+  ${room("id='room-garden' level='garden' name='Garden' ceilingVisible='false'", [-1000, 600], [2000, 1600])}
+  ${rectWalls('wu', 'upper', min, max, true)}
+  ${room("id='room-down' level='ground' name='Down'", ...inner(10))}
+  ${room("id='room-up' level='upper' name='Up'", ...inner(10))}
+  <pieceOfFurniture id='box-1' level='ground' name='Box' model='models/box.obj' x='1400' y='1000' width='80' depth='80' height='80'/>
+</home>`;
+}
+
+/** The offset house as .sh3d bytes. */
+export function offsetHome() {
+    return zip({'Home.xml': offsetHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj()});
 }
 
 /** A Home.xml (text) with each of its models replaced by a box. */
