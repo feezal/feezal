@@ -465,9 +465,19 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         });
     }
 
-    /** The state shown: "house" or a storey id. */
+    /** The state shown: "house", a storey id, or "room:<id>" (the camera looks into a room). */
     get state() {
         return this._state;
+    }
+
+    /** The storey shown: the state's, or the storey of the room the camera looks into ("house": none). */
+    get _storeyShown() {
+        const st = this._state;
+        if (typeof st === 'string' && st.startsWith('room:')) {
+            const r = this._index?.room(st.slice(5));
+            return r && r.storey != null ? this._storeys[r.storey]?.id ?? 'house' : 'house';
+        }
+        return st;
     }
 
     /** Go to the house or a storey (its id or the id of one of its levels). */
@@ -486,6 +496,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
 
     /** The storey of the floor plan a key means (a storey's id or one of its levels'), else "house". */
     _planState(key) {
+        // the plan has no room view: a room means its storey
+        if (typeof key === 'string' && key.startsWith('room:')) key = this._index?.room(key.slice(5))?.level ?? 'house';
         const s = this._plan?.storeys.find(x => x.id === key || x.levels.includes(key));
         return s ? s.id : 'house';
     }
@@ -903,12 +915,50 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             this.openPanel({piece: hit.piece});
             return;
         }
+        // in 3D a room is flown into (from the house or a storey, or over from another room), its panel opens
+        if (hit.room && !this._plan) {
+            this.openRoom(hit.room);
+            return;
+        }
+        if (this._inRoom()) {
+            // beside the room: back to where the room was entered from
+            this.closePanel();
+            if (this._inRoom()) this._leaveRoom();
+            return;
+        }
         if (this._state === 'house' && hit.storey && this._storeys.length > 1) {
             this.setState(hit.storey);
             return;
         }
         if (hit.room) this.openPanel({room: hit.room});
         else if (this._state === 'house' && hit.storey) this.setState(hit.storey);
+    }
+
+    _inRoom() {
+        return typeof this._state === 'string' && this._state.startsWith('room:');
+    }
+
+    /**
+     * Into a room: the camera swings into it (in 3D; the floor plan stays as it is) and its panel opens. Closing the
+     * panel swings back to where it came from.
+     */
+    openRoom(id) {
+        if (!this._plan && this._view && this._index?.room(id)) {
+            if (!this._inRoom()) this._roomReturn = this._state;
+            // the panel (min(340px, 85%) wide) covers the right: the room is centred beside it, unless it covers most
+            const w = this.clientWidth || 0;
+            const panel = Math.min(340, 0.85 * w);
+            this._view.setInset(panel <= 0.6 * w ? panel : 0);
+            this.setState(`room:${id}`);
+        }
+        this.openPanel({room: id});
+        if (this._panel) this._panel.zoomed = this._inRoom() || !!this._view?.anim;
+    }
+
+    _leaveRoom() {
+        const back = this._roomReturn || 'house';
+        this._roomReturn = null;
+        this.setState(back);
     }
 
     /** A long press: the details of a bound piece, else the room's panel. */
@@ -938,7 +988,9 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     }
 
     closePanel() {
+        const zoomed = this._panel?.zoomed;
         this._panel = null;
+        if (zoomed && this._inRoom()) this._leaveRoom();
         const back = this._panelReturn;
         this._panelReturn = null;
         if (back?.isConnected) this.updateComplete.then(() => back.focus());
@@ -955,7 +1007,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     }
 
     _summaryScope() {
-        const i = this._storeys.findIndex(x => x.id === this._state);
+        const i = this._storeys.findIndex(x => x.id === this._storeyShown);
         return i >= 0 ? {storey: i, name: this._storeys[i].name} : {storey: null, name: 'the house'};
     }
 
@@ -1027,8 +1079,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const pos = ['left', 'right', 'bottom'].includes(this.storeyBar) ? this.storeyBar : 'left';
         const list = [...this._storeys].reverse();
         return html`<nav class="bar ${pos}" aria-label="Storeys">
-            <button part="storey" aria-pressed="${this._state === 'house'}" @click="${() => this._pick('house')}">House</button>
-            ${list.map(s => html`<button part="storey" aria-pressed="${this._state === s.id}" @click="${() => this._pick(s.id)}">${s.name}</button>`)}
+            <button part="storey" aria-pressed="${this._storeyShown === 'house'}" @click="${() => this._pick('house')}">House</button>
+            ${list.map(s => html`<button part="storey" aria-pressed="${this._storeyShown === s.id}" @click="${() => this._pick(s.id)}">${s.name}</button>`)}
         </nav>`;
     }
 
@@ -1038,7 +1090,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
      */
     _rooms() {
         if (this._status !== 'ready' || !this._index) return '';
-        const si = this._storeys.findIndex(s => s.id === this._state);
+        const si = this._storeys.findIndex(s => s.id === this._storeyShown);
         const storey = si >= 0 ? si : this._storeys.length === 1 ? 0 : -1;
         if (storey < 0) return ''; // the house: its storeys are in the bar
         const rooms = this._index.rooms.filter(r => r.storey === storey);
@@ -1048,7 +1100,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             <div class="title">Rooms — Enter opens the panel</div>
             ${rooms.map(r => html`<button class="room-btn" data-room="${r.id}"
                 @focus="${() => this._view?.highlightRoom(r.id)}" @blur="${() => this._view?.highlightRoom(null)}"
-                @click="${() => this.openPanel({room: r.id})}">${r.name}</button>`)}
+                @click="${() => this.openRoom(r.id)}">${r.name}</button>`)}
         </nav>`;
     }
 

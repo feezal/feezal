@@ -3,12 +3,12 @@
 // look changes — a wall panel showing a still house draws nothing.
 import {
     WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Color, Box3, Vector3, Vector2,
-    MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, PCFShadowMap,
+    MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, PCFShadowMap, Plane,
 } from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
-import {houseView, storeyView, interpolateView, easeInOutCubic, validView, groupStoreys} from './camera.js';
+import {houseView, storeyView, roomView, interpolateView, easeInOutCubic, validView, groupStoreys} from './camera.js';
 import {isHouse, KIND} from '../format.js';
 import {StateLayer} from './state-layer.js';
 import {TIERS, tierShadows} from './tiers.js';
@@ -30,6 +30,8 @@ const ROLE_OF_KIND = {
 const TAP_SLOP = 8; // px
 const TAP_TIME = 600; // ms
 const SWING_MS = 900;
+const ROOM_SWING_MS = 800;
+const ROOM_CUT = 1.05; // m above the floor: the walls of a storey in a room view are cut there (a doll's house)
 
 export class HouseView {
     /**
@@ -57,6 +59,12 @@ export class HouseView {
         this.state = 'house';
         this.saved = {};
         this.anim = null;
+        // the room view cuts the walls of its storey: what is above this plane is not drawn (null: no cut)
+        this._cutPlane = new Plane(new Vector3(0, -1, 0), 0);
+        this._cutH = null;
+        // a room view keeps the room clear of the side panel: the picture shifts left by half the panel's width
+        this._inset = 0;
+        this._insetGoal = 0;
         this._raf = 0;
         this._visible = true;
         this._pending = false;
@@ -88,6 +96,7 @@ export class HouseView {
         }
         this.renderer = new WebGLRenderer({antialias: tier.antialias, alpha: true, powerPreference: 'default'});
         this.renderer.setClearColor(0x000000, 0);
+        this.renderer.localClippingEnabled = true;
         this.renderer.setPixelRatio(tier.pixelRatio(this.opts));
         const c = this.renderer.domElement;
         c.style.display = 'block';
@@ -143,6 +152,7 @@ export class HouseView {
         this.renderer.setSize(w, h, false);
         this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
+        this._applyInset();
         if (this.info && !this.anim && this._usingDefault) this._jumpTo(this._viewFor(this.state));
         this.requestRender();
     }
@@ -633,13 +643,24 @@ export class HouseView {
 
     _storeyIndex(key) {
         if (!this.info || key === 'house' || key == null) return -1;
+        const room = this._room(key);
+        if (room) return room.storey ?? -1;
         return this.info.storeys.findIndex(s => s.id === key || s.levels.includes(key));
+    }
+
+    /** The room a state key means ("room:<id>"), or null. */
+    _room(key) {
+        if (typeof key !== 'string' || !key.startsWith('room:')) return null;
+        const r = this.stateLayer?.index.room(key.slice(5));
+        return r && r.polygon?.length >= 3 && r.storey != null ? r : null;
     }
 
     _viewFor(key) {
         const saved = validView(this.saved[key]);
         if (saved) return saved;
         const aspect = this.camera.aspect;
+        const room = this._room(key);
+        if (room) return roomView(room.polygon, room.floorElevation || 0, aspect);
         const i = this._storeyIndex(key);
         if (i < 0) return houseView({min: this.info.box.min.toArray(), max: this.info.box.max.toArray()}, aspect);
         const s = this.info.storeys[i];
@@ -653,30 +674,55 @@ export class HouseView {
         return {position: r(this.camera.position.toArray()), target: r(target), fov: Math.round(this.camera.fov * 10) / 10};
     }
 
-    /** Go to the house or a storey (a level id or the storey's id); animated unless told not to. */
+    /**
+     * Go to the house, a storey (a level id or the storey's id) or into a room ("room:<id>": its storey opens, the
+     * walls are cut low, the other rooms dim); animated unless told not to.
+     */
     setState(key, {animate = true} = {}) {
         if (!this.info) return;
+        const room = this._room(key);
         const i = this._storeyIndex(key);
-        const next = i < 0 ? 'house' : this.info.storeys[i].id;
+        const next = room ? `room:${room.id}` : i < 0 ? 'house' : this.info.storeys[i].id;
         const view = this._viewFor(next);
         this._usingDefault = !validView(this.saved[next]);
         const from = this.state;
         this.state = next;
         const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const inset = room ? this._insetGoal : 0;
         if (!animate || reduce || !this._lastView) {
             this.anim = null;
+            this._inset = inset;
+            this._applyInset();
             this._applyStoreys(1, null, next);
             this._jumpTo(view);
         } else {
             this.anim = {
-                t0: performance.now(), dur: SWING_MS, from: this._currentView(), to: view,
+                t0: performance.now(), dur: room || this._room(from) ? ROOM_SWING_MS : SWING_MS, from: this._currentView(), to: view,
                 storeys: this.info.storeys.map(s => ({offset: s.offset, opacity: s.opacity})),
+                cut: this._cutH, cutStorey: this._cutStorey, inset: [this._inset, inset],
             };
             this._applyStoreys(0, this.anim.storeys, next);
             if (this.controls) this.controls.enabled = false;
         }
+        this.stateLayer?.setFocus(room ? room.id : null);
         if (from !== next) this.onState({type: 'state', state: next});
         this.requestRender();
+    }
+
+    /** The width (px) a side panel covers on the right of the view; a room view centres its room beside it. */
+    setInset(px) {
+        this._insetGoal = Math.max(0, px || 0);
+        if (!this.anim && this._room(this.state)) {
+            this._inset = this._insetGoal;
+            this._applyInset();
+            this.requestRender();
+        }
+    }
+
+    _applyInset() {
+        const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
+        if (this._inset > 0.5) this.camera.setViewOffset(w, h, this._inset / 2, 0, w, h);
+        else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     }
 
     _currentView() {
@@ -701,6 +747,8 @@ export class HouseView {
         const t = Math.min(1, (now - a.t0) / a.dur);
         const e = easeInOutCubic(t);
         this._lastView = interpolateView(a.from, a.to, e);
+        this._inset = a.inset[0] + (a.inset[1] - a.inset[0]) * e;
+        this._applyInset();
         this.camera.position.fromArray(this._lastView.position);
         this.camera.fov = this._lastView.fov;
         this.camera.updateProjectionMatrix();
@@ -760,6 +808,44 @@ export class HouseView {
         for (const m of this.info.meshes) {
             if (m.kind === KIND.ceilings) m.mesh.visible = !(m.storey >= open);
         }
+        this._applyCut(e, from, state, sel);
+    }
+
+    /**
+     * A room view cuts the walls, doors and windows of its storey at ROOM_CUT above the floor, so the room is not
+     * looked at through a wall: the cut comes down from the top of the walls as the camera swings in, and goes up
+     * again as it swings out.
+     */
+    _applyCut(e, from, state, sel) {
+        const room = this._room(state);
+        const top = i => (this.info.storeys[i]?.box.max.y ?? 0) + 0.05;
+        const a = from ? this.anim : null;
+        // where the cut starts (the storey it was on, or none) and where it goes
+        let storey = room ? sel : a?.cut != null ? a.cutStorey : -1;
+        let h = null;
+        if (storey >= 0) {
+            const goal = room ? (room.floorElevation || 0) + ROOM_CUT : top(storey);
+            const start = a ? (a.cut != null && a.cutStorey === storey ? a.cut : top(storey)) : goal;
+            h = start + (goal - start) * e;
+            if (!room && e >= 1) h = null;
+        }
+        if (h === null) storey = -1;
+        this._cutH = h;
+        this._cutStorey = storey;
+        this._cutPlane.constant = h ?? 0;
+        const CUT = new Set(['wall', 'opening', 'glass']);
+        this.info.storeys.forEach((s, i) => {
+            const on = i === storey;
+            const mats = [...Object.entries(this._materialSet(i)).filter(([role]) => CUT.has(role)).map(([, m]) => m)];
+            for (const [key, m] of this._own.get(i) || []) if (key.startsWith('leaf:') || key.startsWith('blind:')) mats.push(m);
+            for (const m of mats) {
+                // a material cloned during a cut (a door turning its state colour) carries a copy of the plane
+                const cur = m.clippingPlanes?.length ? m.clippingPlanes : null;
+                if (on ? cur?.[0] === this._cutPlane : !cur) continue;
+                m.clippingPlanes = on ? [this._cutPlane] : null;
+                m.needsUpdate = true;
+            }
+        });
     }
 
     // ---------- taps ----------

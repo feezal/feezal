@@ -16,7 +16,7 @@ import {parseObj, parseMtl} from '../packages/@feezal/feezal-element-basic-house
 import {readGlbJson} from '../packages/@feezal/feezal-element-basic-house-3d/import/glb.js';
 import {HOUSE_FORMAT, KIND, isHouse} from '../packages/@feezal/feezal-element-basic-house-3d/format.js';
 import {
-    houseView, storeyView, interpolateView, validView, groupStoreys, fitDistance, HOUSE_FOV, STOREY_FOV,
+    houseView, storeyView, roomView, roomCentre, interpolateView, validView, groupStoreys, fitDistance, HOUSE_FOV, STOREY_FOV, ROOM_FOV,
 } from '../packages/@feezal/feezal-element-basic-house-3d/runtime/camera.js';
 import {
     resolveQuality, setDeviceQuality, deviceQuality, parseCameras,
@@ -440,6 +440,24 @@ describe('import of the user guide example (plan by eTeks, CC BY; models replace
 });
 
 describe('camera', () => {
+    it('looks into a room from above at a slant, at a point inside it, also an L-shaped one', () => {
+        const square = [[10, 10], [14, 10], [14, 13], [10, 13]];
+        const v = roomView(square, 2.62, 1.5);
+        expect(v.target).toEqual([12, 3.02, 11.5]);
+        expect(v.fov).toBe(ROOM_FOV);
+        const d = v.position.map((x, i) => x - v.target[i]);
+        const el = (Math.asin(d[1] / Math.hypot(...d)) * 180) / Math.PI;
+        expect(el).toBeGreaterThan(45);
+        expect(el).toBeLessThan(75);
+        // closer than the storey view of the same plan
+        const storey = storeyView({min: [10, 2.62, 10], max: [14, 5, 13]}, 2.62, 1.5);
+        expect(Math.hypot(...d)).toBeLessThan(Math.hypot(...storey.position.map((x, i) => x - storey.target[i])) * 1.5);
+        // an L whose centroid lies in the notch: the point moves into the room
+        const ell = [[0, 0], [6, 0], [6, 1], [1, 1], [1, 6], [0, 6]];
+        const [x, z] = roomCentre(ell);
+        expect((x >= 0 && x <= 6 && z >= 0 && z <= 1) || (x >= 0 && x <= 1 && z >= 0 && z <= 6)).toBe(true);
+    });
+
     const box = {min: [0, 0, 0], max: [6, 5, 4]};
 
     it('frames the house at an angle and a storey from above', () => {

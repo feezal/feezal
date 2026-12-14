@@ -5,6 +5,8 @@ export const HOUSE_FOV = 35;
 export const STOREY_FOV = 28;
 const HOUSE_ELEVATION = 38; // degrees above the horizon
 const STOREY_ELEVATION = 78; // almost top-down; exactly 90° has no "up"
+export const ROOM_FOV = 32;
+const ROOM_ELEVATION = 56; // steep, but the walls and the furniture still read in 3D
 const AZIMUTH = 30; // degrees, from +z towards +x: the plan's bottom-right corner faces the viewer
 
 const rad = d => (d * Math.PI) / 180;
@@ -50,6 +52,58 @@ export function storeyView(box, floorY, aspect = 1) {
     const radius = (Math.hypot(box.max[0] - box.min[0], box.max[2] - box.min[2]) / 2) * 1.04 || 1;
     const distance = fitDistance(radius, STOREY_FOV, aspect);
     return {position: fromSpherical(target, distance, STOREY_ELEVATION, AZIMUTH * 0.25), target, fov: STOREY_FOV};
+}
+
+/** True when the point [x, z] lies in the polygon [[x, z], …]. */
+function inside([x, z], poly) {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i], [xj, zj] = poly[j];
+        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+    }
+    return hit;
+}
+
+/**
+ * A point inside a room's polygon ([[x, z], …]) to look at: its centroid, or — where the room is L- or U-shaped
+ * and the centroid falls outside — the middle of the widest stretch of the room on the centroid's line.
+ */
+export function roomCentre(poly) {
+    let a = 0, cx = 0, cz = 0;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const f = poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1];
+        a += f;
+        cx += (poly[j][0] + poly[i][0]) * f;
+        cz += (poly[j][1] + poly[i][1]) * f;
+    }
+    const c = Math.abs(a) > 1e-9 ? [cx / (3 * a), cz / (3 * a)] : [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length];
+    if (inside(c, poly)) return c;
+    // the crossings of the line z = c[1] with the polygon: the widest inside stretch
+    const xs = [];
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, zi] = poly[i], [xj, zj] = poly[j];
+        if (zi > c[1] !== zj > c[1]) xs.push(xi + ((c[1] - zi) * (xj - xi)) / (zj - zi));
+    }
+    xs.sort((p, q) => p - q);
+    let best = null;
+    for (let i = 0; i + 1 < xs.length; i += 2) if (!best || xs[i + 1] - xs[i] > best[1] - best[0]) best = [xs[i], xs[i + 1]];
+    return best ? [(best[0] + best[1]) / 2, c[1]] : poly[0].slice();
+}
+
+/**
+ * The view into one room: steeper than the house, not straight down, looking at the room's middle just above its
+ * floor, the room's plan filling the view.
+ * @param {number[][]} polygon  the room's outline [[x, z], …] in metres
+ * @param {number} floorY  its floor's elevation
+ */
+export function roomView(polygon, floorY, aspect = 1) {
+    const [x, z] = roomCentre(polygon);
+    const target = [x, floorY + 0.4, z];
+    let r = 0;
+    for (const [px, pz] of polygon) r = Math.max(r, Math.hypot(px - x, pz - z));
+    const radius = Math.max(1.5, r * 1.05);
+    const distance = fitDistance(radius, ROOM_FOV, aspect);
+    return {position: fromSpherical(target, distance, ROOM_ELEVATION, AZIMUTH * 0.25), target, fov: ROOM_FOV};
 }
 
 /** Spherical coordinates of a view around its target. */

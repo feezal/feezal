@@ -15,6 +15,7 @@ import {buildIndex, pointInPolygon, roomTints, FN, nodesOf} from '../bindings.js
 
 const TILT = (12 * Math.PI) / 180;
 const LEAF_MS = 450; // a door or window turning to its new state
+const DIM = 0.22; // the other rooms of the storey in a room view
 
 /** Does the user ask for reduced motion? Then leaves jump instead of turning. */
 const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -158,6 +159,7 @@ export class StateLayer {
         this._states = new Map();
         this._moving = new Set(); // leaves turning to their new state
         this.highlightId = null; // the room with the keyboard focus
+        this.focusId = null; // the room the camera looks into
         this.opts = {layer: 'lights', range: [18, 24], colors: {}};
     }
 
@@ -303,6 +305,7 @@ export class StateLayer {
             }
         }
         if (this.highlightId) this._highlight();
+        if (this.focusId) this._dim();
         view._applyStoreys(1, null, view.state);
         view.requestRender();
     }
@@ -486,6 +489,31 @@ export class StateLayer {
         if (this.highlightId) this._highlight();
         this.view._applyStoreys(1, null, this.view.state);
         this.view.requestRender();
+    }
+
+    /** The room the camera looks into: the other rooms of its storey dim a little (null: none). */
+    setFocus(roomId) {
+        if ((roomId || null) === this.focusId) return;
+        this.focusId = roomId || null;
+        for (const o of this._overlays.filter(x => x.object.name.startsWith('dim:'))) {
+            o.object.removeFromParent();
+            o.object.geometry?.dispose();
+            o.object.material?.dispose();
+        }
+        this._overlays = this._overlays.filter(x => !x.object.name.startsWith('dim:'));
+        if (this.focusId) this._dim();
+        this.view.requestRender();
+    }
+
+    _dim() {
+        const room = this.index.room(this.focusId);
+        if (!room) return;
+        for (const r of this.index.rooms) {
+            if (r.id === room.id || r.storey !== room.storey || r.polygon.length < 3) continue;
+            const mesh = new Mesh(roomGeometry(r, {lift: 0.03}), new MeshBasicMaterial({color: 0x000000, transparent: true, opacity: DIM, depthWrite: false, side: DoubleSide}));
+            mesh.name = `dim:${r.id}`;
+            this._overlay(mesh, r.level, DIM);
+        }
     }
 
     _highlight() {

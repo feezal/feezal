@@ -267,6 +267,156 @@ describe.runIf(hasWebgl2)('taps, long presses, the panel and the summary', () =>
     });
 });
 
+describe.runIf(hasWebgl2)('the room view: a tap on a room flies into it', () => {
+    const settled = () => until(() => !view().anim, {timeout: 5000});
+    /** A point of the screen on the room's floor, with no piece over it. */
+    function floorPoint(roomId) {
+        const room = layer().index.room(roomId);
+        const xs = room.polygon.map(p => p[0]), zs = room.polygon.map(p => p[1]);
+        for (let fx = 0.15; fx < 0.9; fx += 0.1) {
+            for (let fz = 0.15; fz < 0.9; fz += 0.1) {
+                const x = Math.min(...xs) + (Math.max(...xs) - Math.min(...xs)) * fx;
+                const z = Math.min(...zs) + (Math.max(...zs) - Math.min(...zs)) * fz;
+                const pt = view().screenPoint([x, room.floorElevation, z]);
+                if (!pt) continue;
+                const hit = view().pick(...pt);
+                if (hit.room === roomId && !hit.piece) return pt;
+            }
+        }
+        throw new Error('no free floor in ' + roomId);
+    }
+    /** A real tap: pointer down and up on the canvas. */
+    function tapAt([x, y]) {
+        const c = view().renderer.domElement;
+        const o = {clientX: x, clientY: y, pointerId: 7, button: 0, bubbles: true};
+        c.dispatchEvent(new PointerEvent('pointerdown', o));
+        c.dispatchEvent(new PointerEvent('pointerup', o));
+    }
+    const inside = ([x, z], poly) => {
+        let hit = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+            const [xi, zi] = poly[i], [xj, zj] = poly[j];
+            if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+        }
+        return hit;
+    };
+    const pressed = () => [...el.renderRoot.querySelectorAll('.bar button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent.trim());
+
+    it('a tap on the floor swings into the room, cuts the walls low, dims the rest and opens the panel; Close swings back', async () => {
+        await show({start: 'ground'});
+        await settled();
+        await frame();
+        const states = [];
+        el.addEventListener('feezal-house-3d-state', e => states.push(e.detail.state));
+        const before = view().camera.position.clone();
+        tapAt(floorPoint('room-living'));
+        expect(el.state).toBe('room:room-living');
+        expect(view().anim).toBeTruthy(); // a swing, not a cut
+        expect(view().anim.dur).toBeGreaterThanOrEqual(700);
+        expect(view().anim.dur).toBeLessThanOrEqual(900);
+        await settled();
+        await el.updateComplete;
+        const room = layer().index.room('room-living');
+        const t = view()._lastView.target;
+        expect(inside([t[0], t[2]], room.polygon)).toBe(true);
+        expect(t[1]).toBeGreaterThanOrEqual(room.floorElevation);
+        expect(t[1]).toBeLessThan(room.floorElevation + 1);
+        // steeper than the house, not straight down; closer than the storey view
+        const d = view().camera.position.clone().sub(new Vector3(...t));
+        const elevation = (Math.asin(d.y / d.length()) * 180) / Math.PI;
+        expect(elevation).toBeGreaterThan(45);
+        expect(elevation).toBeLessThan(75);
+        expect(view().camera.position.distanceTo(before)).toBeGreaterThan(0.5);
+        // the walls of the storey are cut low, the ceiling is gone, the other rooms dim
+        expect(view()._cutH).toBeCloseTo(room.floorElevation + 1.05, 2);
+        expect(view()._materialSet(0).wall.clippingPlanes).toHaveLength(1);
+        expect(view()._materialSet(0).furniture.clippingPlanes ?? []).toHaveLength(0);
+        expect(layer().focusId).toBe('room-living');
+        expect(view().info.meshes.filter(m => m.kind === 'ceilings' && m.storey === 0).every(m => !m.mesh.visible)).toBe(true);
+        expect(el.renderRoot.querySelector('.panel h2').textContent).toBe('Living');
+        expect(pressed()).toEqual(['Ground floor / Garden']);
+        expect(states).toEqual(['room:room-living']);
+        // closing the panel swings back to the storey; the cut goes up again
+        el.renderRoot.querySelector('.panel header button').click();
+        await el.updateComplete;
+        expect(el.state).toBe('ground');
+        await settled();
+        expect(view()._cutH).toBeNull();
+        expect(view()._materialSet(0).wall.clippingPlanes ?? []).toHaveLength(0);
+        expect(layer().focusId).toBeNull();
+        expect(el.renderRoot.querySelector('.panel')).toBeNull();
+        expect(states).toEqual(['room:room-living', 'ground']);
+    });
+
+    it('from the house view it goes into the room\'s storey in the same movement; Escape returns to the house', async () => {
+        await show();
+        await settled();
+        expect(el.state).toBe('house');
+        el.tap({storey: 'ground', room: 'room-living', piece: null});
+        expect(el.state).toBe('room:room-living');
+        await settled();
+        await el.updateComplete;
+        // the storeys above lifted away
+        expect(view().info.storeys[1].nodes.every(n => !n.visible)).toBe(true);
+        el.renderRoot.querySelector('.panel').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true}));
+        await el.updateComplete;
+        expect(el.state).toBe('house');
+        await settled();
+        expect(view().info.storeys[1].nodes.every(n => n.visible)).toBe(true);
+    });
+
+    it('a device in the room still toggles; a tap beside the room swings back', async () => {
+        await show({start: 'ground'});
+        await settled();
+        el.tap({storey: 'ground', room: 'room-living', piece: null});
+        await settled();
+        await frame();
+        const [x, y] = view().screenPoint(layer().index.piece('lamp-1').lightSources[0].position);
+        const hit = view().pick(x, y);
+        expect(hit.piece).toBe('lamp-1');
+        el.tap(hit);
+        expect(published('test/lamp/set')).toEqual(['ON']);
+        expect(el.state).toBe('room:room-living');
+        el.tap({storey: null, room: null, piece: null});
+        await el.updateComplete;
+        expect(el.state).toBe('ground');
+        expect(el._panel).toBeNull();
+    });
+
+    it('reduced motion: the camera cuts into the room and back', async () => {
+        const orig = window.matchMedia;
+        window.matchMedia = q => (q.includes('prefers-reduced-motion') ? {matches: true, media: q, addEventListener() {}, removeEventListener() {}} : orig.call(window, q));
+        try {
+            await show({start: 'ground'});
+            el.tap({storey: 'ground', room: 'room-living', piece: null});
+            expect(el.state).toBe('room:room-living');
+            expect(view().anim).toBeNull();
+            const room = layer().index.room('room-living');
+            const t = view()._lastView.target;
+            expect(inside([t[0], t[2]], room.polygon)).toBe(true);
+            expect(view()._cutH).toBeCloseTo(room.floorElevation + 1.05, 2);
+            el.closePanel();
+            expect(el.state).toBe('ground');
+            expect(view().anim).toBeNull();
+            expect(view()._cutH).toBeNull();
+        } finally {
+            window.matchMedia = orig;
+        }
+    });
+
+    it('draws frames only during the swing', async () => {
+        await show({start: 'ground'});
+        await settled();
+        await frame();
+        el.tap({storey: 'ground', room: 'room-living', piece: null});
+        await settled();
+        await frame();
+        const n = view().frames;
+        await new Promise(r => setTimeout(r, 300));
+        expect(view().frames).toBe(n);
+    });
+});
+
 describe.runIf(hasWebgl2)('the sun and its shadows', () => {
     it('stands where the compass and the clock put it, and dims the house at night', async () => {
         await show({sun: 'real'});
