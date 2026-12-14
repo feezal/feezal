@@ -1327,6 +1327,9 @@ const PHASES = {read: 'Reading the plan', structure: 'Building walls and floors'
 
 const fmtInt = n => Math.round(n).toLocaleString();
 
+// The picker value that sets a device back to its whole room (no single pieces).
+const ROOM_TARGET = '#room';
+
 class FeezalElementBasicHouse3dInspector extends LitElement {
     static properties = {
         element: {attribute: false},
@@ -1672,13 +1675,16 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
             .map(p => ({p, r: rank(p)}))
             .sort((x, y) => x.r - y.r || String(x.p.name).localeCompare(String(y.p.name)))
             .map(({p, r}) => ({value: p.id, label: p.name || p.id, detail: [p.kind, roomName(p.room)].filter(Boolean).join(' · '), group: groups[r], keywords: [p.kind]}));
+        // back to the whole room: the device drives the room itself (its tint), not single pieces
+        if (nodes.length) options.unshift({value: ROOM_TARGET, label: 'The whole room', detail: room.name || '', group: 'Room', keywords: ['room', 'raum']});
         const picking = this._pickingId === d.id;
         return html`<div class="pieces" data-device="${d.id}">
             ${nodes.length ? nodes.map(n => html`<span class="chip" data-piece="${n}">${name(n)}<button class="chip-x" title="Take ${name(n)} off" aria-label="Take ${name(n)} off"
                 @click="${() => this._togglePiece(d.id, n)}">×</button></span>`) : html`<span class="chip room-chip">the room</span>`}
             <feezal-search-select class="add-piece" placeholder="+ piece" label="Add a piece to ${d.label || d.id}" .options="${options}" .value="${''}"
                 @feezal-change="${e => {
-                    if (e.detail.value) this._togglePiece(d.id, e.detail.value);
+                    if (e.detail.value === ROOM_TARGET) this._setPieces(d.id, []);
+                    else if (e.detail.value) this._togglePiece(d.id, e.detail.value);
                     e.target.value = '';
                 }}"></feezal-search-select>
             <sl-button size="small" class="pick ${picking ? 'on' : ''}" variant="${picking ? 'primary' : 'default'}" @click="${() => this._pickInHouse(d)}">${picking ? 'Done picking' : 'Pick in the house'}</sl-button>

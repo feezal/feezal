@@ -393,7 +393,9 @@ describe.runIf(hasWebgl2)('the inspector binds devices', () => {
         expect(row('other').textContent).toContain('the room');
         // "+ piece": the fitting pieces first, then the rest; type and Enter
         const add = row('lamp').querySelector('feezal-search-select.add-piece');
-        expect(add.options[0].group).toBe('Elsewhere in this room'); // the only lamp is taken by this device already
+        // with pieces bound, the list starts with the way back to the whole room
+        expect(add.options[0]).toMatchObject({label: 'The whole room', group: 'Room'});
+        expect(add.options[1].group).toBe('Elsewhere in this room'); // the only lamp is taken by this device already
         const input = add.renderRoot.querySelector('input');
         input.focus();
         input.value = 'chair';
@@ -450,6 +452,14 @@ describe.runIf(hasWebgl2)('the inspector binds devices', () => {
         expect(row('lamp').querySelector('sl-button.pick').textContent).toContain('Pick in the house');
         await frame();
         expect(glows('chair-3')).toBe(false); // the device is off: the mark is gone
+        // "The whole room" takes every piece off: the device drives its room again
+        const addLamp = row('lamp').querySelector('feezal-search-select.add-piece');
+        expect(addLamp.options[0].label).toBe('The whole room');
+        addLamp.dispatchEvent(new CustomEvent('feezal-change', {detail: {value: addLamp.options[0].value}}));
+        await insp.updateComplete;
+        expect(nodes('lamp')).toEqual([]);
+        expect(row('lamp').querySelector('.room-chip').textContent).toBe('the room');
+        expect(row('lamp').querySelector('feezal-search-select.add-piece').options.some(o => o.label === 'The whole room')).toBe(false);
         insp.remove();
     });
 
