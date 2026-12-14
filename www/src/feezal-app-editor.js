@@ -31,6 +31,7 @@ import './feezal-view.js';
 import './feezal-component.js';
 import './feezal-icon.js';
 import './feezal-icon-input.js';
+import './feezal-search-select.js';   // the searchable select of long lists (custom inspectors use the tag)
 import './feezal-sidebar-inspector.js';
 import {stripCanvasZIndex} from './feezal-canvas-geometry.js';   // A37
 import {uniqueViewName} from './feezal-discovery-stamp.js';   // N41

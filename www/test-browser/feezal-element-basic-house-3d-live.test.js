@@ -15,6 +15,7 @@ import {importSh3d} from '@feezal/feezal-element-basic-house-3d/import/import.js
 import {serializeBindings} from '@feezal/feezal-element-basic-house-3d/bindings.js';
 import {syntheticHome} from '../test/fixtures/house-3d/homes.js';
 import {setupFeezal, until} from './helpers.js';
+import '../src/feezal-search-select.js';
 
 // these tests count frames and pick their tier themselves: no tier probe (it has its own tests)
 customElements.get('feezal-element-basic-house-3d').autoProbe = false;
@@ -345,6 +346,11 @@ describe.runIf(hasWebgl2)('the inspector binds devices', () => {
         await insp.updateComplete;
         await insp._autoBind();
         await insp.updateComplete;
+        // matching only proposes: nothing is bound until it is accepted
+        expect(el.bindingDefs.devices).toEqual([]);
+        expect(insp.renderRoot.querySelector('.proposal').textContent).toContain('Match proposes 2 devices');
+        insp.renderRoot.querySelector('.proposal sl-button.accept').click();
+        await insp.updateComplete;
         const b = el.bindingDefs;
         expect(b.rooms['room-living']).toEqual({area: 'Living'});
         expect(b.devices.map(d => [d.label, d.fn, d.node, d.tag])).toEqual([
@@ -354,7 +360,7 @@ describe.runIf(hasWebgl2)('the inspector binds devices', () => {
         expect(b.devices[0].attrs).toEqual({subscribe: 'z2m/lamp', publish: 'z2m/lamp/set'});
         expect(b.devices[0].discovery).toBe('light/lamp');
         expect(insp._bindReport).toMatchObject({added: 2, withoutArea: 1});
-        expect(insp.renderRoot.textContent).toContain('Devices bound: 2');
+        expect(insp.renderRoot.querySelector('.proposal')).toBeNull();
         // the element went live with them
         expect(el.devices.map(d => d.id)).toEqual(['d1', 'd2']);
         // by hand: the plug into the living room, then on the room as a whole, then removed
@@ -364,6 +370,109 @@ describe.runIf(hasWebgl2)('the inspector binds devices', () => {
         insp._saveBindings(x => (x.devices = x.devices.filter(d => d.label !== 'Plug')));
         insp._setRoom('room-living', 'view', 'living-panel');
         expect(el.bindingDefs.rooms['room-living']).toEqual({area: 'Living', view: 'living-panel'});
+        insp.remove();
+        delete window.feezal.discovery;
+    });
+
+    it('adds a device by hand without a match: the picker loads the devices, filters, binds only the one picked', async () => {
+        const entities = [
+            {component: 'light', discovery_id: 'light/lamp', name: 'Lamp', __area: 'Living', config: {state_topic: 'z2m/lamp', command_topic: 'z2m/lamp/set'}},
+            {component: 'binary_sensor', discovery_id: 'bs/door', name: 'Door contact', __area: 'Living', config: {device_class: 'door', state_topic: 'z2m/door'}},
+            {component: 'switch', discovery_id: 'hm:Steckdose Küche:1', name: 'Steckdose Küche', __area: '', config: {state_topic: 'hm/plug'}},
+            ...Array.from({length: 60}, (_, i) => ({component: 'sensor', discovery_id: `sensor/s${i}`, name: `Sensor ${i}`, __area: `Area ${i % 7}`, config: {state_topic: `s/${i}`}})),
+        ];
+        let loads = 0;
+        window.feezal.discovery = {
+            entities: async () => (loads++, entities),
+            resolveElementTag: (component, family) => `feezal-element-${family}-${component === 'binary_sensor' ? 'contact' : component}`,
+            stamp: (card, e) => (card.setAttribute('subscribe', e.config.state_topic), true),
+            label: e => e.name,
+            knownComponents: () => ['light', 'switch', 'binary_sensor', 'sensor'],
+        };
+        await show({bindings: ''});
+        const insp = document.createElement('feezal-element-basic-house-3d-inspector');
+        insp.addEventListener('feezal-attribute-changed', e => el.setAttribute(e.detail.name, e.detail.value));
+        insp.element = el;
+        document.body.append(insp);
+        // the devices load on their own, no "Match" needed
+        await until(() => insp._entities, {timeout: 3000});
+        await insp.updateComplete;
+        expect(loads).toBe(1);
+        const picker = insp.renderRoot.querySelector('.room feezal-search-select.add');
+        expect(picker.options).toHaveLength(63);
+        // grouped by area, devices without one last
+        expect(picker.options.at(-1).group).toBe('No area');
+        const input = picker.renderRoot.querySelector('input');
+        input.focus();
+        input.value = 'steckdose kuche';
+        input.dispatchEvent(new Event('input'));
+        await picker.updateComplete;
+        expect(picker.matches.map(o => o.value)).toEqual(['hm:Steckdose Küche:1']);
+        input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+        await insp.updateComplete;
+        expect(el.bindingDefs.devices.map(d => [d.label, d.fn, d.room, d.discovery])).toEqual([['Steckdose Küche', 'switch', 'room-living', 'hm:Steckdose Küche:1']]);
+        expect(el.bindingDefs.rooms).toEqual({});
+        // the bound device left the list; the picker is empty again for the next one
+        await insp.updateComplete;
+        const again = insp.renderRoot.querySelector('.room feezal-search-select.add');
+        expect(again.options).toHaveLength(62);
+        expect(again.value).toBe('');
+        // the device's piece is picked the same way
+        const node = insp.renderRoot.querySelector('.device feezal-search-select.node');
+        expect(node.options[0]).toEqual({value: '', label: 'the room'});
+        insp.remove();
+        delete window.feezal.discovery;
+    });
+
+    it('a match is reviewed: unticked rooms and devices stay unbound; Undo and Remove all take bindings back', async () => {
+        const entities = [
+            {component: 'light', discovery_id: 'light/lamp', name: 'Lamp', __area: 'Living', config: {state_topic: 'z2m/lamp', command_topic: 'z2m/lamp/set'}},
+            {component: 'binary_sensor', discovery_id: 'bs/door', name: 'Door contact', __area: 'Living', config: {device_class: 'door', state_topic: 'z2m/door'}},
+        ];
+        window.feezal.discovery = {
+            entities: async () => entities,
+            resolveElementTag: (component, family) => `feezal-element-${family}-${component === 'binary_sensor' ? 'contact' : component}`,
+            stamp: (card, e) => (card.setAttribute('subscribe', e.config.state_topic), true),
+            label: e => e.name,
+            knownComponents: () => ['light', 'switch', 'binary_sensor'],
+        };
+        await show({bindings: ''});
+        const insp = document.createElement('feezal-element-basic-house-3d-inspector');
+        insp.addEventListener('feezal-attribute-changed', e => el.setAttribute(e.detail.name, e.detail.value));
+        insp.element = el;
+        document.body.append(insp);
+        await insp._autoBind();
+        await insp.updateComplete;
+        const lamp = insp._proposal.devices.find(d => d.label === 'Lamp');
+        insp._pickProposal([lamp.id], false);
+        await insp.updateComplete;
+        expect(insp.renderRoot.querySelector('.proposal sl-button.accept').textContent).toContain('Bind 1 ticked');
+        insp.renderRoot.querySelector('.proposal sl-button.accept').click();
+        await insp.updateComplete;
+        expect(el.bindingDefs.devices.map(d => d.label)).toEqual(['Door contact']);
+        expect(el.bindingDefs.rooms['room-living']).toEqual({area: 'Living'});
+        // Undo: as before the match
+        insp.renderRoot.querySelector('sl-button.undo').click();
+        await insp.updateComplete;
+        expect(el.bindingDefs.devices).toEqual([]);
+        expect(el.bindingDefs.rooms).toEqual({});
+        // Cancel a proposal: nothing bound
+        await insp._autoBind();
+        await insp.updateComplete;
+        insp.renderRoot.querySelector('.proposal sl-button.cancel').click();
+        await insp.updateComplete;
+        expect(el.bindingDefs.devices).toEqual([]);
+        // everything, then Remove all (asks first)
+        await insp._autoBind();
+        insp._acceptProposal(true);
+        await insp.updateComplete;
+        expect(el.bindingDefs.devices).toHaveLength(2);
+        insp.renderRoot.querySelector('sl-button.clear-all').click();
+        await insp.updateComplete;
+        expect(el.bindingDefs.devices).toHaveLength(2);
+        [...insp.renderRoot.querySelectorAll('.confirm-clear sl-button')].find(x => x.textContent.includes('Remove')).click();
+        await insp.updateComplete;
+        expect(el.bindingDefs.devices).toEqual([]);
         insp.remove();
         delete window.feezal.discovery;
     });

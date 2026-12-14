@@ -122,10 +122,15 @@ describe('Generate — 3D house', () => {
         const dlg = await openHouseStage();
         await importSynthetic(dlg);
 
-        // The manual step: the terrace has no area of its name; pick one in its dropdown.
-        const select = dlg.renderRoot.querySelector('.house-room[data-room="room-terrace"] select');
-        select.value = 'Sleeping room';
-        select.dispatchEvent(new Event('change'));
+        // The manual step: the terrace has no area of its name; filter the area picker and take one with Enter.
+        const picker = dlg.renderRoot.querySelector('.house-room[data-room="room-terrace"] feezal-search-select');
+        const input = picker.renderRoot.querySelector('input');
+        input.focus();
+        input.value = 'sleep';
+        input.dispatchEvent(new Event('input'));
+        await picker.updateComplete;
+        expect(picker.matches.map(o => o.value)).toEqual(['Sleeping room']);
+        input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
         await dlg.updateComplete;
         expect(dlg._house.rooms.find(r => r.id === 'room-terrace').area).toBe('Sleeping room');
 
@@ -173,7 +178,8 @@ describe('Generate — 3D house', () => {
         const dlg = await openHouseStage();
         await importSynthetic(dlg);
         expect(dlg.renderRoot.querySelector('.review-hint').textContent).toMatch(/No discovered devices/);
-        expect(dlg.renderRoot.querySelector('.house-room select').disabled).toBe(true);
+        expect(dlg.renderRoot.querySelector('.house-room feezal-search-select')).toBeNull();
+        expect(dlg.renderRoot.querySelector('.house-room .hr-area-none')).toBeTruthy();
         dlg._placeHouse();
         const house = view.querySelector('feezal-element-basic-house-3d');
         expect(house.getAttribute('src')).toBe(dlg._house.src);

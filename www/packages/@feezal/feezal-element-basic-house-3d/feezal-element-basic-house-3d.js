@@ -3,7 +3,7 @@ import {FeezalElement, feezalBaseStyles, html, css, feezalBoolean} from '@feezal
 import {LitElement} from 'lit';
 import {tierShadows, runProbe} from './runtime/tiers.js';
 import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText, parseRange, devicesOfRoom, FN, autoBind, bindEntity,
-    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea} from './bindings.js';
+    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf} from './bindings.js';
 import {readPlan, fetchModel, webgl2Available} from './runtime/plan.js';
 import {planView, stateText} from './plan-view.js';
 
@@ -1290,6 +1290,9 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         _bindBusy: {state: true},
         _bindReport: {state: true},
         _bindError: {state: true},
+        _proposal: {state: true},
+        _undo: {state: true},
+        _confirmClear: {state: true},
     };
 
     static styles = css`
@@ -1313,7 +1316,11 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         .room { border-top: 1px solid var(--feezal-border, #e0e0e0); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
         .room-name { font-weight: 600; }
         .device .fn { font-size: 10px; opacity: 0.6; }
-        .device sl-select { width: 45%; }
+        .device feezal-search-select { width: 45%; }
+        .room feezal-search-select, .field feezal-search-select { width: 100%; }
+        .proposal { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+        .proposal .room-name { display: flex; gap: 6px; align-items: center; }
+        .proposal label { display: flex; gap: 6px; align-items: center; }
         progress { width: 100%; }
         input[type=file] { display: none; }
     `;
@@ -1331,6 +1338,10 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._bindBusy = false;
         this._bindReport = null;
         this._bindError = '';
+        this._proposal = null;
+        this._undo = null;
+        this._confirmClear = false;
+        this._entitiesLoading = false;
         this._demoCredits = '';
         this._onLoad = () => this._tick++;
         this._onCameraEdit = e => (this._editing = e.detail.on);
@@ -1411,10 +1422,32 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
     async _loadEntities() {
         const d = globalThis.feezal?.discovery;
         if (!d) throw new Error('The discovery is only available in the editor.');
-        this._entities = await d.entities();
+        this._entitiesLoading = true;
+        try {
+            this._entities = await d.entities();
+        } finally {
+            this._entitiesLoading = false;
+        }
         return this._entities;
     }
 
+    /** The discovered devices are needed to add one by hand: load them once a house is there, without a match. */
+    _ensureEntities() {
+        if (this._entities || this._entitiesLoading || this._entitiesFailed || !this.element?.houseIndex || !this._tools()) return;
+        this._loadEntities().catch(e => {
+            this._entitiesFailed = true;
+            this._bindError = String(e?.message || e);
+        });
+    }
+
+    updated() {
+        this._ensureEntities();
+    }
+
+    /**
+     * "Match": what matching would bind, for review — nothing is bound until it is accepted (all of it, or the
+     * rooms and devices left ticked).
+     */
     async _autoBind() {
         const index = this.element?.houseIndex;
         const tools = this._tools();
@@ -1423,14 +1456,62 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._bindError = '';
         try {
             const entities = await this._loadEntities();
-            const {bindings, report} = autoBind(index, entities, this.element.bindingDefs, {family: this._attr('panel-family') || 'glass', tools});
+            const current = this.element.bindingDefs;
+            const {bindings, report} = autoBind(index, entities, current, {family: this._attr('panel-family') || 'glass', tools});
+            const had = new Set(current.devices.map(d => d.id));
+            const devices = bindings.devices.filter(d => !had.has(d.id));
+            const areas = index.rooms
+                .filter(r => bindings.rooms[r.id]?.area && bindings.rooms[r.id].area !== current.rooms[r.id]?.area)
+                .map(r => ({room: r.id, area: bindings.rooms[r.id].area}));
             this._bindReport = report;
-            this._emit('bindings', serializeBindings(bindings));
+            this._proposal = {devices, areas, picked: new Set([...devices.map(d => d.id), ...areas.map(a => `area:${a.room}`)])};
         } catch (e) {
             this._bindError = String(e?.message || e);
         } finally {
             this._bindBusy = false;
         }
+    }
+
+    /** Bind what is ticked in the proposal (`all` = everything it proposes). */
+    _acceptProposal(all = false) {
+        const pr = this._proposal;
+        if (!pr) return;
+        const on = k => all || pr.picked.has(k);
+        this._remember();
+        this._saveBindings(b => {
+            for (const a of pr.areas) if (on(`area:${a.room}`)) b.rooms[a.room] = {...(b.rooms[a.room] || {}), area: a.area};
+            for (const d of pr.devices) {
+                if (!on(d.id)) continue;
+                b.devices.push({...d, id: nextDeviceId(b)});
+            }
+        });
+        this._proposal = null;
+    }
+
+    _pickProposal(keys, on) {
+        const picked = new Set(this._proposal.picked);
+        for (const k of keys) {
+            if (on) picked.add(k);
+            else picked.delete(k);
+        }
+        this._proposal = {...this._proposal, picked};
+    }
+
+    /** Keep the bindings as they are now, for "Undo". */
+    _remember() {
+        this._undo = this._attr('bindings') || '';
+    }
+
+    _undoBindings() {
+        if (this._undo === null) return;
+        this._emit('bindings', this._undo);
+        this._undo = null;
+    }
+
+    _clearDevices() {
+        this._remember();
+        this._saveBindings(b => (b.devices = []));
+        this._confirmClear = false;
     }
 
     _saveBindings(mutate) {
@@ -1480,16 +1561,62 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         })();
         const boundIds = new Set(b.devices.map(d => d.discovery).filter(Boolean));
         const free = (this._entities || []).filter(e => !boundIds.has(e.discovery_id));
+        const deviceOptions = free
+            .map(e => {
+                const area = entityArea(e);
+                const fn = functionOf(e);
+                return {value: e.discovery_id, label: tools?.label(e) || e.name || e.discovery_id, detail: e.discovery_id,
+                    group: area || 'No area', keywords: [e.component, fn, e.config?.device_class, e.deviceClass].filter(Boolean)};
+            })
+            .sort((x, y) => (x.group === 'No area') - (y.group === 'No area') || x.group.localeCompare(y.group) || x.label.localeCompare(y.label));
+        const areaOptions = a => [...new Set([...areas, ...(a ? [a] : [])])].map(x => ({value: x, label: x}));
         const r = this._bindReport;
+        const pr = this._proposal;
+        const roomName = id => index.rooms.find(x => x.id === id)?.name || id;
         return html`
             <div class="row">${this._select('panel-family', ['glass', 'metro', 'circle', 'material', 'eink'], 'glass')}</div>
             <div class="row">
-                <sl-button size="small" variant="primary" ?disabled="${this._bindBusy || !tools}" @click="${() => this._autoBind()}">Match rooms and devices</sl-button>
-                <sl-button size="small" ?disabled="${this._bindBusy || !tools}" @click="${() => this._loadEntities().catch(e => (this._bindError = String(e?.message || e)))}">Load devices</sl-button>
+                <sl-button size="small" ?disabled="${this._bindBusy || !tools || !!pr}" @click="${() => this._autoBind()}">Match rooms and devices …</sl-button>
+                <sl-button size="small" ?disabled="${this._bindBusy || !tools}" @click="${() => {
+                    this._entitiesFailed = false;
+                    this._bindError = '';
+                    this._loadEntities().catch(e => (this._bindError = String(e?.message || e)));
+                }}">Reload devices</sl-button>
+                ${this._undo !== null ? html`<sl-button size="small" class="undo" @click="${() => this._undoBindings()}">Undo</sl-button>` : ''}
+                ${b.devices.length && !this._confirmClear ? html`<sl-button size="small" class="clear-all" @click="${() => (this._confirmClear = true)}">Remove all devices</sl-button>` : ''}
             </div>
+            ${this._confirmClear ? html`<div class="row confirm-clear">
+                <span class="name">Remove all ${b.devices.length} devices from the house?</span>
+                <sl-button size="small" variant="danger" @click="${() => this._clearDevices()}">Remove</sl-button>
+                <sl-button size="small" @click="${() => (this._confirmClear = false)}">Cancel</sl-button>
+            </div>` : ''}
             ${this._bindError ? html`<div class="error">${this._bindError}</div>` : ''}
-            ${r ? html`<div class="report">Rooms matched to an area: ${r.matched.length} of ${r.rooms}${r.unmatched.length ? html` (no area: ${r.unmatched.join(', ')})` : ''}.
-                Devices bound: ${r.added}.${r.withoutRoom.length ? ` In an area without a room: ${r.withoutRoom.length}.` : ''}${r.withoutArea ? ` Without an area: ${r.withoutArea} (add them by hand below).` : ''}</div>` : ''}
+            ${!tools ? html`<div class="hint">Devices are bound in the editor (its discovery lists them).</div>`
+                : !this._entities ? html`<div class="hint">Loading the discovered devices …</div>`
+                : html`<div class="hint">${free.length} discovered devices not bound yet; add them to a room by hand below, or let "Match" propose them.</div>`}
+            ${pr ? html`<div class="proposal">
+                <div class="report">Match proposes ${pr.devices.length} devices${pr.areas.length ? ` and ${pr.areas.length} room areas` : ''}${r?.unmatched.length ? html` (no area: ${r.unmatched.join(', ')})` : ''}. Untick what should not be bound.</div>
+                ${index.rooms.map(room => {
+                    const area = pr.areas.find(a => a.room === room.id);
+                    const devs = pr.devices.filter(d => d.room === room.id);
+                    if (!area && !devs.length) return '';
+                    const keys = [...(area ? [`area:${room.id}`] : []), ...devs.map(d => d.id)];
+                    const all = keys.every(k => pr.picked.has(k));
+                    return html`<div class="room" data-room="${room.id}">
+                        <div class="room-name"><sl-checkbox size="small" .checked="${all}" .indeterminate="${!all && keys.some(k => pr.picked.has(k))}"
+                            @sl-change="${e => this._pickProposal(keys, e.target.checked)}">${room.name}</sl-checkbox></div>
+                        ${area ? html`<sl-checkbox size="small" .checked="${pr.picked.has(`area:${room.id}`)}"
+                            @sl-change="${e => this._pickProposal([`area:${room.id}`], e.target.checked)}">area: ${area.area}</sl-checkbox>` : ''}
+                        ${devs.map(d => html`<sl-checkbox size="small" class="pick" data-id="${d.id}" .checked="${pr.picked.has(d.id)}"
+                            @sl-change="${e => this._pickProposal([d.id], e.target.checked)}">${d.label || d.id} <span class="fn">${d.fn}${d.node ? ` → ${index.piece(d.node)?.name || d.node}` : ''}</span></sl-checkbox>`)}
+                    </div>`;
+                })}
+                <div class="row">
+                    <sl-button size="small" variant="primary" class="accept" @click="${() => this._acceptProposal()}">Bind ${[...pr.picked].filter(k => !k.startsWith('area:')).length} ticked</sl-button>
+                    <sl-button size="small" @click="${() => this._pickProposal([...pr.devices.map(d => d.id), ...pr.areas.map(a => `area:${a.room}`)], false)}">Untick all</sl-button>
+                    <sl-button size="small" class="cancel" @click="${() => (this._proposal = null)}">Cancel</sl-button>
+                </div>
+            </div>` : ''}
             ${index.rooms.map(room => {
                 const mine = b.devices.filter(d => d.room === room.id || (d.node && (index.piece(d.node)?.room === room.id)));
                 const rb = b.rooms[room.id] || {};
@@ -1497,10 +1624,9 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                     <div class="room-name">${room.name}</div>
                     <div class="row">
                         <div class="field"><label>area</label>
-                            <sl-select size="small" hoist clearable .value="${rb.area || ''}" placeholder="—"
-                                @sl-change="${e => this._setRoom(room.id, 'area', e.target.value)}">
-                                ${[...new Set([...areas, ...(rb.area ? [rb.area] : [])])].map(a => html`<sl-option value="${a}">${a}</sl-option>`)}
-                            </sl-select></div>
+                            <feezal-search-select class="area" clearable placeholder="—" label="Area of ${room.name}"
+                                .options="${areaOptions(rb.area)}" .value="${rb.area || ''}"
+                                @feezal-change="${e => this._setRoom(room.id, 'area', e.detail.value)}"></feezal-search-select></div>
                         <div class="field"><label>panel view</label>
                             <sl-select size="small" hoist clearable .value="${rb.view || ''}" placeholder="generated"
                                 @sl-change="${e => this._setRoom(room.id, 'view', e.target.value)}">
@@ -1509,24 +1635,25 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                     </div>
                     ${mine.map(d => html`<div class="row device">
                         <span class="name" title="${d.tag || ''}">${d.label || d.id} <span class="fn">${d.fn}</span></span>
-                        <sl-select size="small" hoist .value="${d.node || ''}" placeholder="the room"
-                            @sl-change="${e => this._saveBindings(x => {
+                        <feezal-search-select class="node" placeholder="the room" label="Piece of ${d.label || d.id}"
+                            .options="${[{value: '', label: 'the room'}, ...candidateNodes(index, room.id, d.fn).map(p => ({value: p.id, label: p.name || p.id, detail: p.kind || ''}))]}"
+                            .value="${d.node || ''}"
+                            @feezal-change="${e => this._saveBindings(x => {
                                 const t = x.devices.find(y => y.id === d.id);
-                                t.node = e.target.value || null;
+                                t.node = e.detail.value || null;
                                 t.room = room.id;
-                            })}">
-                            <sl-option value="">the room</sl-option>
-                            ${candidateNodes(index, room.id, d.fn).map(p => html`<sl-option value="${p.id}">${p.name || p.id}</sl-option>`)}
-                        </sl-select>
+                            })}"></feezal-search-select>
                         <sl-button size="small" title="Remove" @click="${() => this._saveBindings(x => (x.devices = x.devices.filter(y => y.id !== d.id)))}">Remove</sl-button>
                     </div>`)}
-                    ${this._entities ? html`<sl-select size="small" hoist placeholder="Add a device by hand …" .value="${''}"
-                        @sl-change="${e => e.target.value && this._addDevice(room.id, e.target.value)}">
-                        ${free.map(e => html`<sl-option value="${e.discovery_id}">${tools?.label(e) || e.discovery_id}${entityArea(e) ? ` (${entityArea(e)})` : ''}</sl-option>`)}
-                    </sl-select>` : ''}
+                    ${this._entities ? html`<feezal-search-select class="add" placeholder="Add a device by hand …" label="Add a device to ${room.name}"
+                        .options="${deviceOptions}" .value="${''}"
+                        @feezal-change="${e => {
+                            if (e.detail.value) this._addDevice(room.id, e.detail.value);
+                            e.target.value = '';
+                        }}"></feezal-search-select>` : ''}
                 </div>`;
             })}
-            <div class="hint">"Match" gives each room the discovery area of the same name and binds the area's devices to the lamps, doors and windows of the room (a lamp to the lamp, a window contact to the window, …); the rest belong to the room as a whole. Fix the piece of a device in its row; devices without an area are added by hand. The room panel shows the devices as cards of the chosen family, or the chosen view instead. Bindings use the ids of the plan, so a re-import keeps them.</div>`;
+            <div class="hint">Devices can always be added by hand (type to filter by name, id, area or kind). "Match" proposes, for review, each room the discovery area of the same name and the area's devices on the lamps, doors and windows of the room (a lamp to the lamp, a window contact to the window, …), the rest on the room as a whole; only what is left ticked is bound, and "Undo" takes it back. Fix the piece of a device in its row; devices without an area are added by hand. The room panel shows the devices as cards of the chosen family, or the chosen view instead. Bindings use the ids of the plan, so a re-import keeps them.</div>`;
     }
 
     _toggleEdit() {

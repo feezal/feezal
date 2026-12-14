@@ -17,6 +17,7 @@ import {stampDiscovery, resolveElementTag, layoutGrid, knownComponents, discover
 import {RangeSelect} from './feezal-range-select.js';
 import {isFlowLike} from './feezal-view.js';   // U90
 import './feezal-icon-input.js';   // U78: the shared icon picker for the room list
+import './feezal-search-select.js';   // the searchable area picker of the 3D house's rooms
 import {fetchDiscoveryEntities} from './feezal-editor-discovery-api.js';
 
 // U74: a generated app adopts the theme that matches its element family, so the
@@ -151,6 +152,8 @@ class FeezalGenerateDialog extends LitElement {
         .house-rooms { display: flex; flex-direction: column; gap: var(--fz-ed-space-2); margin: var(--fz-ed-space-1) 0 var(--fz-ed-space-3); }
         .house-room .hr-name { font-weight: 600; }
         .house-room .hr-level { opacity: .6; font-size: var(--fz-ed-font-sm); }
+        .house-room .hr-area { flex: 0 1 220px; }
+        .house-room .hr-area-none { opacity: .6; }
         .house-family { display: flex; align-items: center; gap: var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); }
 
         /* ── devices stage ──────────────────────────────────────────────── */
@@ -594,11 +597,11 @@ class FeezalGenerateDialog extends LitElement {
                         <span class="hr-name">${r.name}</span>
                         <span class="hr-level">${r.level}</span>
                         <span class="spacer"></span>
-                        <select class="hr-area" .value="${r.area}" ?disabled="${!h.areas.length}"
-                            @change="${e => this._houseSetArea(r.id, e.target.value)}">
-                            <option value="" ?selected="${!r.area}">— no area —</option>
-                            ${h.areas.map(a => html`<option value="${a}" ?selected="${a === r.area}">${a}${count.get(a) ? ` (${count.get(a)})` : ''}</option>`)}
-                        </select>
+                        ${h.areas.length ? html`<feezal-search-select class="hr-area" clearable placeholder="— no area —" label="Area of ${r.name}"
+                            .options="${h.areas.map(a => ({value: a, label: a, detail: count.get(a) ? `${count.get(a)} devices` : ''}))}"
+                            .value="${r.area}"
+                            @feezal-change="${e => this._houseSetArea(r.id, e.detail.value)}"></feezal-search-select>`
+                            : html`<span class="hr-area-none">— no area —</span>`}
                     </div>`)}
             </div>
             <div class="house-family">Room panel cards:
