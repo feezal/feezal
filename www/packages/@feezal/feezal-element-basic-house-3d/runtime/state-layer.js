@@ -11,7 +11,7 @@ import {
     AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, ShapeUtils, DoubleSide, Quaternion, Vector3,
 } from 'three';
 import {KIND} from '../format.js';
-import {buildIndex, pointInPolygon, temperatureFraction, FN} from '../bindings.js';
+import {buildIndex, pointInPolygon, roomTints, FN} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
 
@@ -215,8 +215,6 @@ export class StateLayer {
         };
         this.C = C;
         const view = this.view;
-        const roomTint = new Map(); // room id → {color, opacity}
-        const lampRooms = new Map(); // room id → [lights on]
         for (const d of defs) {
             const st = states.get(d.id);
             if (!st) continue;
@@ -225,11 +223,7 @@ export class StateLayer {
                 case FN.light: {
                     const c = st.color ? new Color(...st.color) : C.light.clone();
                     if (piece) this._glowPiece(piece, st.on ? c : null, st.level);
-                    if (st.on) {
-                        const room = d.room || piece?.room;
-                        if (room) lampRooms.set(room, [...(lampRooms.get(room) || []), {c, level: st.level}]);
-                        this._pools(piece, room, c, st.level);
-                    }
+                    if (st.on) this._pools(piece, d.room || piece?.room, c, st.level);
                     break;
                 }
                 case FN.switch:
@@ -249,34 +243,19 @@ export class StateLayer {
                 default:
             }
         }
-        // the room layer
-        const layer = this.opts.layer;
-        if (layer === 'lights') {
-            for (const [room, lamps] of lampRooms) {
+        // the room layer (the floor plan tints the same rooms the same way)
+        for (const [id, t] of roomTints(defs, states, this.index, {layer: this.opts.layer, range: this.opts.range})) {
+            if (t.kind === 'light') {
                 const c = new Color(0, 0, 0);
-                let level = 0;
-                for (const l of lamps) {
-                    c.add(l.c);
-                    level = Math.max(level, l.level);
-                }
-                c.multiplyScalar(1 / lamps.length);
-                roomTint.set(room, {color: c, opacity: 0.12 + 0.2 * level});
-            }
-        } else if (layer === 'temperature' || layer === 'presence') {
-            for (const d of defs) {
-                const st = states.get(d.id);
-                const room = d.room || (d.node ? this.index.piece(d.node)?.room : null);
-                if (!st || !room) continue;
-                if (layer === 'temperature' && d.fn === FN.temperature) {
-                    const f = temperatureFraction(st.value, this.opts.range);
-                    if (f === null) continue;
-                    const c = f < 0.5 ? C.cold.clone().lerp(C.comfort, f * 2) : C.comfort.clone().lerp(C.warm, (f - 0.5) * 2);
-                    roomTint.set(room, {color: c, opacity: 0.35});
-                }
-                if (layer === 'presence' && d.fn === FN.presence && st.active) roomTint.set(room, {color: C.accent, opacity: 0.3});
+                for (const rgb of t.colors) c.add(rgb ? new Color(...rgb) : C.light);
+                this._roomTint(id, c.multiplyScalar(1 / t.colors.length), 0.12 + 0.2 * t.level);
+            } else if (t.kind === 'temperature') {
+                const f = t.fraction;
+                this._roomTint(id, f < 0.5 ? C.cold.clone().lerp(C.comfort, f * 2) : C.comfort.clone().lerp(C.warm, (f - 0.5) * 2), 0.35);
+            } else if (t.kind === 'presence') {
+                this._roomTint(id, C.accent, 0.3);
             }
         }
-        for (const [id, t] of roomTint) this._roomTint(id, t.color, t.opacity);
         view._applyStoreys(1, null, view.state);
         view.requestRender();
     }

@@ -566,6 +566,35 @@ export function temperatureFraction(value, range = [18, 24]) {
     return Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
 }
 
+/**
+ * What tints each room under a layer — shared by the 3D view and the floor plan. `defs`: the binding definitions;
+ * `states`: Map id → state (DeviceBinding.state). Returns Map room id →
+ *   {kind: 'light', colors: [[r, g, b] | null …], level}   lamps that are on (null: the theme's light colour)
+ *   {kind: 'temperature', fraction}                        0 cold … 1 warm over `range`
+ *   {kind: 'presence'}                                     somebody is there
+ */
+export function roomTints(defs, states, index, {layer = 'lights', range = [18, 24]} = {}) {
+    const out = new Map();
+    const roomOf = d => d.room || (d.node ? index?.piece(d.node)?.room : null) || null;
+    for (const d of defs) {
+        const st = states.get(d.id);
+        const room = roomOf(d);
+        if (!st || !room) continue;
+        if (layer === 'lights' && d.fn === FN.light && st.on) {
+            const t = out.get(room) || {kind: 'light', colors: [], level: 0};
+            t.colors.push(st.color || null);
+            t.level = Math.max(t.level, st.level);
+            out.set(room, t);
+        }
+        if (layer === 'temperature' && d.fn === FN.temperature) {
+            const f = temperatureFraction(st.value, range);
+            if (f !== null) out.set(room, {kind: 'temperature', fraction: f});
+        }
+        if (layer === 'presence' && d.fn === FN.presence && st.active) out.set(room, {kind: 'presence'});
+    }
+    return out;
+}
+
 /** Parse "18,24" (or "18 24"); defaults when malformed. */
 export function parseRange(value, dflt = [18, 24]) {
     const parts = String(value ?? '').split(/[\s,;]+/).map(Number).filter(Number.isFinite);

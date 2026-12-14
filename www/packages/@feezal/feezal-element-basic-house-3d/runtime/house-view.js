@@ -13,37 +13,13 @@ import {isHouse, KIND} from '../format.js';
 import {StateLayer} from './state-layer.js';
 import {TIERS, tierShadows} from './tiers.js';
 import {solarPosition, sunDirection, daylight, compassPlace} from './sun.js';
+import {fetchModel, webgl2Available} from './plan.js';
 
-export {TIERS, tierShadows};
+export {TIERS, tierShadows, webgl2Available};
 
 const STRUCTURE_ROLES = new Set(['wall', 'floor', 'slab', 'ceiling']);
 const SUN_EVERY_MS = 5 * 60 * 1000;
 const LONG_PRESS_MS = 550;
-
-export function webgl2Available() {
-    try {
-        const c = document.createElement('canvas');
-        return !!c.getContext('webgl2');
-    } catch {
-        return false;
-    }
-}
-
-const bufferCache = new Map(); // url → Promise<ArrayBuffer>: a view switch does not fetch the model again
-
-function fetchModel(url) {
-    if (!bufferCache.has(url)) {
-        const p = fetch(url).then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            return r.arrayBuffer();
-        });
-        p.catch(() => bufferCache.delete(url));
-        bufferCache.set(url, p);
-        // keep the cache small: the last few models
-        if (bufferCache.size > 4) bufferCache.delete(bufferCache.keys().next().value);
-    }
-    return bufferCache.get(url);
-}
 
 const ROLE_OF_KIND = {
     [KIND.walls]: 'wall', [KIND.floors]: 'floor', [KIND.slabs]: 'slab', [KIND.ceilings]: 'ceiling',
