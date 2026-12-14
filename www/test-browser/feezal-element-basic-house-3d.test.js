@@ -14,6 +14,9 @@ import {Scene, Mesh, BoxGeometry, MeshStandardMaterial} from 'three';
 import {syntheticHome} from '../test/fixtures/house-3d/homes.js';
 import {setupFeezal, until} from './helpers.js';
 
+// these tests count frames and pick their tier themselves: no tier probe (it has its own tests)
+customElements.get('feezal-element-basic-house-3d').autoProbe = false;
+
 const hasWebgl2 = (() => {
     try {
         return !!document.createElement('canvas').getContext('webgl2');

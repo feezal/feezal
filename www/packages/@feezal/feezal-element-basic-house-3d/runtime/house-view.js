@@ -110,7 +110,7 @@ export class HouseView {
         }
         this.renderer = new WebGLRenderer({antialias: tier.antialias, alpha: true, powerPreference: 'default'});
         this.renderer.setClearColor(0x000000, 0);
-        this.renderer.setPixelRatio(tier.pixelRatio());
+        this.renderer.setPixelRatio(tier.pixelRatio(this.opts));
         const c = this.renderer.domElement;
         c.style.display = 'block';
         c.style.width = '100%';
@@ -153,7 +153,7 @@ export class HouseView {
 
     requestRender() {
         if (this._disposed || this._raf) return;
-        if (!this._visible || document.visibilityState === 'hidden') {
+        if (this._probing || !this._visible || document.visibilityState === 'hidden') {
             this._pending = true;
             return;
         }
@@ -190,12 +190,16 @@ export class HouseView {
             const tierChanged = (TIERS[o.quality] || TIERS.low).antialias !== (TIERS[prev.quality] || TIERS.low).antialias;
             if (tierChanged) this._createRenderer();
             else {
-                this.renderer.setPixelRatio((TIERS[o.quality] || TIERS.low).pixelRatio());
+                this.renderer.setPixelRatio((TIERS[o.quality] || TIERS.low).pixelRatio(this.opts));
                 this.resize();
             }
             this._applyShadows();
             this._resetMaterials();
             this._applyMaterials();
+        }
+        if ('lowPixelRatio' in o && o.lowPixelRatio !== prev.lowPixelRatio && !(o.quality && o.quality !== prev.quality)) {
+            this.renderer.setPixelRatio((TIERS[this.opts.quality] || TIERS.low).pixelRatio(this.opts));
+            this.resize();
         }
         if ('shadows' in o && o.shadows !== prev.shadows) {
             this._applyShadows();
@@ -210,6 +214,73 @@ export class HouseView {
         if ('orbit' in o || 'cameraEdit' in o || 'autoRotate' in o) this._applyOrbit();
         if ('furniture' in o || 'outdoor' in o) this._applyVisibility();
         this.requestRender();
+    }
+
+    // ---------- the tier probe ----------
+
+    /** Resolves when the view is on screen (the probe measures nothing that is not drawn). */
+    whenVisible() {
+        if (this._visible && document.visibilityState !== 'hidden') return Promise.resolve();
+        return new Promise(resolve => {
+            const check = () => {
+                if (this._disposed || (this._visible && document.visibilityState !== 'hidden')) {
+                    clearInterval(t);
+                    resolve();
+                }
+            };
+            const t = setInterval(check, 250);
+        });
+    }
+
+    /**
+     * The frame rate of the loaded house in a configuration ({quality, shadows, lowPixelRatio}; see TIERS): `warmup`
+     * frames to build the shaders and the shadow map, then `frames` timed frames, each render followed by a
+     * one-pixel read-back so the GPU's work is counted. One frame per animation frame: the page stays responsive.
+     * The view's own options are restored afterwards (the renderer, and so its anti-aliasing, stays as it is).
+     */
+    async measure(config, {frames = 6, warmup = 2} = {}) {
+        if (!this.info || this._disposed) throw new Error('No house to measure');
+        const keep = {quality: this.opts.quality, shadows: this.opts.shadows, lowPixelRatio: this.opts.lowPixelRatio};
+        this._probing = true;
+        if (this._raf) {
+            cancelAnimationFrame(this._raf);
+            this._raf = 0;
+        }
+        const apply = c => {
+            this.opts = {...this.opts, ...c};
+            this.renderer.setPixelRatio((TIERS[this.opts.quality] || TIERS.low).pixelRatio(this.opts));
+            const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
+            this.renderer.setSize(w, h, false);
+            this._applyShadows();
+            this._resetMaterials();
+            this._applyMaterials();
+        };
+        const times = [];
+        try {
+            apply(config);
+            const gl = this.renderer.getContext();
+            const px = new Uint8Array(4);
+            for (let i = 0; i < warmup + frames; i++) {
+                await new Promise(r => requestAnimationFrame(r));
+                if (this._disposed || this.contextLost) throw new Error('The view went away while measuring');
+                if (this._shadowDirty && this.renderer.shadowMap.enabled) {
+                    this.renderer.shadowMap.needsUpdate = true;
+                    this._shadowDirty = false;
+                }
+                const t0 = performance.now();
+                this.renderer.render(this.scene, this.camera);
+                gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+                if (i >= warmup) times.push(performance.now() - t0);
+                this.frames++;
+            }
+        } finally {
+            if (!this._disposed && !this.contextLost) apply(keep);
+            this._probing = false;
+            this.requestRender();
+        }
+        times.sort((a, b) => a - b);
+        const median = times[Math.floor(times.length / 2)] || 1000;
+        return 1000 / Math.max(0.1, median);
     }
 
     // ---------- sun and shadows ----------

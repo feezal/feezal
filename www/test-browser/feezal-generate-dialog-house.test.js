@@ -15,6 +15,9 @@ import '../src/feezal-generate-dialog.js';
 import {syntheticHome} from '../test/fixtures/house-3d/homes.js';
 import {fakeConnection, until} from './helpers.js';
 
+// these tests count frames and pick their tier themselves: no tier probe (it has its own tests)
+customElements.get('feezal-element-basic-house-3d').autoProbe = false;
+
 const PKGS = ['@feezal/feezal-element-glass-light', '@feezal/feezal-element-glass-contact', '@feezal/feezal-element-glass-switch'];
 
 const device = (id, area) => ({identifiers: [id], name: id, ...(area ? {suggested_area: area} : {})});

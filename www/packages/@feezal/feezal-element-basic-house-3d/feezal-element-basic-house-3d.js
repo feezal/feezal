@@ -1,7 +1,7 @@
 /* global feezal */
 import {FeezalElement, feezalBaseStyles, html, css, feezalBoolean} from '@feezal/feezal-element';
 import {LitElement} from 'lit';
-import {tierShadows} from './runtime/tiers.js';
+import {tierShadows, runProbe} from './runtime/tiers.js';
 import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText, parseRange, devicesOfRoom, FN, autoBind, bindEntity,
     stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea} from './bindings.js';
 
@@ -24,6 +24,8 @@ import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText,
 
 const QUALITY_KEY = 'feezal-house-3d-quality';
 const SHADOWS_KEY = 'feezal-house-3d-shadows';
+const PROBE_KEY = 'feezal-house-3d-probe';
+const DEVICE_EVENT = 'feezal-house-3d-device'; // on window: the device's setting changed (every house follows)
 const QUALITIES = ['low', 'medium', 'high'];
 const LAYERS = ['lights', 'temperature', 'presence', 'none'];
 const LAYER_NAMES = {lights: 'Lights', temperature: 'Temperature', presence: 'Presence', none: 'None'};
@@ -76,6 +78,60 @@ export function setDeviceShadows(v) {
         if (v === 'on' || v === 'off') globalThis.localStorage?.setItem(SHADOWS_KEY, v);
         else globalThis.localStorage?.removeItem(SHADOWS_KEY);
     } catch { /* storage blocked */ }
+}
+
+/** The last result of the tier probe on this device ({quality, shadows, lowPixelRatio, fps, at, size, dpr}), or null. */
+export function deviceProbe() {
+    try {
+        const v = JSON.parse(globalThis.localStorage?.getItem(PROBE_KEY) || 'null');
+        return v && typeof v === 'object' && v.v === 1 ? v : null;
+    } catch {
+        return null;
+    }
+}
+
+export function setDeviceProbe(rec) {
+    try {
+        if (rec) globalThis.localStorage?.setItem(PROBE_KEY, JSON.stringify({v: 1, ...rec}));
+        else globalThis.localStorage?.removeItem(PROBE_KEY);
+    } catch { /* storage blocked */ }
+}
+
+/** The pixel ratio of the low tier on this device: below 1 where the probe found it bound by the pixels it fills. */
+export function deviceLowPixelRatio() {
+    const r = deviceProbe()?.lowPixelRatio;
+    return r > 0 && r <= 1 ? r : 1;
+}
+
+let _probeRun = null; // one probe per page at a time; the other houses wait for its result
+
+/**
+ * Measure this device on a loaded view and store the tier it calls for (quality, shadows on medium, the low tier's
+ * pixel ratio). Every house on the page follows. Resolves to the stored result.
+ */
+export async function probeDevice(view) {
+    if (_probeRun) return _probeRun;
+    _probeRun = (async () => {
+        await view.whenVisible();
+        const res = await runProbe(c => view.measure(c));
+        const rec = {...res, at: new Date().toISOString(), size: [view.container.clientWidth, view.container.clientHeight], dpr: globalThis.devicePixelRatio || 1};
+        setDeviceProbe(rec);
+        setDeviceQuality(res.quality);
+        // "auto" lets high keep its shadows should the user pick it later; "on" is the medium tier's opt-in
+        setDeviceShadows(res.quality === 'medium' && res.shadows ? 'on' : 'auto');
+        return deviceProbe();
+    })();
+    try {
+        return await _probeRun;
+    } finally {
+        _probeRun = null;
+        globalThis.dispatchEvent?.(new CustomEvent(DEVICE_EVENT));
+    }
+}
+
+/** Is a probe running on this page? */
+export function probeRunning() {
+    return !!_probeRun;
 }
 
 /** The tier to use: an explicit attribute value, else this device's choice, else low. */
@@ -185,6 +241,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         _confirm: {state: true},
         _layer: {state: true},
         _tick: {state: true},
+        _probing: {state: true},
     };
 
     static styles = [feezalBaseStyles, css`
@@ -250,6 +307,11 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             border: 1px solid var(--feezal-house-3d-accent-color);
         }
         .probe { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+        .measuring {
+            position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 2;
+            font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap;
+            color: var(--secondary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color);
+        }
         .summary {
             position: absolute; right: 8px; top: 8px; z-index: 1; display: flex; gap: 6px; align-items: center;
             max-width: calc(100% - 140px); flex-wrap: wrap; justify-content: flex-end;
@@ -312,6 +374,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this._confirm = null; // {question, action, run}
         this._layer = null; // the layer chosen on the dashboard (this session), else the attribute
         this._tick = 0;
+        this._probing = false;
         this._status = 'empty';
         this._error = '';
         this._storeys = [];
@@ -332,6 +395,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             // "adjust view" in the editor: the drag turns the camera, it must not move the element
             if (this._cameraEdit) e.stopPropagation();
         };
+        this._onDevice = () => this._applyDevice();
         // the editor ends the interactive mode (Escape, another selection)
         this.addEventListener('feezal-interactive-end', () => {
             if (this._cameraEdit) this.cameraEdit = false;
@@ -383,12 +447,14 @@ class FeezalElementBasicHouse3d extends FeezalElement {
 
     connectedCallback() {
         super.connectedCallback();
+        globalThis.addEventListener?.(DEVICE_EVENT, this._onDevice);
         if (this.hasUpdated) this._ensureView();
         this._wireBindings();
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        globalThis.removeEventListener?.(DEVICE_EVENT, this._onDevice);
         this.cameraEdit = false;
         this._unwireBindings();
         clearTimeout(this._idleTimer);
@@ -567,6 +633,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                     autoRotate: this.autoRotate,
                     sun: this.sun,
                     shadows: this._shadows(),
+                    lowPixelRatio: deviceLowPixelRatio(),
                     colors: this._viewColors,
                     onState: e => this._onViewEvent(e),
                 });
@@ -588,6 +655,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             this._status = 'ready';
             this._pushStates();
             this.dispatchEvent(new CustomEvent('feezal-house-3d-load', {bubbles: true, composed: true, detail: {mode: info.mode, storeys: info.storeys}}));
+            this._maybeProbe();
         } catch (e) {
             if (token !== this._loadToken) return;
             this._status = 'error';
@@ -692,13 +760,43 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     _setTier(q) {
         setDeviceQuality(q);
         this._menu = false;
-        this._view?.setOptions({quality: resolveQuality(this.quality), shadows: this._shadows()});
+        globalThis.dispatchEvent(new CustomEvent(DEVICE_EVENT));
     }
 
     _setShadows(v) {
         setDeviceShadows(v);
         this._menu = false;
-        this._view?.setOptions({shadows: this._shadows()});
+        globalThis.dispatchEvent(new CustomEvent(DEVICE_EVENT));
+    }
+
+    /** The device's setting changed (here, in another house on the page, or by the probe): follow it. */
+    _applyDevice() {
+        this._view?.setOptions({quality: resolveQuality(this.quality), shadows: this._shadows(), lowPixelRatio: deviceLowPixelRatio()});
+        this.requestUpdate();
+    }
+
+    /**
+     * The tier probe runs on a device's first start: when the quality is left to the device and the device has not
+     * chosen one (nor been measured) yet. A house that loads while another one measures waits for its result.
+     */
+    _maybeProbe() {
+        if (!FeezalElementBasicHouse3d.autoProbe || QUALITIES.includes(this.quality)) return;
+        if (deviceQuality() && !probeRunning()) return;
+        this.measureDevice();
+    }
+
+    /** Measure this device now (the settings menu's "Measure again"); resolves to the stored result, or null. */
+    async measureDevice() {
+        if (!this._view || this._status !== 'ready') return null;
+        this._menu = false;
+        this._probing = true;
+        try {
+            return await probeDevice(this._view);
+        } catch {
+            return null; // the view went away or lost its context: the stored setting stays
+        } finally {
+            this._probing = false;
+        }
     }
 
     _setLayer(l) {
@@ -728,6 +826,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             ${this._menu ? html`<div class="menu" role="menu">
                 <div class="title">${fixed ? `Quality: ${current} (set for all devices)` : 'Quality on this device'}</div>
                 ${fixed ? '' : QUALITIES.map(q => html`<button role="menuitemradio" aria-checked="${current === q}" @click="${() => this._setTier(q)}">${q}</button>`)}
+                ${fixed ? '' : html`<div class="title probe-result">${probeText(deviceProbe())}</div>
+                    <button class="measure" @click="${() => this.measureDevice()}">Measure again</button>`}
                 ${current === 'medium' ? html`<div class="title">Sun shadows on this device</div>
                     ${['auto', 'on', 'off'].map(v => html`<button role="menuitemradio" aria-checked="${deviceShadows() === v}" @click="${() => this._setShadows(v)}">${v === 'auto' ? 'off (auto)' : v}</button>`)}` : ''}
                 ${this._live.length ? html`<div class="title">Room colour</div>
@@ -862,10 +962,19 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             ${this._settings()}
             ${this._panelView()}
             ${this._confirmView()}
+            ${this._probing ? html`<div class="measuring" role="status">Measuring this device …</div>` : ''}
             ${this._cameraEdit ? html`<div class="editing">Drag to turn, scroll to zoom, right-drag to move, then save the view in the inspector. Esc ends.</div>` : ''}
             ${this._placeholder()}
         `;
     }
+}
+
+/** The probe's result in words, for the settings menu. */
+function probeText(p) {
+    if (!p) return 'Not measured on this device';
+    const fps = Math.round(p.fps?.[p.quality === 'low' ? (p.lowPixelRatio < 1 ? 'lowScaled' : 'low') : p.quality === 'high' ? 'high' : p.shadows ? 'mediumShadows' : 'medium'] || 0);
+    const what = `${p.quality}${p.quality === 'medium' && p.shadows ? ' with shadows' : ''}${p.quality === 'low' && p.lowPixelRatio < 1 ? ` at ${p.lowPixelRatio}× pixels` : ''}`;
+    return `Measured: ${what}${fps ? ` (${fps} fps)` : ''}`;
 }
 
 /** A device's state in words, for the plain panel rows. */
@@ -889,6 +998,9 @@ function stateText(d) {
             return st.known ? (st.on ? 'on' : 'off') : '';
     }
 }
+
+/** Run the tier probe on a device's first start (tests switch it off to keep their frame counts). */
+FeezalElementBasicHouse3d.autoProbe = true;
 
 customElements.define('feezal-element-basic-house-3d', FeezalElementBasicHouse3d);
 

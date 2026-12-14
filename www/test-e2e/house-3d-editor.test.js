@@ -25,6 +25,8 @@ let page;
 beforeAll(async () => {
     stack = await startStack();
     page = stack.page;
+    // a tier chosen for this browser: no tier probe redrawing the house under the drags (it has its own tests)
+    await page.addInitScript(() => localStorage.setItem('feezal-house-3d-quality', 'low'));
     await deploySite(stack.baseUrl, {name: SITE, html: HTML});
     const {glb} = await importSh3d(syntheticHome(), {sourceName: 'synthetic.sh3d'});
     const res = await fetch(`${stack.baseUrl}/api/assets/${SITE}?category=site&path=${encodeURIComponent(ASSET)}`, {
