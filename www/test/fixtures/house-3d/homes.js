@@ -326,3 +326,39 @@ export function homeWithBoxes(xml) {
     }
     return zip(files);
 }
+
+/** A roof slope: a slab 0.1 thick that rises from the front (z = 0) to the back (z = 1) of its 1×1×1 box. */
+function slopeObj() {
+    const l = ['mtllib parts.mtl', 'g slope', 'usemtl wood'];
+    const v = [];
+    for (const z of [0, 1]) for (const [x, dy] of [[0, 0], [1, 0], [1, 0.1], [0, 0.1]]) v.push([x, z * 0.9 + dy, z]);
+    for (const p of v) l.push(`v ${p.join(' ')}`);
+    for (const q of [[1, 4, 3, 2], [5, 6, 7, 8], [1, 2, 6, 5], [2, 3, 7, 6], [3, 4, 8, 7], [4, 1, 5, 8]]) l.push(`f ${q.join(' ')}`);
+    return l.join('\n');
+}
+
+/**
+ * A house with a roof as Sweet Home 3D has them: two storeys (x 0…600, y 0…400 cm; the attic at 262 cm), and on
+ * the attic two roof pieces of 600 × 190 cm rising towards each other — "Roof" from y 5 to 195, its mirror image
+ * beyond a slit of `gap` cm. A chair stands under them.
+ */
+export function roofHomeXml({gap = 30, names = ['Roof', 'Rotes Schieferdach']} = {}) {
+    const slope = (id, name, y, angle) => `<pieceOfFurniture id='${id}' level='attic' name='${name}' model='models/slope.obj' x='300' y='${y}' angle='${angle}' width='600' depth='190' height='150'/>`;
+    return `<?xml version='1.0'?>
+<home version='7200' name='roof.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  <level id='attic' name='Attic' elevation='262.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${rectWalls('wg', 'ground', [0, 0], [600, 400], true)}
+  ${rectWalls('wa', 'attic', [0, 0], [600, 400], true)}
+  ${room("id='room-down' level='ground' name='Down'", [10, 10], [590, 390])}
+  ${room("id='room-attic' level='attic' name='Attic' ceilingVisible='false'", [10, 10], [590, 390])}
+  ${slope('roof-a', names[0], 100, 0)}
+  ${slope('roof-b', names[1], 195 + gap + 95, 3.1415927)}
+  <pieceOfFurniture id='chair-attic' level='attic' name='Chair' model='models/chair.obj' x='300' y='100' width='45' depth='45' height='95'/>
+</home>`;
+}
+
+/** The house with a roof as .sh3d bytes. */
+export function roofHome(o) {
+    return zip({'Home.xml': roofHomeXml(o), 'models/parts.mtl': MTL, 'models/slope.obj': slopeObj(), 'models/chair.obj': chairObj()});
+}

@@ -8,6 +8,7 @@ import {DEFAULT_BUDGET, wantedBudget, looksLikeVegetation, allocate} from './bud
 import {MeshBuf, CM, toGl, round3, polygonArea, pointInPolygon, mat4} from './geom.js';
 import {writeGlb} from './glb.js';
 import {HOUSE_FORMAT, KIND} from '../format.js';
+import {roofName} from '../runtime/roofs.js';
 
 const MATERIALS = {
     wall: {color: [0.92, 0.91, 0.89], extras: {kind: 'wall'}},
@@ -239,6 +240,8 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
             triangles: variant.triangles,
         };
         if (x.item.vegetation) extras.vegetation = true;
+        // a roof is furniture in the plan; the view keeps it out of the way of the storey that is looked into
+        if (x.kind === KIND.furniture && (roofName(p.name) || roofName(p.catalogId))) extras.roof = true;
         if (p.creator) extras.creator = p.creator;
         if (p.license) extras.license = p.license;
         if (Object.keys(p.properties).length) extras.properties = p.properties;

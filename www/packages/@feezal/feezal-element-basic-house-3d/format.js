@@ -8,6 +8,7 @@
 //       ceilings              {kind:'ceilings'}              hidden in the storey view
 //       room:<name>           {kind:'room', id, name, area, polygon [[x, z]…], centre, …}   no mesh; the polygon is for picking
 //       furniture / outdoor   {kind:'furniture'|'outdoor', pieces:[…]}  merged; each piece with its vertex ranges
+//                             a piece that is a roof carries `roof: true` (files before 0.5.9: told by its name)
 //       openings              {kind:'openings', pieces:[…]}  the frames of doors and windows, merged
 //       lights                {kind:'lights', pieces:[…]}    lamps, merged; ranges let a lamp be tinted alone
 //       door:<name> / window:<name>   {kind, id, sashes, mirrored, …}  no mesh of their own (the frame is in `openings`)

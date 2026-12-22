@@ -4,7 +4,7 @@
 import {
     WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Color, Box3, Vector3, Vector2,
     MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, PCFShadowMap, MeshDepthMaterial, RGBADepthPacking,
-    NoToneMapping, NeutralToneMapping,
+    NoToneMapping, NeutralToneMapping, BufferGeometry, BufferAttribute, Mesh,
 } from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -17,12 +17,13 @@ import {solarPosition, sunDirection, daylight, compassPlace} from './sun.js';
 import {fetchModel, webgl2Available} from './plan.js';
 import {NaturalLook, NATURAL} from './natural.js';
 import {parseFloors} from './floors.js';
+import {isRoof, roofShape, findRidges, ridgeCap} from './roofs.js';
 
 export {TIERS, tierShadows, webgl2Available};
 
 const STRUCTURE_ROLES = new Set(['wall', 'floor', 'slab', 'ceiling']);
 /** Does a mesh of this role belong to the building's shell (it casts the sun's shadow)? A natural floor is a floor. */
-const isStructure = role => STRUCTURE_ROLES.has(role) || role.startsWith('floor:');
+const isStructure = role => STRUCTURE_ROLES.has(role) || role === 'roof' || role.startsWith('floor:');
 // the light of the clay and colors looks: a white sun, a white sky
 const PLAIN_LIGHT = {sun: 0xffffff, sky: 0xffffff, bounce: 0x9a948a, sunIntensity: 1.4, skyIntensity: 1.9};
 const SUN_EVERY_MS = 5 * 60 * 1000;
@@ -38,6 +39,7 @@ const TAP_SLOP = 8; // px
 const TAP_TIME = 600; // ms
 const SWING_MS = 900;
 const ROOM_SWING_MS = 800;
+const ROOF_RIM = 0.3; // m: what is left of a roof on the storey that is looked into — where its slope starts
 const ROOM_CUT = 1.05; // m above the floor: the walls between the camera and the room are cut there in a room view
 
 export class HouseView {
@@ -454,6 +456,7 @@ export class HouseView {
         this.root = gltf.scene;
         this.scene.add(this.root);
         this.info = this._classify(this.root);
+        this._splitRoofs();
         this._fitScene();
         this.stateLayer = this.info.mode === 'house' ? new StateLayer(this) : null;
         this._resetMaterials();
@@ -477,6 +480,7 @@ export class HouseView {
         this._natural = null;
         this.stateLayer?.dispose();
         this.stateLayer = null;
+        for (const s of this.info?.storeys || []) s.roofDepth?.dispose();
         this.scene.remove(this.root);
         this.root.traverse(o => {
             if (o.isMesh) {
@@ -572,6 +576,104 @@ export class HouseView {
         this.sun.target.position.copy(c);
     }
 
+    // ---------- roofs ----------
+
+    /**
+     * Roofs are furniture in the house file (a catalogue model per slope), merged with the rest of a level's
+     * furniture. Here they become meshes of their own — the same vertices, their triangles taken out of the
+     * furniture's index — so a storey view can take them away from above its rooms (see _applyStoreys). Where two
+     * slopes stop short of meeting at the ridge, the slit is closed with a small piece of roof of its own.
+     */
+    _splitRoofs() {
+        const info = this.info;
+        if (info.mode !== 'house') return;
+        const shapes = [];
+        const v = new Vector3();
+        for (const rec of [...info.meshes]) {
+            if (rec.role !== 'furniture' || rec.storey < 0) continue;
+            let node = rec.mesh.parent;
+            while (node && !Array.isArray(node.userData?.pieces)) node = node.parent;
+            const roofs = (node?.userData.pieces || []).filter(p => isRoof(p) && p.ranges?.opaque);
+            const index = rec.mesh.geometry.index;
+            if (!roofs.length || !index) continue;
+            const ranges = roofs.map(p => p.ranges.opaque);
+            const inRoof = i => ranges.some(([first, count]) => i >= first && i < first + count);
+            const keep = [], take = [];
+            const idx = index.array;
+            for (let i = 0; i < idx.length; i += 3) (inRoof(idx[i]) ? take : keep).push(idx[i], idx[i + 1], idx[i + 2]);
+            if (!take.length) continue;
+            const g = new BufferGeometry();
+            for (const [name, attr] of Object.entries(rec.mesh.geometry.attributes)) g.setAttribute(name, attr);
+            g.setIndex(new BufferAttribute(new idx.constructor(take), 1));
+            rec.mesh.geometry.setIndex(new BufferAttribute(new idx.constructor(keep), 1));
+            rec.mesh.geometry.computeBoundingSphere();
+            g.boundingSphere = rec.mesh.geometry.boundingSphere.clone();
+            const mesh = new Mesh(g, rec.mesh.material);
+            mesh.name = 'roofs';
+            mesh.userData = {originalMaterial: rec.mesh.userData.originalMaterial};
+            // the furniture's mesh carries the transform its vertices are stored in
+            mesh.position.copy(rec.mesh.position);
+            mesh.quaternion.copy(rec.mesh.quaternion);
+            mesh.scale.copy(rec.mesh.scale);
+            rec.mesh.parent.add(mesh);
+            mesh.updateMatrixWorld(true);
+            info.meshes.push({...rec, mesh, role: 'roof', roof: true});
+            // the shape of each slope, from its vertices (a couple of thousand are plenty)
+            const pos = g.attributes.position, col = g.attributes.color;
+            for (const piece of roofs) {
+                const [first, count] = piece.ranges.opaque;
+                const points = [];
+                const step = Math.max(1, Math.floor(count / 2000));
+                for (let i = first; i < first + count; i += step) points.push(v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).toArray());
+                const shape = roofShape(points, piece.angle || 0);
+                if (!shape) continue;
+                // the slope's colour: the one most of its vertices have (the tiles, not the boards at its edges)
+                const seen = new Map();
+                let colour = [1, 1, 1], most = 0;
+                for (let i = first; col && i < first + count; i += step) {
+                    const c = [col.getX(i), col.getY(i), col.getZ(i)];
+                    const key = c.map(x => Math.round(x * 64)).join();
+                    const n = (seen.get(key) || 0) + 1;
+                    seen.set(key, n);
+                    if (n > most) [most, colour] = [n, c];
+                }
+                shapes.push({...shape, id: piece.id, level: rec.level, storey: rec.storey, kind: rec.kind, colour, base: piece.position?.[1] ?? shape.y0});
+            }
+        }
+        // per storey: where its roofs start and end (the storey view cuts them just above their start)
+        for (const s of shapes) {
+            const st = info.storeys[s.storey];
+            st.roof = st.roof ? {base: Math.min(st.roof.base, s.base), top: Math.max(st.roof.top, s.y1)} : {base: s.base, top: s.y1};
+        }
+        const levelNode = id => info.storeys.flatMap(s => s.nodes).find(n => n.userData.id === id);
+        const caps = new Map(); // level → {position, normal, color, rec}
+        for (const ridge of findRidges(shapes)) {
+            const {a} = ridge;
+            const {position, normal} = ridgeCap(ridge);
+            if (!caps.has(a.level)) caps.set(a.level, {position: [], normal: [], color: [], of: a});
+            const c = caps.get(a.level);
+            c.position.push(...position);
+            c.normal.push(...normal);
+            for (let i = 0; i < position.length; i += 3) c.color.push(...a.colour);
+            const st = info.storeys[a.storey];
+            st.roof.top = Math.max(st.roof.top, ridge.y + ridge.rise);
+        }
+        for (const [level, c] of caps) {
+            const node = levelNode(level);
+            if (!node) continue;
+            const g = new BufferGeometry();
+            g.setAttribute('position', new BufferAttribute(new Float32Array(c.position), 3));
+            g.setAttribute('normal', new BufferAttribute(new Float32Array(c.normal), 3));
+            g.setAttribute('color', new BufferAttribute(new Float32Array(c.color), 3));
+            g.computeBoundingSphere();
+            const mesh = new Mesh(g);
+            mesh.name = 'roof-ridges';
+            node.add(mesh);
+            info.meshes.push({mesh, level, role: 'roof', kind: c.of.kind, storey: c.of.storey, roof: true, ridge: true});
+        }
+        this.ridges = caps.size ? [...caps.keys()] : [];
+    }
+
     // ---------- the look ----------
 
     _materialSet(storey) {
@@ -608,6 +710,7 @@ export class HouseView {
                 furniture: own(),
                 light: own(),
                 opening: own(),
+                roof: own(),
                 glass: mk(0xffffff, {transparent: true, opacity: 0.3, depthWrite: false, vertexColors: true}),
             };
             set.wall.userData.fzTop = NATURAL.wallTop;
@@ -620,6 +723,7 @@ export class HouseView {
             slab: mk(wall.clone().multiplyScalar(0.7)),
             floor: mk(floor),
             furniture: look === 'colors' ? mk(0xffffff, {vertexColors: true}) : mk(furniture),
+            roof: look === 'colors' ? mk(0xffffff, {vertexColors: true}) : mk(furniture),
             light: look === 'colors' ? mk(0xffffff, {vertexColors: true}) : mk(furniture.clone().lerp(accent, 0.25)),
             opening: look === 'colors' ? mk(0xffffff, {vertexColors: true}) : mk(opening),
             glass: mk(look === 'colors' ? 0xffffff : wall.clone().lerp(accent, 0.3), {transparent: true, opacity: 0.3, depthWrite: false, vertexColors: look === 'colors'}),
@@ -790,7 +894,7 @@ export class HouseView {
         } else {
             this.anim = {
                 t0: performance.now(), dur: room || this._room(from) ? ROOM_SWING_MS : SWING_MS, from: this._currentView(), to: view,
-                storeys: this.info.storeys.map(s => ({offset: s.offset, opacity: s.opacity})),
+                storeys: this.info.storeys.map(s => ({offset: s.offset, opacity: s.opacity, roofCut: s.roofCut ?? null})),
                 cut: this._cutH, cutStorey: this._cutStorey, inset: [this._inset, inset],
             };
             this._applyStoreys(0, this.anim.storeys, next);
@@ -892,6 +996,18 @@ export class HouseView {
                 m.depthWrite = role !== 'glass' && !fading;
             }
             this.stateLayer?.fade(i, s.opacity);
+            // The roofs of the storey looked into, and of the storeys below that reach up into it, come down to a rim
+            // just above where they start: the rooms under the slopes are open, and one still sees where the slope
+            // begins. They come down while the camera swings in and rise again as it swings out.
+            if (s.roof) {
+                const whole = s.roof.top + 0.05;
+                const cut = sel >= 0 && i <= sel ? Math.max(this.info.storeys[sel].elevation, s.roof.base) + ROOF_RIM : whole;
+                const begin = from && from[i].roofCut != null ? from[i].roofCut : from ? whole : cut;
+                s.roofCut = begin + (Math.min(cut, whole) - begin) * e;
+                s.roofU ||= {fzRoofOn: {value: 0}, fzRoofY: {value: 0}};
+                s.roofU.fzRoofOn.value = s.roofCut < whole - 1e-3 ? 1 : 0;
+                s.roofU.fzRoofY.value = s.roofCut + s.offset;
+            }
         });
         this._shadowDirty = true; // the storeys may have moved: the shadows move with them (drawn at the next frame)
         // The house view looks into the top storey (a model without a roof would otherwise be a closed box);
@@ -1007,6 +1123,32 @@ export class HouseView {
                     .replace('#include <color_fragment>', `#include <color_fragment>\nif (vFzUp > 0.9) diffuseColor.rgb *= ${top.toFixed(3)};`);
             }
         };
+        // a roof is cut at a height (see _applyStoreys); what is cut away throws no shadow either
+        const roofInject = uniforms => shader => {
+            Object.assign(shader.uniforms, uniforms);
+            shader.vertexShader = shader.vertexShader
+                .replace('#include <common>', '#include <common>\nvarying float vFzRoofY;')
+                .replace('#include <project_vertex>', '#include <project_vertex>\nvFzRoofY = (modelMatrix * vec4(transformed, 1.0)).y;');
+            shader.fragmentShader = shader.fragmentShader
+                .replace('#include <common>', '#include <common>\nvarying float vFzRoofY;\nuniform float fzRoofOn, fzRoofY;')
+                .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fzRoofOn > 0.5 && vFzRoofY > fzRoofY) discard;');
+        };
+        this.info.storeys.forEach((s, i) => {
+            if (!s.roofU) return;
+            const m = this._materialSet(i).roof;
+            if (m && m.userData.fzRoof !== s.roofU) {
+                m.userData.fzRoof = s.roofU;
+                m.onBeforeCompile = roofInject(s.roofU);
+                m.customProgramCacheKey = () => 'fz-roof-cut';
+                m.needsUpdate = true;
+            }
+            if (!s.roofDepth) {
+                s.roofDepth = new MeshDepthMaterial({depthPacking: RGBADepthPacking});
+                s.roofDepth.onBeforeCompile = roofInject(s.roofU);
+                s.roofDepth.customProgramCacheKey = () => 'fz-roof-cut-depth';
+                for (const r of this.info.meshes) if (r.roof && r.storey === i) r.mesh.customDepthMaterial = s.roofDepth;
+            }
+        });
         // the walls cut away throw no shadow into the room either: their shadow pass takes the same cut
         if (!this._cutDepth) {
             this._cutDepth = new MeshDepthMaterial({depthPacking: RGBADepthPacking});
@@ -1098,8 +1240,13 @@ export class HouseView {
         // the parts of walls, doors and windows cut away in a room view are not there to be hit
         const CUT_ROLES = new Set(['wall', 'opening', 'glass']);
         const hit = ray.intersectObjects([...targets, ...panes], false).find(h => {
-            if (this._cutH === null) return true;
             const rec = this.info.meshes.find(x => x.mesh === h.object);
+            // nor is the part of a roof that a storey view took away
+            if (rec?.roof) {
+                const u = this.info.storeys[rec.storey]?.roofU;
+                if (u?.fzRoofOn.value && h.point.y > u.fzRoofY.value) return false;
+            }
+            if (this._cutH === null) return true;
             return !(rec && CUT_ROLES.has(rec.role) && this._isCut(h.point));
         });
         if (!hit) return {storey: null, piece: null, room: null};
