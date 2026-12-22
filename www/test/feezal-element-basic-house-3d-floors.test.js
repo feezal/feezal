@@ -13,7 +13,7 @@ import {importSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/impo
 import {readPlan} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/plan.js';
 import {storeyPlan} from '../packages/@feezal/feezal-element-basic-house-3d/plan-view.js';
 import {Color} from 'three';
-import {syntheticHome} from './fixtures/house-3d/homes.js';
+import {syntheticHome, homeWithBoxes} from './fixtures/house-3d/homes.js';
 
 describe('the floor a room name speaks of', () => {
     it.each([
@@ -166,6 +166,38 @@ describe('the floor of a room', () => {
         expect(roomFloor(painted, parseFloors({rooms: {r: 'tile:dark'}}))).toEqual({kind: 'tile', color: FLOOR_KINDS.tile.tones.dark, chosen: true});
         // a kind alone keeps the painted colour
         expect(roomFloor(painted, parseFloors({rooms: {r: 'tile'}})).color).toBe('#336699');
+    });
+});
+
+describe('the floors painted in the plan', () => {
+    const xml = `<?xml version='1.0'?>
+<home version='7200' name='painted.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  <room id='r-painted' level='ground' name='Living' floorColor='FF787B87'><point x='0' y='0'/><point x='400' y='0'/><point x='400' y='300'/><point x='0' y='300'/></room>
+  <room id='r-textured' level='ground' name='Living 2'><texture attribute='ceilingTexture' name='Parquet' image='1'/><texture attribute='floorTexture' name='Green small ceramic' catalogId='x#bathroom_tiles_2' width='100' height='100' image='2'/><point x='400' y='0'/><point x='800' y='0'/><point x='800' y='300'/><point x='400' y='300'/></room>
+  <room id='r-one' level='ground' name='Lawn side'><texture attribute='floorTexture' name='Gras' image='3'/><point x='0' y='300'/><point x='800' y='300'/><point x='800' y='600'/><point x='0' y='600'/></room>
+  <room id='r-plain' level='ground' name='Bath'><point x='800' y='0'/><point x='1000' y='0'/><point x='1000' y='300'/><point x='800' y='300'/></room>
+</home>`;
+    let index;
+    beforeAll(async () => {
+        index = new Map((await importSh3d(homeWithBoxes(xml))).report.plan[0].rooms.map(r => [r.id, r]));
+    });
+
+    it('are kept by the importer: the colour, and the name of a texture', () => {
+        expect(index.get('r-painted').floorColor).toBe('#787b87');
+        expect(index.get('r-painted').floorTexture).toBeUndefined();
+        expect(index.get('r-textured').floorTexture).toBe('Green small ceramic x#bathroom_tiles_2');
+        expect(index.get('r-one').floorTexture).toBe('Gras');
+        expect(index.get('r-plain')).not.toHaveProperty('floorColor');
+        expect(index.get('r-plain')).not.toHaveProperty('floorTexture');
+    });
+
+    it('win over the guess from the room\'s name, and lose to a choice', () => {
+        expect(roomFloor(index.get('r-painted'))).toEqual({kind: 'wood', color: '#787b87', chosen: false});
+        expect(roomFloor(index.get('r-textured')).kind).toBe('tile');
+        expect(roomFloor(index.get('r-one')).kind).toBe('grass');
+        expect(roomFloor(index.get('r-plain')).kind).toBe('tile');
+        expect(roomFloor(index.get('r-painted'), parseFloors({rooms: {'r-painted': 'stone:dark'}}))).toMatchObject({kind: 'stone', color: FLOOR_KINDS.stone.tones.dark});
     });
 });
 

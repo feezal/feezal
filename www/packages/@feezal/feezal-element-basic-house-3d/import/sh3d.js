@@ -30,6 +30,12 @@ export function alphaOf(hex) {
     return ((parseInt(hex, 16) >>> 24) & 255) / 255;
 }
 
+/** The name of a room's floor texture ("Vertical wood eTeksScopia#vertical-wood": its name and catalogue id), or null. */
+function floorTexture(room) {
+    const t = [].concat(room.texture || []).find(x => x?.attribute === 'floorTexture');
+    return t ? [t.name, t.catalogId].filter(Boolean).join(' ') || null : null;
+}
+
 /**
  * Open the archive lazily: list the entries, inflate Home.xml; `read(name)` inflates an entry on demand and
  * `prefetch(names)` inflates many in one pass over the zip. `release(name)` drops an inflated entry again.
@@ -138,6 +144,9 @@ export function parseHomeXml(xml) {
             level,
             points: (r.point || []).map(p => [num(p.x), num(p.y)]),
             floorVisible: bool(r.floorVisible, true),
+            // what was painted on the floor in the plan: a colour, or a texture (only its name is kept)
+            floorColor: r.floorColor ? `#${String(r.floorColor).slice(-6).toLowerCase()}` : null,
+            floorTexture: floorTexture(r),
             ceilingVisible: bool(r.ceilingVisible, true),
             ceilingFlat: bool(r.ceilingFlat, false),
         };

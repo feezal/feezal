@@ -7,6 +7,7 @@
 //       floors / slabs        {kind:'floors'} / {kind:'slabs'}
 //       ceilings              {kind:'ceilings'}              hidden in the storey view
 //       room:<name>           {kind:'room', id, name, area, polygon [[x, z]…], centre, …}   no mesh; the polygon is for picking
+//                             floorColor ("#rrggbb") / floorTexture (a name): what the plan paints on the floor, if anything
 //       furniture / outdoor   {kind:'furniture'|'outdoor', pieces:[…]}  merged; each piece with its vertex ranges
 //                             a piece that is a roof carries `roof: true` (files before 0.5.9: told by its name)
 //       openings              {kind:'openings', pieces:[…]}  the frames of doors and windows, merged

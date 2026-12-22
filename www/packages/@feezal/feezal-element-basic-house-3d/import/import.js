@@ -143,6 +143,8 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
                 centre: toGl(cx / pts.length, cy / pts.length, r.level.elevation).map(round3),
                 floorElevation: round3(r.level.elevation * CM), ceilingHeight: round3(r.level.height * CM),
                 floorVisible: r.floorVisible, ceilingVisible: r.ceilingVisible,
+                // the natural look lays this floor (see runtime/floors.js)
+                ...(r.floorColor ? {floorColor: r.floorColor} : {}), ...(r.floorTexture ? {floorTexture: r.floorTexture} : {}),
             },
         });
     }
