@@ -4,6 +4,7 @@
 import {
     WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Color, Box3, Vector3, Vector2,
     MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, PCFShadowMap, MeshDepthMaterial, RGBADepthPacking,
+    NoToneMapping, NeutralToneMapping,
 } from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -14,10 +15,16 @@ import {StateLayer} from './state-layer.js';
 import {TIERS, tierShadows} from './tiers.js';
 import {solarPosition, sunDirection, daylight, compassPlace} from './sun.js';
 import {fetchModel, webgl2Available} from './plan.js';
+import {NaturalLook, NATURAL} from './natural.js';
+import {parseFloors} from './floors.js';
 
 export {TIERS, tierShadows, webgl2Available};
 
 const STRUCTURE_ROLES = new Set(['wall', 'floor', 'slab', 'ceiling']);
+/** Does a mesh of this role belong to the building's shell (it casts the sun's shadow)? A natural floor is a floor. */
+const isStructure = role => STRUCTURE_ROLES.has(role) || role.startsWith('floor:');
+// the light of the clay and colors looks: a white sun, a white sky
+const PLAIN_LIGHT = {sun: 0xffffff, sky: 0xffffff, bounce: 0x9a948a, sunIntensity: 1.4, skyIntensity: 1.9};
 const SUN_EVERY_MS = 5 * 60 * 1000;
 const LONG_PRESS_MS = 550;
 
@@ -38,7 +45,8 @@ export class HouseView {
      * @param {HTMLElement} container  the element the canvas goes into
      * @param {object} o
      * @param {'low'|'medium'|'high'} [o.quality]
-     * @param {'auto'|'clay'|'colors'} [o.look]
+     * @param {'auto'|'clay'|'colors'|'natural'} [o.look]
+     * @param {object|string} [o.floors]  the floors chosen for storeys and rooms in the natural look (floors.js parseFloors)
      * @param {object} [o.colors]  {wall, floor, furniture, opening, accent} as CSS colour strings
      * @param {'off'|'mouse'|'on'} [o.orbit]
      * @param {boolean} [o.cameraEdit]  the editor's "adjust view" mode: orbit always on
@@ -76,6 +84,8 @@ export class HouseView {
         this._materials = new Map();
         this._own = new Map(); // storey → Map key → material: per-piece colours (glowing lamps, open leaves, blinds)
         this.stateLayer = null;
+        this._natural = null; // the floors and the ground of the natural look
+        this._light = {sun: 1, sky: 1}; // the daylight's share (night dims both)
         this.sunInfo = {mode: 'fixed', elevation: null, azimuth: null};
         this._createRenderer();
         this._observe();
@@ -221,6 +231,11 @@ export class HouseView {
         if ((o.look && o.look !== prev.look) || o.colors) {
             this._resetMaterials();
             this._applyMaterials();
+        } else if ('floors' in o && this._natural) {
+            // other floors: only the floors are built again — the materials, the ground and the patterns stay
+            this._syncNatural();
+            for (const m of this._natural.floors) m.mesh.material = this._materialFor(m);
+            this._applyStoreys(1, null, this.state);
         }
         if ('orbit' in o || 'cameraEdit' in o || 'autoRotate' in o) this._applyOrbit();
         if ('furniture' in o || 'outdoor' in o) this._applyVisibility();
@@ -316,9 +331,10 @@ export class HouseView {
         }
         if (this.info) {
             for (const m of this.info.meshes) {
-                m.mesh.castShadow = on && this.info.mode === 'house' && STRUCTURE_ROLES.has(m.role);
+                m.mesh.castShadow = on && this.info.mode === 'house' && isStructure(m.role);
                 m.mesh.receiveShadow = on;
             }
+            if (this._natural?.ground) this._natural.ground.receiveShadow = on;
             this._fitShadowCamera();
         }
         this._shadowDirty = true;
@@ -364,10 +380,26 @@ export class HouseView {
         }
         this.sun.position.copy(c).add(dir.multiplyScalar(radius * 3));
         this.sun.target.position.copy(c);
-        this.sun.intensity = 1.4 * light.sun;
-        this.hemi.intensity = 1.9 * light.sky;
+        this._light = light;
+        this._applyLight();
         this._shadowDirty = true;
         this.requestRender();
+    }
+
+    /** The sun's and the sky's colour and strength for the look, dimmed by the daylight; the tone mapping with it. */
+    _applyLight() {
+        const natural = this._look() === 'natural';
+        const l = natural ? NATURAL : PLAIN_LIGHT;
+        this.sun.color.set(l.sun);
+        this.hemi.color.set(l.sky);
+        this.hemi.groundColor.set(l.bounce);
+        this.sun.intensity = l.sunIntensity * this._light.sun;
+        this.hemi.intensity = l.skyIntensity * this._light.sky;
+        // The natural look's sunlit white walls would burn out: the neutral curve leaves colours as they are and only
+        // rolls the highlights off. Not on the low tier (its shaders stay as short as they are), and never in the
+        // other looks.
+        const tier = TIERS[this.opts.quality] || TIERS.low;
+        this.renderer.toneMapping = natural && tier.standard ? NeutralToneMapping : NoToneMapping;
     }
 
     _applyOrbit() {
@@ -441,6 +473,8 @@ export class HouseView {
     _clearModel() {
         if (!this.root) return;
         clearTimeout(this._sunTimer);
+        this._natural?.dispose();
+        this._natural = null;
         this.stateLayer?.dispose();
         this.stateLayer = null;
         this.scene.remove(this.root);
@@ -563,6 +597,23 @@ export class HouseView {
         const accent = col(k.accent, '#03a9f4');
         const look = this._look();
         const mk = (color, more = {}) => new Mat({color, side: DoubleSide, ...extra, ...more});
+        if (look === 'natural') {
+            // its own colours, not the theme's: a white wall stays white on a dark dashboard
+            const own = () => mk(0xffffff, {vertexColors: true});
+            set = {
+                wall: mk(NATURAL.wall),
+                ceiling: mk(NATURAL.ceiling),
+                slab: mk(NATURAL.slab),
+                floor: mk(NATURAL.slab),
+                furniture: own(),
+                light: own(),
+                opening: own(),
+                glass: mk(0xffffff, {transparent: true, opacity: 0.3, depthWrite: false, vertexColors: true}),
+            };
+            set.wall.userData.fzTop = NATURAL.wallTop;
+            this._materials.set(storey, set);
+            return set;
+        }
         set = {
             wall: mk(wall),
             ceiling: mk(wall),
@@ -603,18 +654,54 @@ export class HouseView {
     _look() {
         const l = this.opts.look;
         if (l === 'clay' || l === 'colors') return l;
+        if (l === 'natural' && this.info?.mode === 'house') return l;
         return this.info?.mode === 'plain' ? 'original' : 'clay';
+    }
+
+    /** The material of a mesh of the house: by its role; a natural floor's by its kind, made when first asked for. */
+    _materialFor(m) {
+        const set = this._materialSet(m.storey);
+        if (m.natural && !set[m.role]) {
+            const tier = TIERS[this.opts.quality] || TIERS.low;
+            const map = this._natural.texture(m.role.slice(6));
+            const more = {color: 0xffffff, side: DoubleSide, vertexColors: true, map};
+            set[m.role] = tier.standard ? new MeshStandardMaterial({...more, roughness: 0.92, metalness: 0}) : new MeshLambertMaterial(more);
+        }
+        return set[m.role] || set.wall;
+    }
+
+    /** The natural look's floors and ground: there in that look (built for the tier and the floors chosen), else gone. */
+    _syncNatural() {
+        if (!this.info) return;
+        if (this._look() !== 'natural') {
+            this._natural?.dispose();
+            this._natural = null;
+            return;
+        }
+        const tier = TIERS[this.opts.quality] || TIERS.low;
+        this._natural ||= new NaturalLook(this);
+        this._natural.build({patterns: tier.standard, floors: parseFloors(this.opts.floors)});
+        const on = this.renderer.shadowMap.enabled;
+        for (const m of this._natural.floors) {
+            m.mesh.castShadow = on;
+            m.mesh.receiveShadow = on;
+        }
+        if (this._natural.ground) this._natural.ground.receiveShadow = on;
+        this._shadowDirty = true;
+        this.requestRender();
     }
 
     _applyMaterials() {
         if (!this.info) return;
         const look = this._look();
+        this._syncNatural();
+        this._applyLight();
         for (const m of this.info.meshes) {
             if (this.info.mode === 'plain') {
                 m.mesh.material = look === 'original' || look === 'colors' ? m.mesh.userData.originalMaterial : this._materialSet(0).furniture;
                 continue;
             }
-            m.mesh.material = this._materialSet(m.storey)[m.role] || this._materialSet(m.storey).wall;
+            m.mesh.material = this._materialFor(m);
         }
         // the storeys' fade state lives on their materials
         if (this.info.storeys.length) this._applyStoreys(1, null, this.state);
@@ -896,7 +983,9 @@ export class HouseView {
     _installCut() {
         const CUT = new Set(['wall', 'opening', 'glass']);
         const u = this._cutU;
-        const inject = shader => {
+        // `top` (natural look, walls): the top of a wall is drawn darker by this factor, so an open storey reads like
+        // a plan — the walls' tops are faces like any other, told apart by their normal
+        const inject = (shader, top = 0) => {
             Object.assign(shader.uniforms, u);
             shader.vertexShader = shader.vertexShader
                 .replace('#include <common>', '#include <common>\nvarying vec3 vFzWorld;')
@@ -909,6 +998,14 @@ export class HouseView {
                         float along = dot(q, fzD);
                         if (along > 0.0 && along < fzSmax && abs(q.x * fzD.y - q.y * fzD.x) < fzR) discard;
                     }`);
+            if (top > 0) {
+                shader.vertexShader = shader.vertexShader
+                    .replace('#include <common>', '#include <common>\nvarying float vFzUp;')
+                    .replace('#include <project_vertex>', '#include <project_vertex>\nvFzUp = normal.y;');
+                shader.fragmentShader = shader.fragmentShader
+                    .replace('#include <common>', '#include <common>\nvarying float vFzUp;')
+                    .replace('#include <color_fragment>', `#include <color_fragment>\nif (vFzUp > 0.9) diffuseColor.rgb *= ${top.toFixed(3)};`);
+            }
         };
         // the walls cut away throw no shadow into the room either: their shadow pass takes the same cut
         if (!this._cutDepth) {
@@ -923,8 +1020,9 @@ export class HouseView {
             for (const m of mats) {
                 if (m.userData.fzCut === u) continue;
                 m.userData.fzCut = u;
-                m.onBeforeCompile = inject;
-                m.customProgramCacheKey = () => 'fz-room-cut';
+                const top = m.userData.fzTop || 0;
+                m.onBeforeCompile = top ? shader => inject(shader, top) : inject;
+                m.customProgramCacheKey = () => (top ? `fz-room-cut-top-${top}` : 'fz-room-cut');
                 m.needsUpdate = true;
             }
         });

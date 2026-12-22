@@ -6,6 +6,7 @@ import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText,
     stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS} from './bindings.js';
 import {readPlan, fetchModel, webgl2Available} from './runtime/plan.js';
 import {planView, stateText} from './plan-view.js';
+import {FLOOR_KINDS, FLOOR_TONES, parseFloors, formatFloors, parseChoice, formatChoice, roomFloor} from './runtime/floors.js';
 
 /**
  * feezal-element-basic-house-3d — a house in 3D, from a Sweet Home 3D plan or any GLB.
@@ -172,8 +173,10 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                     help: 'auto: the house in 3D where the browser can draw it (WebGL 2), else its floor plan; 2d: always the floor plan — for e-ink panels and devices too weak for 3D.'},
                 {name: 'quality', type: 'select', options: ['device', 'low', 'medium', 'high'], default: 'device',
                     help: 'Rendering quality. "device": what was chosen on this device in the element\'s settings menu, else low. Low draws at pixel ratio 1 without anti-aliasing and suits cheap wall tablets.'},
-                {name: 'look', type: 'select', options: ['auto', 'clay', 'colors'], default: 'auto',
-                    help: 'clay: one colour per part, from the theme; colors: the colours of the model; auto: clay for a house, the model\'s own materials for any other GLB.'},
+                {name: 'look', type: 'select', options: ['auto', 'clay', 'colors', 'natural'], default: 'auto',
+                    help: 'clay: one colour per part, from the theme; colors: the colours of the model; natural: the model\'s colours, a floor per room (wood, tiles, lawn … — see "floors"), white walls, a warm sun and a soft ground around the house; auto: clay for a house, the model\'s own materials for any other GLB.'},
+                {name: 'floors', type: 'string', default: '',
+                    help: 'The floors of the natural look, as JSON: {"storeys": {"<storey id>": "<floor>"}, "rooms": {"<room id>": "<floor>"}}. A floor is a kind (wood, planks, tile, stone, concrete, paving, grass, or auto: guessed from the room\'s name), optionally with a tone: "planks:dark", "tile:light", "auto:dark", "wood:#8a6a4a". A room\'s floor wins over its storey\'s. Set it in the inspector under "Floors".'},
                 {name: 'furniture', type: 'boolean', default: true, help: 'Show the furniture.'},
                 {name: 'outdoor', type: 'boolean', default: true, help: 'Show what stands outside the rooms (garden, trees, fences).'},
                 {name: 'storey-bar', type: 'select', options: ['left', 'right', 'bottom', 'none'], default: 'left',
@@ -224,6 +227,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         quality: {type: String, reflect: true},
         mode: {type: String, reflect: true},
         look: {type: String, reflect: true},
+        floors: {type: String, reflect: true},
         furniture: {type: Boolean, reflect: true, converter: feezalBoolean},
         outdoor: {type: Boolean, reflect: true, converter: feezalBoolean},
         storeyBar: {type: String, reflect: true, attribute: 'storey-bar'},
@@ -417,6 +421,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this.quality = 'device';
         this.mode = 'auto';
         this.look = 'auto';
+        this.floors = '';
         this.furniture = true;
         this.outdoor = true;
         this.storeyBar = 'left';
@@ -633,6 +638,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (changed.has('quality')) o.quality = resolveQuality(this.quality);
         if (changed.has('orbit')) o.orbit = this.orbit;
         if (changed.has('look')) o.look = this.look;
+        if (changed.has('floors')) o.floors = this.floors;
         if (changed.has('furniture')) o.furniture = this.furniture;
         if (changed.has('outdoor')) o.outdoor = this.outdoor;
         if (changed.has('autoRotate')) o.autoRotate = this.autoRotate;
@@ -780,6 +786,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                 this._view = new rt.HouseView(stage, {
                     quality: resolveQuality(this.quality),
                     look: this.look,
+                    floors: this.floors,
                     orbit: this.orbit,
                     cameraEdit: this._cameraEdit,
                     furniture: this.furniture,
@@ -1250,7 +1257,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         return html`<div class="plan-wrap" part="plan" @click="${this._planClick}" @keydown="${this._planKey}"
             @pointerdown="${this._planDown}" @pointerup="${this._planUp}" @pointercancel="${this._planUp}" @pointerleave="${this._planUp}">
             ${planView({plan: this._plan, state: this._state, defs: this._live.map(d => d.def), states, picked: this._picking?.nodes || null,
-                layer: this._currentLayer(), range: parseRange(this.temperatureRange), colors: this._viewColors, size})}
+                layer: this._currentLayer(), range: parseRange(this.temperatureRange), colors: this._viewColors, size,
+                look: this.look, floors: parseFloors(this.floors)})}
         </div>`;
     }
 
@@ -1431,6 +1439,10 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         .chip-x:hover { opacity: 1; }
         .pieces feezal-search-select.add-piece { width: 110px; }
         .room feezal-search-select, .field feezal-search-select { width: 100%; }
+        .floor > .name { flex: 1 1 100%; }
+        .floor > sl-select { flex: 1; min-width: 0; width: auto; }
+        details > summary { cursor: pointer; font-size: 11px; opacity: 0.75; padding: 2px 0; }
+        details > .floor { padding-top: 4px; }
         .proposal { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
         .proposal .room-name { display: flex; gap: 6px; align-items: center; }
         .proposal label { display: flex; gap: 6px; align-items: center; }
@@ -1865,6 +1877,62 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._emit('cameras', Object.keys(all).length ? JSON.stringify(all) : '');
     }
 
+    /** Choose a storey's or a room's floor (scope 'storeys' | 'rooms'); `part` is 'kind' or 'tone', "" unsets it. */
+    _setFloor(scope, id, part, value) {
+        const all = parseFloors(this._attr('floors'));
+        const choice = parseChoice(all[scope][id]);
+        choice[part] = value || null;
+        const s = formatChoice(choice);
+        if (s) all[scope][id] = s;
+        else delete all[scope][id];
+        this._emit('floors', formatFloors(all));
+    }
+
+    /** One row of the floors section: the name, the kind and the tone. `guess` names what "auto" gives. */
+    _floorRow(scope, id, name, guess) {
+        const choice = parseChoice(parseFloors(this._attr('floors'))[scope][id]);
+        const custom = choice.tone && !FLOOR_TONES.includes(choice.tone) ? choice.tone : null;
+        return html`<div class="row floor" data-scope="${scope}" data-id="${id}">
+            <span class="name" title="${name}">${name}</span>
+            <sl-select class="kind" size="small" hoist .value="${choice.kind || 'auto'}" @sl-change="${e => this._setFloor(scope, id, 'kind', e.target.value === 'auto' ? '' : e.target.value)}">
+                <sl-option value="auto">${guess}</sl-option>
+                ${Object.entries(FLOOR_KINDS).map(([k, v]) => html`<sl-option value="${k}">${v.label}</sl-option>`)}
+            </sl-select>
+            <sl-select class="tone" size="small" hoist .value="${choice.tone || 'auto'}" @sl-change="${e => this._setFloor(scope, id, 'tone', e.target.value === 'auto' ? '' : e.target.value)}">
+                <sl-option value="auto">usual tone</sl-option>
+                ${FLOOR_TONES.map(t => html`<sl-option value="${t}">${t}</sl-option>`)}
+                ${custom ? html`<sl-option value="${custom}">${custom}</sl-option>` : ''}
+            </sl-select>
+        </div>`;
+    }
+
+    _renderFloors() {
+        const storeys = this.element.storeys || [];
+        const rooms = this.element.houseIndex?.rooms || [];
+        if (!storeys.length || !rooms.length) return html`<div class="hint">A house with rooms gets its floors here.</div>`;
+        const floors = parseFloors(this._attr('floors'));
+        const label = k => FLOOR_KINDS[k].label.toLowerCase();
+        // top storey first, as in the storey bar
+        return html`${storeys.map((s, i) => ({s, i})).reverse().map(({s, i}) => {
+            const mine = rooms.filter(r => r.storey === i);
+            if (!mine.length) return '';
+            const own = mine.filter(r => floors.rooms[r.id]).length;
+            return html`<div class="room">
+                ${this._floorRow('storeys', s.id, s.name, 'by room name')}
+                <details ?open="${own > 0}">
+                    <summary>${mine.length} rooms${own ? `, ${own} with a floor of their own` : ''}</summary>
+                    ${mine.map(r => {
+                        const named = r.name && r.name !== r.id ? r.name : 'Room without a name';
+                        // what the room gets without a choice of its own: its storey's floor, else the guess
+                        const guess = roomFloor(r, {storeys: floors.storeys, rooms: {}}, s.id).kind;
+                        return this._floorRow('rooms', r.id, named, `auto: ${label(guess)}`);
+                    })}
+                </details>
+            </div>`;
+        })}
+        <div class="hint">Shown in the look "natural". A storey's floor is for all its rooms indoors (a garden or terrace keeps its own); a room's choice wins. "by room name" guesses: tiles in bath, kitchen and hall, screed in the cellar and garage, wood elsewhere. Kept in the attribute floors.</div>`;
+    }
+
     _select(name, options, dflt) {
         return html`<div class="field">
             <label>${name}</label>
@@ -1949,6 +2017,11 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
             </div>
 
             <div class="section">
+                <div class="sec-head">Floors</div>
+                <div class="sec-body">${this._renderFloors()}</div>
+            </div>
+
+            <div class="section">
                 <div class="sec-head">Display</div>
                 <div class="sec-body">
                     <div class="row">
@@ -1959,7 +2032,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                         ${this._select('mode', ['auto', '2d'], 'auto')}
                     </div>
                     <div class="row">
-                        ${this._select('look', ['auto', 'clay', 'colors'], 'auto')}
+                        ${this._select('look', ['auto', 'clay', 'colors', 'natural'], 'auto')}
                         ${this._select('storey-bar', ['left', 'right', 'bottom', 'none'], 'left')}
                     </div>
                     <div class="row">

@@ -9,6 +9,7 @@
 import {html, svg, nothing} from 'lit';
 import {FN, roomTints, nodesOf, isLight, lightState} from './bindings.js';
 import {storeyBounds} from './runtime/plan.js';
+import {roomFloor} from './runtime/floors.js';
 
 const CM = 100; // the plan is drawn in centimetres: some browsers clamp font sizes below a pixel
 
@@ -77,7 +78,8 @@ function footprint(p) {
 
 /**
  * The plan of one storey as an SVG.
- * o: {plan, storey (index), defs, states (Map id → state), layer, range, colors, interactive, labels, size: [w, h] px}
+ * o: {plan, storey (index), defs, states (Map id → state), layer, range, colors, interactive, labels, size: [w, h] px,
+ *     look, floors (parseFloors' result)} — in the natural look every room is filled with its floor's colour.
  */
 export function storeyPlan(o) {
     const {plan, storey, defs = [], states = new Map(), interactive = true} = o;
@@ -98,6 +100,15 @@ export function storeyPlan(o) {
     const byNode = new Map();
     for (const d of defs) for (const n of nodesOf(d)) byNode.set(n, [...(byNode.get(n) || []), d]);
     const tab = interactive ? '0' : '-1';
+    // the natural look: the room's floor colour, and its name in an ink that reads on it
+    const natural = o.look === 'natural';
+    const storeyId = plan.storeys[storey]?.id ?? null;
+    const floorOf = r => {
+        if (!natural) return null;
+        const fill = roomFloor(r, o.floors, storeyId).color;
+        const [cr, cg, cb] = parseCss(fill);
+        return {fill, ink: 0.299 * cr + 0.587 * cg + 0.114 * cb > 140 ? 'rgba(0, 0, 0, 0.62)' : 'rgba(255, 255, 255, 0.85)'};
+    };
     const roomLabel = r => {
         const t = tints.get(r.id);
         const what = !t ? '' : t.kind === 'light' ? ', lights on' : t.kind === 'presence' ? ', somebody there' : '';
@@ -127,10 +138,11 @@ export function storeyPlan(o) {
         ${rooms.map(r => {
             const t = tints.get(r.id);
             const f = t ? tintFill(t, o.colors) : null;
+            const floor = floorOf(r);
             return svg`<g class="room" data-room="${r.id}" tabindex="${tab}" role="${interactive ? 'button' : nothing}" aria-label="${roomLabel(r)}">
-                <polygon class="base" points="${pts(r.polygon)}"></polygon>
+                <polygon class="base" points="${pts(r.polygon)}" style="${floor ? `fill: ${floor.fill}` : nothing}"></polygon>
                 ${f ? svg`<polygon class="tint" points="${pts(r.polygon)}" style="fill: ${f.fill}; fill-opacity: ${f.opacity}"></polygon>` : nothing}
-                ${o.labels !== false && r.centre && fits(r, font) ? svg`<text class="name" x="${r.centre[0] * CM}" y="${r.centre[2] * CM}" style="font-size: ${font}px">${r.name || ''}</text>` : nothing}
+                ${o.labels !== false && r.centre && fits(r, font) ? svg`<text class="name" x="${r.centre[0] * CM}" y="${r.centre[2] * CM}" style="font-size: ${font}px${floor ? `; fill: ${floor.ink}` : ''}">${r.name || ''}</text>` : nothing}
             </g>`;
         })}
         ${pieces.map(p => {
