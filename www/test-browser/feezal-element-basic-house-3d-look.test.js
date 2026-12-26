@@ -7,6 +7,8 @@
  * The house is the synthetic one of test/fixtures/house-3d (built in memory, no third-party model).
  */
 import {describe, it, expect, beforeAll, beforeEach, afterEach} from 'vitest';
+import '@shoelace-style/shoelace/dist/components/select/select.js';
+import '@shoelace-style/shoelace/dist/components/option/option.js';
 import '@feezal/feezal-element-basic-house-3d';
 import {importSh3d} from '@feezal/feezal-element-basic-house-3d/import/import.js';
 import {FLOOR_KINDS} from '@feezal/feezal-element-basic-house-3d/runtime/floors.js';
@@ -138,11 +140,17 @@ describe.runIf(hasWebgl2)('the natural look', () => {
         expect(view._natural.ground.receiveShadow).toBe(true);
         expect(view._natural.ground.castShadow).toBe(false);
         el.setState('ground');
-        await until(() => view.anim && view.info.storeys[1].opacity < 0.9, {timeout: 5000});
+        // held in the middle of the swing: a slow renderer may draw no frame between its start and its end
+        await until(() => view.anim);
+        const {t0, dur} = view.anim;
+        Object.assign(view.anim, {t0: performance.now() - 5e5, dur: 1e6});
+        view.requestRender();
+        await until(() => view.info.storeys[1].opacity < 0.9);
         const upper = floorsOf(view).find(f => f.level === 'upper');
         expect(upper.mesh.material.transparent).toBe(true);
         expect(upper.mesh.material.opacity).toBeLessThan(0.9);
-        await until(() => !view.anim, {timeout: 5000});
+        Object.assign(view.anim, {t0, dur});
+        await until(() => !view.anim);
         expect(upper.mesh.parent.visible).toBe(false);
     });
 
@@ -343,10 +351,17 @@ describe('the inspector\'s floors', () => {
     it('stores a storey\'s and a room\'s choice in the attribute, and takes it out again', async () => {
         await show({look: 'natural', mode: '2d'});
         const {insp, changes} = await inspect();
+        const shown = () => row(insp, 'rooms', 'room-living').querySelector('sl-select.kind').displayLabel;
+        // the rooms unfolded and their fields settled, as when somebody looks at them while choosing
+        for (const d of insp.renderRoot.querySelectorAll('details')) d.open = true;
+        await until(() => shown() === 'auto: wood, narrow planks');
+        await new Promise(resolve => setTimeout(resolve, 300));
         await choose(insp, 'storeys', 'ground', 'kind', 'tile');
         expect(changes.at(-1)).toEqual({name: 'floors', value: '{"storeys":{"ground":"tile"}}'});
         // the rooms of the storey now say what they get from it
         expect(row(insp, 'rooms', 'room-living').querySelector('sl-select.kind sl-option').textContent).toBe('auto: tiles, square');
+        // … in the closed field as well, which does not follow its option's text by itself
+        await until(() => shown() === 'auto: tiles, square');
         await choose(insp, 'storeys', 'ground', 'tone', 'light');
         expect(changes.at(-1).value).toBe('{"storeys":{"ground":"tile:light"}}');
         await choose(insp, 'rooms', 'room-terrace', 'kind', 'stone');

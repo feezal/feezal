@@ -1,6 +1,7 @@
 /* global feezal */
 import {FeezalElement, feezalBaseStyles, html, css, feezalBoolean} from '@feezal/feezal-element';
 import {LitElement} from 'lit';
+import {keyed} from 'lit/directives/keyed.js';
 import {tierShadows, runProbe} from './runtime/tiers.js';
 import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText, parseRange, devicesOfRoom, FN, autoBind, bindEntity,
     stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS} from './bindings.js';
@@ -1441,6 +1442,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         .room feezal-search-select, .field feezal-search-select { width: 100%; }
         .floor > .name { flex: 1 1 100%; }
         .floor > sl-select { flex: 1; min-width: 0; width: auto; }
+        .floor > sl-select.tone { flex: 0 0 112px; }
         details > summary { cursor: pointer; font-size: 11px; opacity: 0.75; padding: 2px 0; }
         details > .floor { padding-top: 4px; }
         .proposal { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
@@ -1888,16 +1890,19 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._emit('floors', formatFloors(all));
     }
 
-    /** One row of the floors section: the name, the kind and the tone. `guess` names what "auto" gives. */
+    /**
+     * One row of the floors section: the name, the kind and the tone. `guess` names what "auto" gives; the
+     * dropdown is made anew when that changes, because a closed sl-select does not follow the text of its chosen option.
+     */
     _floorRow(scope, id, name, guess) {
         const choice = parseChoice(parseFloors(this._attr('floors'))[scope][id]);
         const custom = choice.tone && !FLOOR_TONES.includes(choice.tone) ? choice.tone : null;
         return html`<div class="row floor" data-scope="${scope}" data-id="${id}">
             <span class="name" title="${name}">${name}</span>
-            <sl-select class="kind" size="small" hoist .value="${choice.kind || 'auto'}" @sl-change="${e => this._setFloor(scope, id, 'kind', e.target.value === 'auto' ? '' : e.target.value)}">
+            ${keyed(guess, html`<sl-select class="kind" size="small" hoist .value="${choice.kind || 'auto'}" @sl-change="${e => this._setFloor(scope, id, 'kind', e.target.value === 'auto' ? '' : e.target.value)}">
                 <sl-option value="auto">${guess}</sl-option>
                 ${Object.entries(FLOOR_KINDS).map(([k, v]) => html`<sl-option value="${k}">${v.label}</sl-option>`)}
-            </sl-select>
+            </sl-select>`)}
             <sl-select class="tone" size="small" hoist .value="${choice.tone || 'auto'}" @sl-change="${e => this._setFloor(scope, id, 'tone', e.target.value === 'auto' ? '' : e.target.value)}">
                 <sl-option value="auto">usual tone</sl-option>
                 ${FLOOR_TONES.map(t => html`<sl-option value="${t}">${t}</sl-option>`)}
