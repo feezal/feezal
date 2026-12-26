@@ -242,7 +242,7 @@
         "@feezal/feezal-theme-solarized-light": "*",
         "@feezal/feezal-theme-tui": "*",
         "@shoelace-style/shoelace": "^2.20.1",
-        "dompurify": "3.4.7",
+        "dompurify": "^3.5.1",
         "interactjs": "^1.10.27",
         "lit": "^3.2.0",
         "marked": "^18.0.7",
