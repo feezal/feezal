@@ -22,6 +22,7 @@ import '@feezal/feezal-theme-gruvbox-dark';
 import '@feezal/feezal-theme-gruvbox-light';
 import '@feezal/feezal-theme-light-orange';
 import '@feezal/feezal-theme-midnight-blue';
+import '@feezal/feezal-theme-hud';
 import '@feezal/feezal-theme-solarized-dark';
 import '@feezal/feezal-theme-solarized-light';
 
@@ -31,6 +32,7 @@ const THEMES = [
     'feezal-theme-dark-orange',
     'feezal-theme-gruvbox-dark',
     'feezal-theme-gruvbox-light',
+    'feezal-theme-hud',
     'feezal-theme-light-orange',
     'feezal-theme-midnight-blue',
     'feezal-theme-solarized-dark',

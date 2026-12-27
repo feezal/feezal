@@ -35,7 +35,7 @@ const SINGLE_ELEMENT_TABS = ['conditions', 'debug'];
 // stays the unstyled primitive and is deliberately NOT paired with the styled
 // -value cards.) Kept as an empty map for any future divergence.
 const FN_ALIAS = {};
-const FAMILY_LABELS = {eink: 'E-ink', tui: 'TUI', wled: 'WLED'};
+const FAMILY_LABELS = {eink: 'E-ink', hud: 'HUD', tui: 'TUI', wled: 'WLED'};
 const familyLabel = f => FAMILY_LABELS[f] || (f ? f.charAt(0).toUpperCase() + f.slice(1) : f);
 
 /**

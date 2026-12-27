@@ -13,7 +13,7 @@ import '@shoelace-style/shoelace/dist/components/input/input.js';
 // controls). This is also the set of "known" (shipped) families used to seed
 // the seen-categories migration below — a family NOT in this list (a freshly
 // installed one, e.g. Eink) counts as new and defaults collapsed.
-const CATEGORY_ORDER = ['Components', 'Basic', 'Layout', 'System', 'Glass', 'Metro', 'Circle', 'Eink', 'Material', 'Carbon', 'Paper', 'Panel', 'TUI'];
+const CATEGORY_ORDER = ['Components', 'Basic', 'Layout', 'System', 'Glass', 'Metro', 'Circle', 'Eink', 'Material', 'Carbon', 'Paper', 'Panel', 'TUI', 'HUD'];
 // The families that existed BEFORE the seen-categories tracking shipped — used
 // only to seed `_seen` on migration, so pre-existing families the user already
 // expanded are NOT re-collapsed. Deliberately excludes Eink (and any newer

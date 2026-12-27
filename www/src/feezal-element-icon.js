@@ -28,6 +28,7 @@ export const CATEGORY_ICONS = {
     Panel: 'tune',
     TUI: 'terminal',
     Fancy: 'auto_awesome',
+    HUD: 'hub',
 };
 
 /** For an element whose category is not one of the known ones. */

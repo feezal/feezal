@@ -177,6 +177,7 @@ import '@feezal/feezal-element-tui-panel';
 import '@feezal/feezal-element-tui-sparkline';
 import '@feezal/feezal-element-tui-value';
 import '@feezal/feezal-elements-fancy';
+import '@feezal/feezal-elements-hud';
 import '@feezal/feezal-theme-blue-night';
 import '@feezal/feezal-theme-catppuccin-latte';
 import '@feezal/feezal-theme-catppuccin-mocha';
@@ -187,6 +188,7 @@ import '@feezal/feezal-theme-glass';
 import '@feezal/feezal-theme-graphite';
 import '@feezal/feezal-theme-gruvbox-dark';
 import '@feezal/feezal-theme-gruvbox-light';
+import '@feezal/feezal-theme-hud';
 import '@feezal/feezal-theme-industrial-copper';
 import '@feezal/feezal-theme-light-orange';
 import '@feezal/feezal-theme-metro';
@@ -378,7 +380,18 @@ window.feezal.elements = [
   "feezal-element-tui-value",
   "feezal-element-fancy-switch",
   "feezal-element-fancy-contact",
-  "feezal-element-fancy-sensor"
+  "feezal-element-fancy-sensor",
+  "feezal-element-hud-bars",
+  "feezal-element-hud-channels",
+  "feezal-element-hud-chart",
+  "feezal-element-hud-gauge",
+  "feezal-element-hud-legend",
+  "feezal-element-hud-list",
+  "feezal-element-hud-panel",
+  "feezal-element-hud-rack",
+  "feezal-element-hud-stat",
+  "feezal-element-hud-strip",
+  "feezal-element-hud-topology"
 ];
 
 window.feezal.themes = [
@@ -392,6 +405,7 @@ window.feezal.themes = [
   "@feezal/feezal-theme-graphite",
   "@feezal/feezal-theme-gruvbox-dark",
   "@feezal/feezal-theme-gruvbox-light",
+  "@feezal/feezal-theme-hud",
   "@feezal/feezal-theme-industrial-copper",
   "@feezal/feezal-theme-light-orange",
   "@feezal/feezal-theme-metro",

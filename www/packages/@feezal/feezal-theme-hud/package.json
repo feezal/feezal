@@ -1,0 +1,10 @@
+{
+    "name": "@feezal/feezal-theme-hud",
+    "version": "3.0.0",
+    "description": "Dark control-room theme for feezal with bundled webfonts",
+    "license": "MIT AND OFL-1.1",
+    "main": "feezal-theme-hud.js",
+    "feezal": {
+        "type": "theme"
+    }
+}

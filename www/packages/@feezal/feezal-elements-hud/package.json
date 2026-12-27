@@ -1,0 +1,24 @@
+{
+    "name": "@feezal/feezal-elements-hud",
+    "version": "3.0.0",
+    "description": "HUD family for feezal: network map, arc gauge, status list, status strip, rack, history chart and framed panels for monitoring dashboards",
+    "main": "index.js",
+    "license": "MIT",
+    "keywords": ["feezal", "feezal-element", "feezal-elements", "mqtt", "dashboard", "monitoring", "topology", "rack", "homelab"],
+    "feezal": {
+        "type": "elements",
+        "elements": [
+            "feezal-element-hud-bars",
+            "feezal-element-hud-channels",
+            "feezal-element-hud-chart",
+            "feezal-element-hud-gauge",
+            "feezal-element-hud-legend",
+            "feezal-element-hud-list",
+            "feezal-element-hud-panel",
+            "feezal-element-hud-rack",
+            "feezal-element-hud-stat",
+            "feezal-element-hud-strip",
+            "feezal-element-hud-topology"
+        ]
+    }
+}

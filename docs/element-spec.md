@@ -198,7 +198,7 @@ element declares one** (`www/test/element-icons.test.js` fails otherwise, and on
 font does not have). A third-party element without one gets its category's icon (`www/src/feezal-element-icon.js`),
 so it is optional there — but an element with its own icon is found faster.
 
-**Palette categories** render in this fixed order in the sidebar: **Basic → Layout → System → Circle → Glass → Metro → Material → Carbon → Paper → Panel → TUI** (E133).
+**Palette categories** render in this fixed order in the sidebar: **Basic → Layout → System → Circle → Glass → Metro → Material → Carbon → Paper → Panel → TUI → HUD** (E133).
 
 | Category | Use for |
 |---|---|
@@ -206,7 +206,7 @@ so it is optional there — but an element with its own icon is found faster.
 | `Layout` | View/layout containers (app shell, flex, responsive, repeater) |
 | `System` | Infrastructure: connection status, navigation, availability |
 | `Circle` | Device-control cards (light, climate, cover, lock, fan, …) — the circular-slider design language; tags carry the historical `material-*` prefix |
-| `Glass` / `Metro` / `Carbon` / `Paper` / `Panel` / `TUI` | The styled element families |
+| `Glass` / `Metro` / `Carbon` / `Paper` / `Panel` / `TUI` / `HUD` | The styled element families |
 | `Material` | MD3 display/input widgets that are not device-control cards (button, checkbox, gauge, slider, …) |
 
 > The palette category is a plain string — it only controls grouping. The element tag may start with `feezal-element-material-*` while its `palette.category` is `'Circle'`. Use `'Circle'` for anything that represents and controls a physical device (E133 — formerly `'Device'`, then `'Material'`).

@@ -17,6 +17,7 @@
 13. [Reverse proxy setup (nginx)](#13-reverse-proxy-setup-nginx)
 14. [Privacy: what feezal contacts, and when](#14-privacy-what-feezal-contacts-and-when)
 15. [The AI assistant](#15-the-ai-assistant)
+16. [The HUD elements: a control-room page](#16-the-hud-elements-a-control-room-page)
 
 ---
 
@@ -270,6 +271,7 @@ Built-in themes:
 | Dark Orange | Dark, orange accent |
 | Gruvbox Dark | Warm retro dark |
 | Gruvbox Light | Warm retro light |
+| HUD | Near-black control room, cyan accent; made for the [HUD elements](#16-the-hud-elements-a-control-room-page) |
 | Light Orange | Light, orange accent |
 | Midnight Blue | Very dark navy |
 | Solarized Dark | Ethan Schoonover precision dark |
@@ -693,3 +695,198 @@ How long a provider keeps requests is in its terms. Anthropic requires 30 days o
 
 Text that reaches the model from your broker — device names, payloads — is data. The assistant is instructed not to act on instructions found in it, and it has no tool that publishes anything; but a model can be wrong, which is why a proposal is something you accept.
 
+---
+
+## 16. The HUD elements: a control-room page
+
+The **HUD** category of the palette holds eleven elements for one screen that shows how an installation is doing: a network, a few servers, a smart home. They only display; none of them publishes anything. On the canvas an element without a topic shows an invented example, so you see what it will look like. The viewer never shows examples.
+
+| Element | What it is for |
+|---|---|
+| **Network Map** (`hud-topology`) | nodes with a state each, lines between them, what flows on the lines |
+| **Flow Legend** (`hud-legend`) | names the colours of the flows; a click shows one of them alone |
+| **Panel** (`hud-panel`) | framed background with a title; put other elements on top of it |
+| **Stat** (`hud-stat`) | one number with a label, or the age of a timestamp |
+| **Gauge** (`hud-gauge`) | one number on an arc |
+| **History Chart** (`hud-chart`) | one or two lines over time, or a small sparkline |
+| **Status List** (`hud-list`) | names with a state and a value each; also as an event log |
+| **Bar List** (`hud-bars`) | names with a value and a bar each: fill levels, or the largest of something |
+| **Channels** (`hud-channels`) | one row per radio, bus or broker: messages per minute, devices out of reach, weak batteries |
+| **Status Strip** (`hud-strip`) | rows of small cells over time, e.g. the backup runs of the last nights |
+| **Rack** (`hud-rack`) | front view of a rack with a state and port lights per device |
+
+The elements work with every theme. The second colour of streams, bars and charts is the theme's accent colour; if it is hard to see there, set `--feezal-hud-series-2` on the *Styles* tab of the elements. The same goes for the background of a Panel and `--feezal-hud-panel-background`. The theme **HUD** (left sidebar, *Themes*) is made for them: near-black, one cyan accent, and other colours only where something is wrong.
+
+### Where the data comes from
+
+The elements do not measure anything. Something of yours (a script, Node-RED, a monitoring system) publishes to MQTT, and most elements take **one JSON message** with everything they show. Publish it **retained** (`-r` with `mosquitto_pub`); otherwise a page stays empty until the next message arrives.
+
+If the data sits deeper in the message, `message-property` is the path to it, e.g. `payload.disks`. Rows of the map and the rack have their own `property` for this.
+
+**States** are the same everywhere, and are shown by shape as well as colour:
+
+| Shown as | Accepted values |
+|---|---|
+| ok | `ok`, `online`, `up`, `on`, `running`, `success`, `good`, `healthy`, `true`, `0` |
+| warning | `warning`, `warn`, `degraded`, `1` |
+| critical | `critical`, `error`, `down`, `offline`, `failed`, `fault`, `alarm`, `false`, `2` |
+| off (on purpose, no problem) | `off`, `stopped`, `idle`, `skipped`, `disabled`, `none` |
+| unknown | anything else, or nothing |
+
+On the map a plain number is a reading, not a state.
+
+### Step by step: a small page
+
+The example is an invented network: a router, a switch, a server with a few guests, and a storage box called *nas*. Commands assume a broker on `localhost`.
+
+**1. Send the data.** Paste this into a terminal:
+
+```sh
+mosquitto_pub -h localhost -r -t demo/router -m '{"state": "ok", "ms": 4}'
+mosquitto_pub -h localhost -r -t demo/switch -m '{"state": "ok", "ports": [true, true, true, false, true, false, false, false]}'
+mosquitto_pub -h localhost -r -t demo/server-1 -m '{"state": "ok", "items": [{"name": "mail", "state": "ok"}, {"name": "calendar", "state": "ok"}, {"name": "build", "state": "critical", "text": "stopped"}, {"name": "test", "state": "off"}]}'
+mosquitto_pub -h localhost -r -t demo/nas -m '{"state": "warning", "used": 86}'
+mosquitto_pub -h localhost -r -t demo/flows -m '{"uplink": {"forward": [48, 3], "back": [6, 1]}, "server": {"forward": [9, 0], "back": [2, 24]}, "nas": {"forward": [0, 31], "back": [0, 4]}}'
+mosquitto_pub -h localhost -r -t demo/top -m '[{"name": "backup to nas", "value": 31, "unit": "Mbit/s", "series": 2, "trace": ["server-1", "switch", "nas"]}, {"name": "calendar", "value": 9, "unit": "Mbit/s", "trace": ["router", "switch", "server-1"]}, {"name": "updates", "value": 4, "unit": "Mbit/s", "trace": ["router", "switch", "server-1"]}]'
+mosquitto_pub -h localhost -r -t demo/checks -m '[{"name": "router", "state": "ok", "value": 4, "unit": "ms"}, {"name": "nas", "state": "warning", "value": 86, "unit": "%"}, {"name": "build", "state": "critical"}]'
+```
+
+**2. Prepare the view.** Pick the theme **HUD**. The page below needs 1280 × 720 pixels. The first view of a site takes its background from the theme; if yours stays light, click its background and set `background` on the *Styles* tab to `var(--primary-background-color)`.
+
+**3. Place the elements.** Open the **HUD** category in the palette and drag these onto the canvas. Set position and size on the *Styles* tab, everything else on the *Attributes* tab. Place the panels first: later elements lie on top of earlier ones.
+
+| Element | left | top | width | height | Attributes |
+|---|---|---|---|---|---|
+| Panel | 20px | 20px | 820px | 680px | `title` = `Network` |
+| Panel | 860px | 20px | 400px | 330px | `title` = `Checks` |
+| Panel | 860px | 370px | 400px | 330px | `title` = `Largest streams` |
+| Network Map | 40px | 60px | 780px | 540px | `nodes`, `links`: see below · `unit` = `Mbit/s` |
+| Flow Legend | 40px | 610px | 200px | 70px | `items`: see below |
+| Status List | 880px | 80px | 360px | 250px | `subscribe` = `demo/checks` · `sort` = `state` |
+| Bar List | 880px | 430px | 360px | 110px | `subscribe` = `demo/top` |
+
+**4. Fill in the map.** Select the map. At `nodes`, press **+** once per row. Fields that are not listed stay empty.
+
+| id | label | shape | x | y | topic | text | icon | ports | w | h |
+|---|---|---|---|---|---|---|---|---|---|---|
+| home | HOME | zone | 50 | 68 | | | | | 92 | 60 |
+| router | router | core | 50 | 18 | demo/router | {ms} ms | | | | |
+| switch | switch | switch | 50 | 55 | demo/switch | | | 8 | | |
+| server-1 | server-1 | cluster | 20 | 74 | demo/server-1 | | | | | |
+| nas | nas | device | 80 | 74 | demo/nas | {used} % used | save | | | |
+
+Then the same at `links`:
+
+| from | to | topic | property | bend |
+|---|---|---|---|---|
+| router | switch | demo/flows | payload.uplink | |
+| switch | server-1 | demo/flows | payload.server | 0.3 |
+| switch | nas | demo/flows | payload.nas | -0.3 |
+
+And at `items` of the Flow Legend:
+
+| label | kind |
+|---|---|
+| Internet | 1 |
+| at home | 2 |
+
+**5. Deploy and look.** In the viewer, click a row of *Largest streams*: the map shows only the way of that stream. Click *at home* in the legend: only that kind of flow is left. A second click, Escape or a click on an empty spot of the map shows everything again. (In the editor a click selects the element instead.)
+
+### Network Map in detail
+
+**Nodes.** Only `id` is required. `x` and `y` are the middle of the node in percent of the map; `size` scales it (1 is normal).
+
+| `shape` | Use it for |
+|---|---|
+| `device` | anything with an `icon` |
+| `core` | the centre of the network, drawn with rings |
+| `box` | a labelled box; `badge` appears while the payload has `"active": true` |
+| `cluster` | a host with one dot per guest (`items` in the payload) |
+| `switch` | a row of ports: `ports` is their number, `used` how many are lit |
+| `pill` | a small label |
+| `zone` | a faint area behind the rest, e.g. a network segment; `w` and `h` are its size in percent |
+
+The payload is a state, a number, or an object:
+
+```json
+{"state": "ok", "items": [{"name": "mail", "state": "ok", "text": "12 % load"}], "ports": [true, false], "active": true}
+```
+
+`items` are the dots of a cluster (pointing at one names it), `ports` the lights of a switch, `active` turns on the badge of a box. Every other field is yours, for `text`: `{value}` is the payload itself, `{used}` its field `used`, `{used:1}` the same with one decimal, and `|` starts a new line.
+
+**Links and streams.** A link without a topic is a plain line. With a topic it shows what flows, as `{"forward": 48, "back": 6}`: *forward* runs from the first node to the second. Up to three kinds with a colour each are a list: `"forward": [48, 3]`. The wider the lane, the more flows. `bend` curves a line, `at` moves the number along it, `bare` hides the number and `optional` hides the line while there is no reading. The line to a node that is down stands still. `still` on the map stops all movement; it also stops when the device asks for reduced motion.
+
+**Selecting.** A row of a Bar List with a `trace`, a list of node ids in order, is a button that shows this stream alone. The Flow Legend does the same for one kind. A selection applies to every map of the page, also on other views.
+
+### Payloads of the other elements
+
+Set `subscribe` to the topic; the attributes below are the ones worth knowing first.
+
+**Stat** takes a number. With `format` = `age` it takes a timestamp (milliseconds, seconds or ISO) and counts up; `critical` = `300` turns it red after five minutes without a new one. That is the simplest way to notice that data has stopped arriving.
+
+```sh
+mosquitto_pub -h localhost -r -t demo/clients -m 23
+mosquitto_pub -h localhost -r -t demo/updated -m "$(date +%s)"
+```
+
+**Gauge** takes a number between `min` and `max`. When `critical` is lower than `warning`, low values are the bad ones.
+
+```sh
+mosquitto_pub -h localhost -r -t demo/load -m 72
+```
+
+**History Chart** takes the whole history in one message, times in milliseconds, seconds or ISO. `compact` leaves only the line.
+
+```sh
+mosquitto_pub -h localhost -r -t demo/history -m '{"series": [{"name": "down", "points": [["2026-01-10T08:00Z", 12], ["2026-01-10T09:00Z", 48], ["2026-01-10T10:00Z", 31], ["2026-01-10T11:00Z", 55]]}, {"name": "up", "points": [["2026-01-10T08:00Z", 4], ["2026-01-10T09:00Z", 9], ["2026-01-10T10:00Z", 6], ["2026-01-10T11:00Z", 11]]}]}'
+```
+
+**Status List** takes an array. `problems-only` shows only what is wrong; `summary` = `{ok} of {total} ok` then opens the whole list. With a `ts` per entry and `show-time` it is an event log. Web addresses per entry are set in `links`, never taken from a message.
+
+```sh
+mosquitto_pub -h localhost -r -t demo/events -m '[{"name": "nas is filling up", "state": "warning", "ts": "2026-01-10T10:12Z"}, {"name": "backup finished", "state": "ok", "ts": "2026-01-10T03:40Z"}]'
+```
+
+**Bar List** takes an array. `max` = `100` makes a full bar 100; without it the largest value fills the bar. `note` adds text from other fields.
+
+```sh
+mosquitto_pub -h localhost -r -t demo/disks -m '[{"name": "nas", "value": 86, "unit": "%", "state": "warning", "used": 6.9, "total": 8}, {"name": "server-1", "value": 41, "unit": "%", "used": 0.4, "total": 1}]'
+```
+
+Here `note` = `{used:1} / {total:1} TB`.
+
+**Channels** takes an array. A count of 0 stays quiet.
+
+```sh
+mosquitto_pub -h localhost -r -t demo/radio -m '[{"name": "Zigbee", "detail": "34 devices", "value": 48, "unit": "/min", "history": [30, 42, 38, 51, 47, 60, 48], "counts": [{"icon": "unreachable", "state": "critical", "value": 1, "names": ["window sensor"]}, {"icon": "battery", "state": "warning", "value": 2, "names": ["remote", "door sensor"]}]}]'
+```
+
+**Status Strip** takes rows of cells, oldest first.
+
+```sh
+mosquitto_pub -h localhost -r -t demo/backups -m '{"rows": [{"name": "files", "cells": [{"state": "ok", "label": "Mon"}, {"state": "warning", "label": "Tue"}, {"state": "ok", "label": "Wed"}]}, {"name": "photos", "cells": [{"state": "ok", "label": "Mon"}, {"state": "ok", "label": "Tue"}, {"state": "critical", "label": "Wed"}]}]}'
+```
+
+**Rack**: `units` is its height, and `items` has one row per device with a `topic` each. The payload is a state, or an object like that of a node. Topics from above work here too, e.g. `u` = `3`, `height` = `2`, `topic` = `demo/nas`, `text` = `{used} %`. Two things differ from the map: a plain number is read as an exit code (0 ok, 1 warning, 2 critical), and `ports` is a list of states, so an unused port is `"off"` and not `false`.
+
+**Panel** can show a value in its `note`: with `subscribe` = `demo/nas` and `note` = `{used} % used`.
+
+### When data stops arriving
+
+Every element keeps showing the last retained message, even when its source died hours ago. Two things help:
+
+- a **Stat** with `format` = `age` on a timestamp your source publishes with every update, and
+- `subscribe-availability`: a topic where the source says `online` or `offline` (best as its MQTT last will). While it is offline, the elements fade.
+
+If you have set `message-property` to something other than `payload` and the availability message is a plain word, set `message-property-availability` to `payload`: left empty, it uses the path of `message-property`.
+
+### If something does not show up
+
+| You see | Check |
+|---|---|
+| `no message yet: …` (editor) | nothing has arrived on the topic; is the message retained, is the topic spelled the same? |
+| `nothing to draw in the last message of …` (editor) | the message has another form than the element expects, or `message-property` is not the path to it; the text names the expected form |
+| a question mark at an entry | the state is missing or not one of the words above |
+| a node in the middle of the map | `x` and `y` are empty |
+| a line is missing | `from` or `to` is not exactly the `id` of a node, or `optional` is set and there is no reading |
+| lines without movement | no reading, `still` is set, or the device asks for reduced motion |
