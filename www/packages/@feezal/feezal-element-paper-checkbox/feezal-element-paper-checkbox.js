@@ -107,6 +107,7 @@ class FeezalElementPaperCheckbox extends FeezalPolymerElement {
                 'height',
                 '--paper-checkbox-size'
             ],
+            description: 'A checkbox bound to an on/off topic: shows the state and publishes the change.',
             attributes: [
                 'topic',
                 'label',

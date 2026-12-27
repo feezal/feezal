@@ -90,6 +90,7 @@ class FeezalElementPaperSwitch extends FeezalPolymerElement {
                     value_template: {attr: 'message-property', transform: 'valueTemplateToPath'}
                 }
             },
+            description: 'A toggle switch bound to an on/off topic: shows the state and publishes the change.',
             attributes: [
                 'label',
                 'subscribe',

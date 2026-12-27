@@ -21,6 +21,7 @@ class FeezalElementBasicIframe extends FeezalElement {
                 color: '#4a6080',
                 icon: 'web'
             },
+            description: 'Embeds another web page in a frame. Use it for a page that has no element of its own.',
             attributes: [
                 'src',
                 {name: 'persist', type: 'boolean', label: 'Persist on view change'},

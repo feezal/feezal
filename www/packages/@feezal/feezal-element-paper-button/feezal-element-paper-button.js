@@ -112,6 +112,7 @@ class FeezalElementPaperButton extends FeezalPolymerElement {
                     name:          'label',
                 },
             },
+            description: 'A plain button that publishes a payload when pressed; can show the state it controls.',
             attributes: [
                 'publish',
                 {name: 'publish-local', type: 'boolean', default: false,

@@ -11,6 +11,7 @@ class FeezalElementBasicNumber extends FeezalElement {
                 color: '#4a6080',
                 icon: 'pin'
             },
+            description: 'A bare number from a topic as plain text, with decimals, grouping, prefix and suffix — no card around it. For a value on a card take the Value element of the view\'s family.',
             attributes: [
                 'subscribe',
                 'messageProperty',

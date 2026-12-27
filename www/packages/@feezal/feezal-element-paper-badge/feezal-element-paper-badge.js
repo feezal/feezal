@@ -27,6 +27,7 @@ class FeezalElementPaperBadge extends FeezalPolymerElement {
                 color: '#4a6080',
                 icon: 'label'
             },
+            description: 'A placeholder without a function yet: it shows nothing.',
             attributes: [
                 'subscribe',
                 'messageProperty'

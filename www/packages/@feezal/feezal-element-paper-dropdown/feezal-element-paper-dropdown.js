@@ -61,6 +61,7 @@ class FeezalElementPaperDropdown extends FeezalPolymerElement {
                 color: '#4a6080',
                 icon: 'arrow_drop_down_circle'
             },
+            description: 'A dropdown: shows the current value of a topic and publishes the option the user picks.',
             attributes: [
                 'subscribe',
                 'messageProperty',

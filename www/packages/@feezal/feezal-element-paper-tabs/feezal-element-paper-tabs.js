@@ -68,6 +68,7 @@ class FeezalElementPaperTabs extends FeezalPolymerElement {
                 color: '#4a6080',
                 icon: 'tab'
             },
+            description: 'A row of tabs that publishes the selected tab — page-locally it switches what other elements of the view show.',
             attributes: [
                 'subscribe',
                 'messageProperty',

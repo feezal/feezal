@@ -20,8 +20,9 @@ class FeezalElementBasicDatetime extends FeezalElement {
                 color: '#4a6080',
                 icon: 'schedule'
             },
+            description: 'The current time or date, updated every second, in a format of your choice (date-fns tokens: HH:mm, EEEE, d. MMMM yyyy). A clock, a date line or a weekday — it needs no topic.',
             attributes: [
-                {name: 'format',   label: 'Format'},  // https://date-fns.org/v2.8.1/docs/format
+                {name: 'format',   label: 'Format', help: 'date-fns format tokens, e.g. HH:mm for the time, EEEE, d. MMMM for weekday and date, dd.MM.yyyy. Text in single quotes is taken literally.'},  // https://date-fns.org/docs/format
                 {
                     name: 'locale',
                     type: 'select',

@@ -109,6 +109,7 @@ class FeezalElementPaperSlider extends FeezalPolymerElement {
             // E156: sliders drive the settable numeric axes of other
             // components — a light's brightness / colour temp, and `number`.
             discovery: sliderDiscovery,
+            description: 'A horizontal slider bound to a numeric topic: shows the value and publishes the new one.',
             attributes: [
                 'subscribe',
                 'messageProperty',

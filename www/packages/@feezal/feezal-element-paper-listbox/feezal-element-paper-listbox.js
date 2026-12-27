@@ -27,6 +27,7 @@ class FeezalElementPaperListbox extends FeezalPolymerElement {
                 color: '#4a6080',
                 icon: 'list'
             },
+            description: 'A placeholder without a function yet: it shows nothing.',
             attributes: [
                 'subscribe'
             ],

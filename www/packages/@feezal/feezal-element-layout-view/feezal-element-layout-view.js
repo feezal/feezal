@@ -30,6 +30,7 @@ class FeezalElementLayoutView extends FeezalElement {
                 color: '#4a7080',
                 icon: 'crop_din'
             },
+            description: 'Embeds another view of the site at this place — a region built once and shown on several views.',
             attributes: [
                 {name: 'view', dropdown: 'views', label: 'View'},
                 'subscribe',
