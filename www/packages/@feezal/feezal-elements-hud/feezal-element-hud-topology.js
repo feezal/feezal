@@ -97,7 +97,7 @@ class FeezalElementHudTopology extends FeezalElement {
                     {key: 'href', placeholder: 'https://…'}],
                 help: 'One row per node; only an id is needed. x and y: the middle of the node in percent of the map. topic: a state (ok, warning, critical, off, online, down, …), a number, or JSON {state, items: [{name, state, text}], ports: [true, …], active}; items are the dots of a cluster. property: path to it within the message. text: below the name, {value} is the payload itself, {field} one of its fields, | starts a new line. label may have a {field} too: the node is then left out while there is no such value. ports, used: lights of a switch. badge: shown on a box while the payload has active: true. size: 1 is normal, 0.3 to 2. w, h: size of a zone.'},
                 {name: 'links', type: 'objectList', itemFields: [
-                    {key: 'from', placeholder: 'id of a node'}, {key: 'to', placeholder: 'id of a node'},
+                    {key: 'from', placeholder: 'id of a node', ref: 'nodes.id'}, {key: 'to', placeholder: 'id of a node', ref: 'nodes.id'},
                     {key: 'topic', type: 'mqttTopic', placeholder: 'mqtt/topic'}, {key: 'property', placeholder: 'payload'},
                     {key: 'bend', type: 'number', placeholder: '0, or e.g. 0.4 or -0.4'}, {key: 'width', type: 'number', placeholder: '2 (without topics)'},
                     {key: 'at', type: 'number', placeholder: '0.5: number in the middle'}, {key: 'optional', type: 'boolean'}, {key: 'bare', type: 'boolean'}],

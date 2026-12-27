@@ -21,7 +21,7 @@
 
 const {parse, serialize, walk, attr, setAttr, removeAttr, styleOf, decode} = require('./html.js');
 const {templateProblem} = require('./template-check.js');
-const {shortTag, suggestTags, px, elementsFor, GENERIC_COMPONENTS} = require('./catalogue.js');
+const {shortTag, suggestTags, messagePath, px, elementsFor, GENERIC_COMPONENTS} = require('./catalogue.js');
 
 const BLOCKED_TAGS = new Set(['script', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'style']);
 const GLOBAL_ATTRIBUTES = new Set(['style', 'class', 'id', 'hidden', 'title', 'slot', 'lang', 'dir', 'tabindex', 'role', 'name']);
@@ -128,6 +128,60 @@ function checkValue(a, value) {
         if (a.type === 'objectList' && !Array.isArray(parsed)) return 'the value must be a JSON array';
     }
     return null;
+}
+
+// A path into a message starts at one of its parts; "state" alone finds nothing.
+const MESSAGE_PATH = /^(payload|topic|retain|qos|ts)(\.|$)/;
+const fullPath = path => 'payload.' + path.replace(/^(msg|message|value_json)\./, '');
+
+/**
+ * The rows of a JSON list against the fields its descriptor names. Returns
+ * {problems: [{level, code, message}], fixes: [string], value} — `value` is
+ * the attribute with completed paths, or undefined when nothing changed.
+ */
+function checkRows(a, value, {iconProblem, topicIndex, listOf}) {
+    const out = {problems: [], fixes: []};
+    const fields = new Map((a.items || []).map(i => [i.key, i]));
+    if (!fields.size || !value.trim()) return out;
+    let rows;
+    try { rows = JSON.parse(value); } catch { return out; }              // reported by checkValue
+    if (!Array.isArray(rows) || fields.has('')) return out;              // a list of plain strings
+    const add = (level, code, i, message) => out.problems.push({level, code, message: `row ${i + 1}: ${message}`});
+    rows.forEach((row, i) => {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) {
+            add('error', 'bad-value', i, `must be an object with the fields ${[...fields.keys()].join(', ')}.`);
+            return;
+        }
+        for (const [key, v] of Object.entries(row)) {
+            const f = fields.get(key);
+            if (!f) {
+                add('warn', 'unknown-field', i, `there is no field "${key}"; it is ignored. The fields: ${[...fields.keys()].join(', ')}.`);
+                continue;
+            }
+            if (v === '' || v === null) continue;                        // what the list editor leaves in a new row
+            const bad = checkValue({...f, name: key}, String(v));
+            if (bad) add('error', 'bad-value', i, `"${key}": ${bad}.`);
+            if (key === 'icon' && iconProblem(String(v))) add('error', 'unknown-icon', i, `"icon": ${iconProblem(String(v))}`);
+            if (f.type === 'mqttTopic' && topicIndex && !topicKnown(String(v), topicIndex)) {
+                add('warn', 'topic-unseen', i, `"${key}": the topic "${v}" has not been seen on the broker. ` +
+                    'Check the spelling with search_topics, or tell the user plainly that it is a guess.');
+            }
+            if (f.ref) {
+                const [list, field] = f.ref.split('.');
+                const names = listOf(list).map(r => r && r[field]).filter(n => n !== undefined && n !== '').map(String);
+                if (!names.includes(String(v))) {
+                    add('warn', 'bad-reference', i, `"${key}" is "${v}", but no row of "${list}" has that ${field}` +
+                        (names.length ? ` (there are ${names.slice(0, 20).join(', ')}).` : '.'));
+                }
+            }
+            if (messagePath(f) && typeof v === 'string' && !MESSAGE_PATH.test(v)) {
+                row[key] = fullPath(v);
+                out.fixes.push(`row ${i + 1}: "${key}" is a path from the message, so "${v}" became "${row[key]}".`);
+            }
+        }
+    });
+    if (out.fixes.length) out.value = JSON.stringify(rows);
+    return out;
 }
 
 /** Code as it is compared: without entities, and without regard to white space. */
@@ -240,6 +294,15 @@ function checkProposal(html, options = {}) {
     };
     const where = node => `<${node.tag}>` + (node._n ? ` (${ordinal(node._n)} element)` : '');
 
+    // An icon name the font does not have renders as its letters, not as a hole.
+    const iconProblem = icon => {
+        if (!iconSet || !icon || /[:/.]/.test(icon) || iconSet.has(icon)) return '';
+        const parts = icon.toLowerCase().split(/[_\s-]+/).filter(w => w.length > 2);
+        const near = [...iconSet].filter(i => parts.some(w => i.split('_').includes(w))).slice(0, 10);
+        return `there is no icon "${icon}" in the Material Icons font feezal ships.` +
+            (near.length ? ` Existing names: ${near.join(', ')}.` : ' Leave it out to keep the element\'s own icon.');
+    };
+
     if (!viewIncluded && !newView) {
         add('error', 'view-unseen', null,
             'You were not shown the current view (the user switched the view off in the context), so your HTML must not replace it: ' +
@@ -328,17 +391,23 @@ function checkProposal(html, options = {}) {
             if (!d) continue;
             const bad = checkValue(d, a.value);
             if (bad) add('error', 'bad-value', node, `${where(node)}, attribute "${name}": ${bad}.`);
-            // An icon name the font does not have renders as its letters, not as a hole.
-            if (iconSet && (d.type === 'icon' || (d.type === 'string' && /^icon(-|$)|-icon$/.test(name))) && a.value &&
-                !/[:/.]/.test(a.value) && !iconSet.has(a.value)) {
-                const parts = a.value.toLowerCase().split(/[_\s-]+/).filter(w => w.length > 2);
-                const near = [...iconSet].filter(i => parts.some(w => i.split('_').includes(w))).slice(0, 10);
-                add('error', 'unknown-icon', node, `${where(node)}, "${name}": there is no icon "${a.value}" in the Material Icons font feezal ships.` +
-                    (near.length ? ` Existing names: ${near.join(', ')}.` : ' Leave the attribute out to keep the element\'s own icon.'));
+            if (d.type === 'icon' || (d.type === 'string' && /^icon(-|$)|-icon$/.test(name))) {
+                const problem = iconProblem(a.value);
+                if (problem) add('error', 'unknown-icon', node, `${where(node)}, "${name}": ${problem}`);
             }
-            // A property path starts at the message; "state" alone finds nothing.
-            if (/^message-?property/.test(name) && a.value && !/^(payload|topic|retain|qos|ts)(\.|$)/.test(a.value)) {
-                const fixedValue = 'payload.' + a.value.replace(/^(msg|message|value_json)\./, '');
+            if (d.type === 'objectList') {
+                const rows = checkRows(d, a.value, {iconProblem, topicIndex, listOf: list => {
+                    try { const l = JSON.parse(attr(node, list)); return Array.isArray(l) ? l : []; } catch { return []; }
+                }});
+                for (const p of rows.problems) add(p.level, p.code, node, `${where(node)}, attribute "${name}", ${p.message}`);
+                if (rows.value !== undefined) {
+                    setAttr(node, name, rows.value);
+                    changed = true;
+                    for (const f of rows.fixes) fixes.push(`${where(node)}, attribute "${name}", ${f}`);
+                }
+            }
+            if (/^message-?property/.test(name) && a.value && !MESSAGE_PATH.test(a.value)) {
+                const fixedValue = fullPath(a.value);
                 fixes.push(`${where(node)}: "${name}" is a path from the message, so "${a.value}" became "${fixedValue}".`);
                 setAttr(node, name, fixedValue);
                 changed = true;
@@ -402,6 +471,7 @@ function checkProposal(html, options = {}) {
 
     // Overlaps between elements that both take part in the layout.
     let overlaps = 0;
+    const isFrame = node => Boolean(catalogue && (catalogue.byTag.get(node.tag) || {}).frame);
     for (let i = 0; i < boxes.length && overlaps < 8; i++) {
         for (let j = i + 1; j < boxes.length && overlaps < 8; j++) {
             const a = boxes[i], b = boxes[j];
@@ -411,6 +481,14 @@ function checkProposal(html, options = {}) {
             if (w <= 1 || h <= 1) continue;
             const share = (w * h) / Math.min(a.width * a.height, b.width * b.height);
             if (share < 0.15) continue;
+            // Boxes are in the order of the HTML, and a later element lies on top: a frame belongs under what it frames.
+            const framed = share > 0.98 && b.width * b.height <= a.width * a.height;
+            if (framed && isFrame(a.node)) continue;
+            if (isFrame(b.node) && share > 0.98 && b.width * b.height > a.width * a.height) {
+                overlaps++;
+                add('warn', 'covered', b.node, `${where(b.node)} is a background but comes after ${where(a.node)} and covers it. Put it before the elements that belong on it.`);
+                continue;
+            }
             // One fully inside a much larger one reads as a card with content on it.
             const inside = share > 0.98 && Math.max(a.width * a.height, b.width * b.height) > 3 * Math.min(a.width * a.height, b.width * b.height);
             if (inside) continue;

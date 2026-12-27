@@ -54,6 +54,11 @@ async function publishHousehold(broker) {
     }
     await broker.publishRetained('untis/connected', '2');
     await broker.publishRetained('stat/mail', '3');
+    for (const [topic, payload] of Object.entries({
+        router: {state: 'ok', ms: 4}, switch: {state: 'ok', ports: [true, true, false]}, 'server-1': {state: 'ok', items: [{name: 'mail', state: 'ok'}]},
+        nas: {state: 'warning', used: 86}, flows: {uplink: {forward: [48, 3], back: [6, 1]}, server: {forward: [9, 0], back: [2, 24]}, nas: {forward: [0, 31], back: [0, 4]}},
+        top: [{name: 'updates', value: 4, unit: 'Mbit/s'}], checks: [{name: 'router', state: 'ok', value: 4, unit: 'ms'}],
+    })) await broker.publishRetained(`demo/${topic}`, JSON.stringify(payload));
 }
 
 // ── what the scripted model answers ──────────────────────────────────────────
@@ -66,8 +71,13 @@ const SCHOOL_ANSWER =
     'Je Kind drei Kacheln: heute, morgen und der nächste Schultag. Einen dritten Kalendertag veröffentlicht untis2mqtt nicht einzeln. ' +
     'Das zweite Kind kenne ich nur als `student_4711` – wie heißt es?\n\n```html\n' + SCHOOL_VIEW + '\n```';
 
+// the page the user guide builds from the HUD elements
+const HUD_PAGE = readFileSync(join(serverDir, 'test', 'fixtures', 'ai', 'hud-page.html'), 'utf8').trim();
+
 const RULES = [
     {when: 'add a mail badge', reply: {text: 'Sure — adding a badge for you.\n```html\n' + BADGE + '\n```\n', chunk: 40}},
+    {when: 'look at the control room', reply: {text: 'Eleven elements without a topic.'}},
+    {when: 'build the control room', reply: {text: 'Here it is.\n```html\n' + HUD_PAGE + '\n```', chunk: 200}},
     {when: 'result:get_element', reply: {thinking: true, text: SCHOOL_ANSWER, chunk: 60}},
     {when: 'result:search_discovery', reply: {thinking: true, tools: [{name: 'get_element', input: {tag: 'feezal-element-glass-untis-hours'}}]}},
     {when: 'untis2mqtt', reply: {thinking: true, text: 'Ich schaue, was untis2mqtt liefert.', tools: [{name: 'search_discovery', input: {query: 'untis'}}]}},
@@ -316,6 +326,52 @@ describe('a proposal for a view that is no longer the open one', () => {
         await expect.poll(() => page.locator('feezal-view[name="main"] feezal-element-material-badge').count(), {timeout: 10_000}).toBe(1);
         expect(await page.locator('feezal-view[name="other"] .keep-me').count()).toBe(1);
         expect(await page.evaluate(() => feezal.view.getAttribute('name'))).toBe('main');
+    });
+});
+
+describe('the HUD elements', () => {
+    const TAGS = ['bars', 'channels', 'chart', 'gauge', 'legend', 'list', 'panel', 'rack', 'stat', 'strip', 'topology'].map(t => `feezal-element-hud-${t}`);
+
+    beforeAll(async () => {
+        await page.evaluate(tags => {
+            const view = document.createElement('feezal-view');
+            view.setAttribute('name', 'control room');
+            view.style.cssText = 'width:1280px;height:720px;';
+            view.innerHTML = tags.map((t, i) => `<${t} style="position:absolute;left:${(i % 4) * 310}px;top:${Math.floor(i / 4) * 230}px;width:300px;height:220px;"></${t}>`).join('');
+            feezal.site.append(view);
+            feezal.app.views = [...feezal.views];
+            location.hash = '/' + encodeURIComponent('control room');
+        }, TAGS);
+        await page.waitForFunction(() => feezal.view.getAttribute('name') === 'control room', null, {timeout: 10_000});
+        await newConversation();
+        await setChip(AGENT, false);
+        await setChip(VIEW, true);
+    }, 60_000);
+
+    it('the invented examples on the canvas are not sent as if they were the user\'s', async () => {
+        const map = page.locator('feezal-view[name="control room"] feezal-element-hud-topology');
+        await expect.poll(() => map.evaluate(el => el.shadowRoot.textContent), {timeout: 10_000}).toContain('access point');     // there is one
+        await ask('look at the control room');
+        await chat().locator('.msg.assistant', {hasText: 'Eleven elements'}).waitFor({timeout: 30_000});
+        const {body} = fake.chats('anthropic').at(-1);
+        const sent = body.messages.at(-1).content.map(c => c.text || '').join('\n');
+        for (const t of TAGS) expect(sent).toContain(`<${t} style=`);
+        expect(sent).not.toMatch(/access point|guest 1|off-site|server-2/);
+    });
+
+    it('the page of the user guide is proposed without a remark and arrives on the canvas as it was written', async () => {
+        await ask('build the control room');
+        const card = chat().locator('.card');
+        await card.waitFor({timeout: 30_000});
+        expect(await card.locator('ul.findings').count()).toBe(0);
+        await card.locator('.btn.primary').click();
+        const map = page.locator('feezal-view[name="control room"] feezal-element-hud-topology');
+        await expect.poll(() => map.count(), {timeout: 10_000}).toBe(1);
+        await expect.poll(() => map.evaluate(el => el.shadowRoot.textContent), {timeout: 15_000}).toContain('86 % used');
+        expect(await page.locator('feezal-view[name="control room"] > .feezal-element').count()).toBe(7);
+        const nodes = JSON.parse(await map.getAttribute('nodes'));
+        expect(nodes.map(n => n.id)).toEqual(['home', 'router', 'switch', 'server-1', 'nas']);
+        if (SHOTS) await page.screenshot({path: join(SHOTS, 'hud-editor.png')});
     });
 });
 

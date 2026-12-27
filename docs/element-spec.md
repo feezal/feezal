@@ -171,6 +171,7 @@ static get feezal() {
         description: '',      // Optional element-level help text
         links:       [ … ],   // Optional links shown in the help panel
         restrict:    { … },   // Optional resize constraints
+        frame:       true,    // Optional: a background other elements are put on (the assistant's check then expects them on top)
         defaultStyle: { … },  // Optional initial inline styles applied on drop
         discovery:   { … },   // Optional HA MQTT autodiscovery descriptor (§3.7)
         inspector:   '…',     // Optional custom inspector tag name (§3.8)
@@ -271,6 +272,7 @@ For attributes holding a **JSON array**, declare `type: 'objectList'` to get a c
 ```
 
 - **`itemFields`** names the per-item fields and their input types: `{key, type?, options?, placeholder?}` with `type` one of `'string'` (default), `'number'` (emits numbers), `'boolean'` (checkbox; emits `true`/`false`, a field that was never touched is `''`), `'color'` (text + swatch picker), `'select'` (requires `options`), `'mqttTopic'` (topic autocomplete). Omitted → the canonical `[{key:'label'},{key:'value'}]` pair.
+- **`ref: 'nodes.id'`** on a field says that it names a row of another list of the same element (here the `id` of a row in `nodes`). The assistant is told so, and its proposals are checked for names that do not exist.
 - **Bare-string arrays** (`["low","high"]`): declare a single field with an empty key — `itemFields: [{key: '', placeholder: 'preset'}]`.
 - **The attribute stays the single source of truth:** the control parses/serializes the same JSON string attribute — source mode, MQTT `setattribute`, and saved views are untouched. An unparseable existing value falls back to a raw text input (never destroyed).
 - The legacy `list: true` + `columns: ['a','b']` form still works (columns map to string-typed `itemFields`).

@@ -23,6 +23,7 @@ const KEEP = [
     /^feezal-element-material-(clock|gauge|switch|badge|button|slider)$/,
     /^feezal-element-eink-(value|light)$/,
     /^feezal-element-paper-card$/,
+    /^feezal-element-hud-/,
 ];
 
 const stack = await startStack();

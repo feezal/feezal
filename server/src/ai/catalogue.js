@@ -35,6 +35,7 @@ function normalise(elements) {
             styles: (e.styles || []).map(s => (typeof s === 'string' ? {property: s} : s)).filter(s => s && s.property),
             defaultStyle: e.defaultStyle && typeof e.defaultStyle === 'object' ? e.defaultStyle : {},
             restrict: e.restrict || null,
+            frame: e.frame === true,
             discovery: e.discovery && e.discovery.component ? e.discovery : null,
             knownAttributes: Array.isArray(e.knownAttributes) ? e.knownAttributes.map(n => String(n).toLowerCase()) : null,
         });
@@ -91,7 +92,7 @@ function elementsFor(catalogue, component, deviceClass) {
     return tags;
 }
 
-const CATEGORY_ORDER = ['Basic', 'Layout', 'System', 'Glass', 'Circle', 'Material', 'Metro', 'Eink', 'Panel', 'Carbon', 'Paper', 'TUI', 'Fancy'];
+const CATEGORY_ORDER = ['Basic', 'Layout', 'System', 'Glass', 'Circle', 'Material', 'Metro', 'Eink', 'Panel', 'Carbon', 'Paper', 'TUI', 'HUD', 'Fancy'];
 
 function categories(catalogue) {
     const groups = new Map();
@@ -187,10 +188,26 @@ function searchElements(catalogue, query, limit = 12) {
 
 // ── one element, in full ─────────────────────────────────────────────────────
 
+/** One field of a JSON list: its name, and what it takes where that is not just text. */
+function itemField(i) {
+    const key = i.key || '(string)';
+    if (Array.isArray(i.options) && i.options.length) return `${key}: one of ${i.options.map(o => JSON.stringify(o)).join(' | ')}`;
+    if (i.type === 'boolean') return `${key}: true | false`;
+    if (i.type === 'number') return `${key}: number`;
+    if (i.type === 'mqttTopic') return `${key}: MQTT topic`;
+    if (i.type === 'color') return `${key}: colour`;
+    if (i.ref) return `${key}: ${i.ref.split('.')[1]} of a row in "${i.ref.split('.')[0]}"`;
+    if (messagePath(i)) return `${key}: path from the message, e.g. ${i.example}`;
+    return key;
+}
+
+/** Is this field of a JSON list a path into the message? Its example says so. */
+const messagePath = i => /^payload(\.|$)/.test(i.example || '');
+
 function attrLine(a) {
     let type = a.type;
     if (a.type === 'select' && a.options) type = 'one of ' + a.options.map(o => JSON.stringify(o)).join(' | ');
-    else if (a.type === 'objectList') type = 'JSON array of {' + (a.items || []).map(i => i.key || '(string)').join(', ') + '}';
+    else if (a.type === 'objectList') type = 'JSON array of {' + (a.items || []).map(itemField).join(', ') + '}';
     else if (a.type === 'json') type = 'JSON';
     else if (a.type === 'mqttTopic') type = 'MQTT topic';
     else if (a.type === 'view') type = 'name of a view';
@@ -279,5 +296,5 @@ function suggestTags(catalogue, tag, limit = 5) {
 
 module.exports = {
     normalise, resolveTag, shortTag, oneLine, buildIndex, searchElements, describeElement, exampleOf,
-    elementsFor, elementsByComponent, suggestTags, px, GENERIC_COMPONENTS,
+    elementsFor, elementsByComponent, suggestTags, messagePath, px, GENERIC_COMPONENTS,
 };

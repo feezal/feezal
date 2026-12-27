@@ -11,6 +11,7 @@ class FeezalElementHudPanel extends FeezalElement {
         return {
             palette: {name: 'Panel', category: 'HUD', color: '#0f5b78', icon: 'crop_din'},
             description: 'Framed background with a title. Put other elements on top of it.',
+            frame: true,
             attributes: [
                 {name: 'frame', type: 'select', options: ['cut', 'none'], default: 'cut', help: 'cut: framed panel. none: only the title, e.g. as the headline of a page.'},
                 {name: 'title', type: 'string', help: 'Title at the upper left.'},

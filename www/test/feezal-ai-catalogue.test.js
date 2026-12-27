@@ -9,6 +9,7 @@ import {describeElement, describeAttribute, buildCatalogue, propertyTypesOf, att
 import '../packages/@feezal/feezal-element-basic-template/feezal-element-basic-template.js';
 import '../packages/@feezal/feezal-element-glass-untis-hours/feezal-element-glass-untis-hours.js';
 import '../packages/@feezal/feezal-element-glass-light/feezal-element-glass-light.js';
+import '../packages/@feezal/feezal-elements-hud/index.js';
 
 const entry = tag => buildCatalogue([tag])[0];
 const attr = (e, name) => e.attributes.find(a => a.name === name);
@@ -73,6 +74,21 @@ describe('an element, described from its own descriptor', () => {
         const e = entry('feezal-element-glass-light');
         expect(e.knownAttributes).toEqual(expect.arrayContaining(['subscribe', 'conditions', 'subscribe-availability', 'payload-mode']));
         expect(propertyTypesOf(customElements.get('feezal-element-glass-light'))['brightness-max']).toBe('number');
+    });
+
+    it('a family package: every tag, the fields of its lists with types, choices and what they refer to', () => {
+        const parts = ['bars', 'channels', 'chart', 'gauge', 'legend', 'list', 'panel', 'rack', 'stat', 'strip', 'topology'];
+        const all = buildCatalogue(parts.map(t => `feezal-element-hud-${t}`));
+        expect(all).toHaveLength(parts.length);
+        for (const e of all) expect(e).toMatchObject({category: 'HUD', description: expect.stringMatching(/.{25,}/)});
+        const map = all.at(-1);
+        const field = (list, key) => attr(map, list).items.find(i => i.key === key);
+        expect(field('nodes', 'shape')).toMatchObject({type: 'select', options: ['device', 'core', 'box', 'cluster', 'switch', 'pill', 'zone']});
+        expect(field('nodes', 'topic').type).toBe('mqttTopic');
+        expect(field('links', 'bare').type).toBe('boolean');
+        expect(field('links', 'to').ref).toBe('nodes.id');
+        for (const e of all) for (const a of e.attributes) expect(a.help || '', `${e.tag} ${a.name}`).not.toMatch(/…$/);   // not cut
+        expect(all.filter(e => e.frame).map(e => e.tag)).toEqual(['feezal-element-hud-panel']);
     });
 
     it('is plain JSON', () => {

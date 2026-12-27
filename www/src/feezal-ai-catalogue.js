@@ -13,7 +13,7 @@
  * Pure functions (no DOM beyond what is passed in), so they are unit-tested.
  */
 
-const HELP_MAX = 600;
+const HELP_MAX = 1200;     // the help of a JSON list explains a dozen fields
 
 function clip(s, max = HELP_MAX) {
     const t = String(s || '').replace(/\s+/g, ' ').trim();
@@ -52,8 +52,9 @@ function describeAttribute(raw, propertyTypes) {
         out.items = fields.map(f => {
             const item = {key: f.key};
             if (f.type) item.type = f.type;
-            if (Array.isArray(f.options)) item.options = f.options;
+            if (Array.isArray(f.options)) item.options = f.options.map(o => (o && typeof o === 'object' ? (o.value ?? o.label) : o));
             if (f.placeholder) item.example = f.placeholder;
+            if (f.ref) item.ref = f.ref;      // names a row of another list: 'nodes.id'
             return item;
         });
     }
@@ -110,6 +111,7 @@ function describeElement(tag, f, extra = {}) {
         defaultStyle: f.defaultStyle || {},
     };
     if (f.palette && f.palette.icon) entry.icon = f.palette.icon;
+    if (f.frame) entry.frame = true;          // a background other elements are put on
     if (f.restrict) {
         const r = {};
         for (const k of ['minWidth', 'minHeight', 'maxWidth', 'maxHeight']) if (f.restrict[k] !== undefined) r[k] = f.restrict[k];
