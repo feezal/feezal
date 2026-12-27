@@ -70,6 +70,10 @@ const coverageReport = new CoverageReport({
 
 for (const file of files) {
     const entries = JSON.parse(await readFile(join(rawDir, file), 'utf8'));
+    // Every stack has a server on a port of its own. With the port in the URL one
+    // bundle counts as many scripts, each mapped back to its sources separately,
+    // which took more than the 8 GB heap. Without it their ranges are merged first.
+    for (const entry of entries) entry.url = entry.url.replace(/^(https?:\/\/[^/:]+):\d+/, '$1');
     await coverageReport.add(entries);
 }
 
