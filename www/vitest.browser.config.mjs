@@ -66,6 +66,8 @@ export default defineConfig({
     },
     test: {
         include: ['test-browser/**/*.test.js'],
+        // Files share a page and with it the mouse pointer: park it first.
+        setupFiles: ['test-browser/setup-pointer.js'],
         browser: {
             enabled: true,
             headless: true,
