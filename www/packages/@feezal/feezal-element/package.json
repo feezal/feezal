@@ -23,6 +23,7 @@
         "feezal-polymer-element.js",
         "feezal-sensor-types.js",
         "feezal-settling.js",
+        "feezal-template.js",
         "feezal-topic-input.js",
         "LICENSE"
     ],
@@ -42,5 +43,5 @@
         "url": "git+https://github.com/feezal/feezal.git",
         "directory": "www/packages/@feezal/feezal-element"
     },
-    "version": "3.0.33"
+    "version": "3.0.34"
 }

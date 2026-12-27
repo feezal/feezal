@@ -1,5 +1,6 @@
 /* global feezal */
 import {html, css} from '@feezal/feezal-element';
+import {compileTemplate} from '@feezal/feezal-element/feezal-template.js';
 import {glassPopupStyles, glassPopupKnobs, FeezalGlassCard} from '@feezal/feezal-glass';
 import {withJsonStringCoercion} from '@feezal/feezal-element-basic-template';
 
@@ -186,8 +187,7 @@ class FeezalElementGlassPopup extends FeezalGlassCard {
         const tpl = this.querySelector('template');
         if (!tpl) return;
         if (!this.__tplFn) {
-            // eslint-disable-next-line no-new-func
-            this.__tplFn = new Function('msg', 'return `' + tpl.innerHTML + '`;');
+            this.__tplFn = compileTemplate(tpl.innerHTML, 'feezal-element-glass-popup');
         }
         try {
             body.innerHTML = this.__tplFn(withJsonStringCoercion(this.msg || {payload: '', topic: ''}));

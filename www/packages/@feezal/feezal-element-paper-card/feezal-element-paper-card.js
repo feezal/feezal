@@ -1,5 +1,6 @@
 /* global feezal */
 import {FeezalElement, feezalBaseStyles, html, css} from '@feezal/feezal-element';
+import {compileTemplate} from '@feezal/feezal-element/feezal-template.js';
 
 /**
  * feezal-element-paper-card (E87)
@@ -171,11 +172,7 @@ class FeezalElementPaperCard extends FeezalElement {
         if (!this._processTemplate && this.querySelector('template')) {
             // Build the template function from the light-DOM <template> child
             // (same mechanism as feezal-element-basic-template).
-            // eslint-disable-next-line no-new-func
-            this._processTemplate = new Function(
-                'msg',
-                'return `' + this.querySelector('template').innerHTML + '`;'
-            );
+            this._processTemplate = compileTemplate(this.querySelector('template').innerHTML, 'feezal-element-paper-card');
         }
         if (!this.msg || Object.keys(this.msg).length === 0) {
             return;
