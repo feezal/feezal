@@ -35,6 +35,8 @@ class FeezalSidebarEditor extends LitElement {
         _aiModel:    {state: true},
         _aiMaxRounds:{state: true},
         _aiNumCtx:   {state: true},
+        _aiEffort:   {state: true},
+        _aiProfile:  {state: true},
         _aiHasKey:   {state: true},
         _aiStatus:   {state: true},
         // A13 — server restart/update (docker-backed, capability-gated)
@@ -118,6 +120,8 @@ class FeezalSidebarEditor extends LitElement {
         this._aiModel    = '';
         this._aiMaxRounds = '';
         this._aiNumCtx   = '';
+        this._aiEffort   = 'medium';
+        this._aiProfile  = 'auto';
         this._aiHasKey   = false;
         this._aiStatus   = '';
         this._aiBusy     = false;
@@ -184,11 +188,13 @@ class FeezalSidebarEditor extends LitElement {
             this._aiModel    = cfg.model || '';
             this._aiMaxRounds = cfg.maxToolRounds != null ? String(cfg.maxToolRounds) : '';
             this._aiNumCtx   = cfg.numCtx != null ? String(cfg.numCtx) : '';
+            this._aiEffort   = cfg.effort === undefined ? 'medium' : (cfg.effort || 'default');
+            this._aiProfile  = cfg.promptProfile || 'auto';
             this._aiHasKey   = Boolean(cfg.hasKey);
         } catch { /* leave defaults */ }
     }
 
-    async _saveAi() {
+    async _saveAi(extra) {
         this._aiBusy = true;
         this._aiStatus = '';
         try {
@@ -198,9 +204,12 @@ class FeezalSidebarEditor extends LitElement {
                 model:    this._aiModel.trim(),
                 maxToolRounds: this._aiMaxRounds === '' ? '' : this._aiMaxRounds,
                 numCtx:   this._aiNumCtx === '' ? '' : this._aiNumCtx,
+                effort:   this._aiEffort === 'default' ? '' : this._aiEffort,
+                promptProfile: this._aiProfile,
             };
             // Only send apiKey when the user typed one; empty keeps the stored key.
             if (this._aiApiKey) body.apiKey = this._aiApiKey;
+            if (typeof extra?.apiKey === 'string') body.apiKey = extra.apiKey;      // not the click event
             const res = await fetch('/api/ai/config', {
                 method: 'PUT',
                 headers: {'Content-Type': 'application/json'},
@@ -210,13 +219,24 @@ class FeezalSidebarEditor extends LitElement {
             if (!res.ok) throw new Error(data.error || 'save failed');
             this._aiHasKey = data.hasKey;
             this._aiApiKey = '';
-            this._aiStatus = 'ok:Saved';
+            // The key belongs to the provider and host it was entered for.
+            this._aiStatus = data.keyDropped
+                ? 'err:Saved. The stored API key was for another provider or endpoint and was removed. Enter the key for this one.'
+                : 'ok:Saved';
             window.dispatchEvent(new CustomEvent('feezal:ai-config-changed', {detail: data}));
+            return !data.keyDropped;
         } catch (err) {
             this._aiStatus = 'err:' + err.message;
+            return false;
         } finally {
             this._aiBusy = false;
         }
+    }
+
+    /** Delete the stored key (an empty field on Save keeps it). */
+    async _removeAiKey() {
+        this._aiApiKey = '';
+        if (await this._saveAi({apiKey: ''})) this._aiStatus = 'ok:The API key was removed';
     }
 
     async _testAi() {
@@ -224,7 +244,8 @@ class FeezalSidebarEditor extends LitElement {
         this._aiStatus = '';
         try {
             // Save first so the test uses the latest fields.
-            await this._saveAi();
+            if (!await this._saveAi()) return;       // its message says why
+            this._aiBusy = true;
             const res = await fetch('/api/ai/models');
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'connection failed');
@@ -355,7 +376,7 @@ class FeezalSidebarEditor extends LitElement {
                     <sl-option value="ollama">Ollama (local)</sl-option>
                 </sl-select>
                 <sl-input label="Endpoint" size="small"
-                    placeholder="${this._aiProvider === 'ollama' ? 'http://localhost:11434' : (this._aiProvider === 'anthropic' ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1')}"
+                    placeholder="${this._aiProvider === 'ollama' ? 'http://localhost:11434' : (this._aiProvider === 'anthropic' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1')}"
                     .value="${this._aiEndpoint}"
                     @sl-input="${e => { this._aiEndpoint = e.target.value; }}">
                 </sl-input>
@@ -366,13 +387,34 @@ class FeezalSidebarEditor extends LitElement {
                         @sl-input="${e => { this._aiApiKey = e.target.value; }}">
                     </sl-input>`}
                 <sl-input label="Default model" size="small"
-                    placeholder="${this._aiProvider === 'ollama' ? 'llama3.1' : (this._aiProvider === 'anthropic' ? 'claude-sonnet-4-5' : 'gpt-4o')}"
+                    placeholder="${this._aiProvider === 'ollama' ? 'llama3.1' : (this._aiProvider === 'anthropic' ? 'claude-opus-5-6' : 'gpt-4o')}"
+                    help-text="${this._aiProvider === 'anthropic' ? 'Suggested: claude-opus-5-6. claude-sonnet-5-6 and claude-haiku-5-5 cost less; the chat panel can switch per conversation.' : ''}"
                     .value="${this._aiModel}"
                     @sl-input="${e => { this._aiModel = e.target.value; }}">
                 </sl-input>
+                ${this._aiProvider === 'anthropic' ? html`
+                    <sl-select label="Effort" size="small" hoist
+                        help-text="How thoroughly the model thinks before it answers. Medium suits building views; higher is slower and costs more."
+                        .value="${this._aiEffort}"
+                        @sl-change="${e => { this._aiEffort = e.target.value; }}">
+                        <sl-option value="low">Low</sl-option>
+                        <sl-option value="medium">Medium (suggested)</sl-option>
+                        <sl-option value="high">High</sl-option>
+                        <sl-option value="xhigh">Extra high</sl-option>
+                        <sl-option value="max">Maximum</sl-option>
+                        <sl-option value="default">The model's own default</sl-option>
+                    </sl-select>` : ''}
+                <sl-select label="Instructions" size="small" hoist
+                    help-text="Full: all rules, design guidance and the element index with descriptions. Compact: the essentials, for small local models with a short context. Automatic: compact for Ollama, full otherwise."
+                    .value="${this._aiProfile}"
+                    @sl-change="${e => { this._aiProfile = e.target.value; }}">
+                    <sl-option value="auto">Automatic</sl-option>
+                    <sl-option value="full">Full</sl-option>
+                    <sl-option value="compact">Compact</sl-option>
+                </sl-select>
                 <sl-input label="Agent tool-call limit" size="small" type="number" min="1" max="100"
                     placeholder="20 (default)"
-                    help-text="Max model round-trips per message in agent mode. Higher = more thorough multi-device wiring, but slower/costlier. Blank uses the default."
+                    help-text="How many rounds of lookups the assistant may make per message. When it is used up the assistant is told to answer with what it has. Blank uses the default."
                     .value="${this._aiMaxRounds}"
                     @sl-input="${e => { this._aiMaxRounds = e.target.value; }}">
                 </sl-input>
@@ -386,6 +428,8 @@ class FeezalSidebarEditor extends LitElement {
                 <div class="ai-actions">
                     <button class="fz-btn small primary btn" ?disabled="${this._aiBusy}" @click="${this._saveAi}">Save</button>
                     <button class="fz-btn small btn" ?disabled="${this._aiBusy}" @click="${this._testAi}">Test connection</button>
+                    ${this._aiHasKey ? html`
+                        <button class="fz-btn small btn" ?disabled="${this._aiBusy}" @click="${this._removeAiKey}">Remove key</button>` : ''}
                 </div>
                 ${this._aiStatus ? html`<div class="ai-status ${this._aiStatus.startsWith('ok:') ? 'ok' : 'err'}">${this._aiStatus.slice(this._aiStatus.indexOf(':') + 1)}</div>` : ''}
             </div>

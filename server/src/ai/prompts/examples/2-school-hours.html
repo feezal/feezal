@@ -1,0 +1,15 @@
+<!--
+title: School hours of two children on a phone (an integration's own elements)
+canvas: 390 × 500
+theme: glass
+profile: compact
+untis2mqtt has elements of its own, so nothing is assembled from templates: one "Untis hours" tile per child and day.
+Two columns of 172 px with a 10 px gap fit a phone (18 px margins); a column is a child, a row a day. The names come from the user, not from the topic.
+-->
+<feezal-element-basic-template style="position:absolute; left:22px; top:20px; width:346px; height:32px; font-size:22px; font-weight:600; line-height:32px; color:var(--primary-text-color);"><template>Schulzeiten</template></feezal-element-basic-template>
+<feezal-element-glass-untis-hours subscribe="untis/status/mia" label="Mia" day="today" style="position:absolute; left:18px; top:64px; width:172px; height:128px;"></feezal-element-glass-untis-hours>
+<feezal-element-glass-untis-hours subscribe="untis/status/ben" label="Ben" day="today" style="position:absolute; left:200px; top:64px; width:172px; height:128px;"></feezal-element-glass-untis-hours>
+<feezal-element-glass-untis-hours subscribe="untis/status/mia" label="Mia" day="tomorrow" style="position:absolute; left:18px; top:202px; width:172px; height:128px;"></feezal-element-glass-untis-hours>
+<feezal-element-glass-untis-hours subscribe="untis/status/ben" label="Ben" day="tomorrow" style="position:absolute; left:200px; top:202px; width:172px; height:128px;"></feezal-element-glass-untis-hours>
+<feezal-element-glass-untis-hours subscribe="untis/status/mia" label="Mia" day="next" style="position:absolute; left:18px; top:340px; width:172px; height:128px;"></feezal-element-glass-untis-hours>
+<feezal-element-glass-untis-hours subscribe="untis/status/ben" label="Ben" day="next" style="position:absolute; left:200px; top:340px; width:172px; height:128px;"></feezal-element-glass-untis-hours>

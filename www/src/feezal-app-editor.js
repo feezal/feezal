@@ -1920,15 +1920,14 @@ class FeezalAppEditor extends LitElement {
         }
     }
 
-    /** Route an AI apply to the active editor mode. */
+    /** Route an AI apply to the active editor mode. Returns a sentence when it could not be applied. */
     _applyAi(htmlStr, targetView, newView) {
         if (newView) {
             if (this._sourceMode) this._applyAiNewViewSource(newView, htmlStr);
             else this._applyAiNewView(newView, htmlStr);
             return;
         }
-        if (this._sourceMode) this._applyAiSource(htmlStr, targetView);
-        else this._applyAiHtml(htmlStr);
+        return this._sourceMode ? this._applyAiSource(htmlStr, targetView) : this._applyAiHtml(htmlStr, targetView);
     }
 
     /** A collision-free view name derived from `base` (N41: one shared rule). */
@@ -1969,10 +1968,14 @@ class FeezalAppEditor extends LitElement {
         this.change?.(true);
     }
 
-    /** Apply AI-proposed inner HTML to the current view as a single undo step. */
-    _applyAiHtml(htmlStr) {
-        const view = feezal.view;
-        if (!view) return;
+    /**
+     * Apply AI-proposed inner HTML to the view it was made for, as a single
+     * undo step. That view is opened if the user has moved on to another one.
+     */
+    _applyAiHtml(htmlStr, target) {
+        const view = target ? [...feezal.views].find(v => v.getAttribute('name') === target) : feezal.view;
+        if (!view) return target ? `The view "${target}" does not exist any more.` : 'There is no view to change.';
+        if (view !== feezal.view) this._setView(target);
         view.innerHTML = htmlStr;
         const inspector = this.shadowRoot.querySelector('feezal-sidebar-inspector');
         if (inspector) inspector.restoreViews();   // rebind interact.js, keep other views
@@ -1997,12 +2000,11 @@ class FeezalAppEditor extends LitElement {
 
     /** Splice AI-proposed inner HTML into the target view block in the Monaco buffer. */
     _applyAiSource(htmlStr, target) {
-        if (!this._sourceEditor || !target) return;
-        const model = this._sourceEditor.getModel();
-        if (!model) return;
+        const model = target && this._sourceEditor?.getModel();
+        if (!model) return 'There is no view to change.';
         const text = model.getValue();
         const re = new RegExp(`(<feezal-view\\b[^>]*\\bname=["']${this._escapeRe(target)}["'][^>]*>)([\\s\\S]*?)(</feezal-view>)`, 'i');
-        if (!re.test(text)) return;
+        if (!re.test(text)) return `The view "${target}" is not in the source any more.`;
         const next = text.replace(re, (mm, open, _inner, close) => `${open}\n${htmlStr}\n${close}`);
         // executeEdits preserves Monaco's native undo stack (Ctrl+Z reverts).
         this._sourceEditor.executeEdits('ai', [{range: model.getFullModelRange(), text: next}]);

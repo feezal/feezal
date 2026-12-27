@@ -9,7 +9,7 @@ Since A17, four automated suites run the bulk of the old checklist:
 | Backend unit + integration | `cd server && npm test` | storage, REST API (sites/assets/themes/history/certs/ai/packages), export ZIP, auth, git, discovery parsing, bridge + hub against a real broker |
 | Frontend logic units | `cd www && npm test` | topic matching, class parser, folder reconcile, AI output validation, broker-URI fields, … |
 | Component (real browsers) | `cd www && npm run test:browser` | **every element package mounted** (smoke harness), 12 elements' full MQTT behaviour, N6 custom inspectors (navbar, layout-app + host protocol), E38 scaling (container queries + ResizeObserver), packages sidebar UI (stubbed fetch), control topics, view switching, theme variables + swatch screenshots — chromium locally, +firefox/webkit in CI |
-| E2E (server + broker + Chromium) | `cd www && npm run test:e2e` | editor boot, palette drag, inspector topic editing → live value, move/nudge/undo, rubber-band + Ctrl+click selection, copy/paste/duplicate/delete, context-menu lock, source mode incl. error gating, view + **site** management UI, copy-on-use asset drag (B15), deploy, reload restore, viewer retained/live MQTT (bridge **and** direct `ws://`), broker-restart reconnect, **AI assistant against a stub provider**, export ZIP **opened from `file://` with live MQTT** |
+| E2E (server + broker + Chromium) | `cd www && npm run test:e2e` | editor boot, palette drag, inspector topic editing → live value, move/nudge/undo, rubber-band + Ctrl+click selection, copy/paste/duplicate/delete, context-menu lock, source mode incl. error gating, view + **site** management UI, copy-on-use asset drag (B15), deploy, reload restore, viewer retained/live MQTT (bridge **and** direct `ws://`), broker-restart reconnect, **AI assistant against a scripted provider** (tools answering from a real broker, the proposal check, cut answers, undo), export ZIP **opened from `file://` with live MQTT** |
 | Editor look (visual regression) | `cd www && npm run build && npm run test:visual` (in the Playwright container; needs Docker) | 30 areas of the real editor × light/dark compared with committed screenshots: top bar, palette, canvas selection, inspector, the seven sidebars, context/site/deploy menus, export/generate/shortcuts dialogs, hover + focus states, empty view, first run. Refresh after an intended change: `npm run test:visual:update` (see `docs/development.md`) |
 
 `npm run test:all` at the root chains all four.
@@ -204,16 +204,22 @@ is the part only real hardware can prove:
 - [ ] **Navbar** (`material-navbar`): tapping navigates; **active item follows** the current view from tab bar / swipe / MQTT; badges update from MQTT; orientation/labels/align render right; empty → auto-fills all views; **item-width (E81)**: a CSS length gives every destination that fixed size, `equal` shares the bar evenly, empty keeps content sizing (vertical orientation: applies to the height). *(The N6 inspector item editing + item-width sizing are automated.)*
 - [ ] **PIN Lock** (`system-pin`): navigating away and back re-locks (unless remembered). *(Placeholder-in-editor, keypad overlay incl. covering high-z-index siblings, wrong/correct PIN, clear, and `remember` are automated.)*
 
-### AI assistant — agent mode, needs a real provider
-Non-agent chat (streaming, proposal card, Accept, model list) is automated
-against a stub provider — this block is about **agent/tool mode + real providers**.
+### AI assistant — needs a real provider
+The loop, the tools, the proposal check, the instructions and the panel are automated against a **scripted
+provider** that speaks Anthropic's, OpenAI's and Ollama's wire formats (`server/test/ai-*.test.js`,
+`www/test/feezal-ai-*.test.js`, `www/test-e2e/ai-assistant.test.js`). What a script cannot show is **how a real
+model behaves** with these instructions — that is this block.
 
-- [ ] Configure a real provider (OpenAI-compatible, Anthropic, Ollama — for Ollama set **`num_ctx` ≥ 8192`**); connection test + model list work for each type.
-- [ ] Ask a change with **agent mode ON** → tool activity streams (searching topics / reading payload / searching devices), then a confirmation card.
-- [ ] Ask "add switches for all `<room>` lights" → it resolves via discovery/topics, wires `subscribe`/`publish` (`…/set`), correct `payload-on/off`, and a real element tag; **Accept** applies it.
+- [ ] Configure a real provider (Anthropic, OpenAI-compatible, Ollama — for Ollama set **`num_ctx` ≥ 8192**); connection test + model list work for each type. Anthropic: the suggested model `claude-opus-5-6` answers; **Effort** low/high changes how long it thinks.
+- [ ] `node scripts/ai-eval.js` prints the plan and a cost estimate and **sends nothing**; with `--yes` and a key it runs the evaluation set against the model and grades every case (compare `--model claude-opus-5-6,claude-sonnet-5-6,claude-haiku-5-5` before changing the suggested model or the instructions). Billed; never in CI.
+- [ ] Ask on one view, open **another view** while the answer is written, then **Accept** → the change lands on the view it was asked for (the card names it) and the editor shows that view; the other one is untouched.
+- [ ] Ask for a small dashboard for a discovered integration with elements of its own (untis2mqtt, evcc, WLED, a media adapter) → the proposal uses **those elements**, not hand-wired Template elements; names are readable; what the data cannot do is said.
+- [ ] Ask for "a view for `<room>` with all lights" → every light of the room is on it, wired through discovery (`…/set`, the real on/off values); one family; headings; nothing overlapping. **Accept** applies it.
 - [ ] Ask for a **new view** ("make a new page for …") → "Create new view" card → applies + navigates.
+- [ ] Ask a **question** about the view → an answer in text, no card. Ask in German → German answer and German labels.
+- [ ] Text streams while it is written; tool activity and *thinking…* show; the usage line under the answer shows cached tokens on the second message of a conversation (Anthropic).
+- [ ] A very large request ("every device on one view") is either split or reported as **cut off** with *Ask again, more compact* — never applied half.
 - [ ] Assistant messages render as **Markdown** (code blocks, lists, links open in a new tab).
-- [ ] Empty/failed agent turn shows a clear error (no phantom "(proposed a change)").
 
 ### Package Manager — real npm, needs network
 The whole sidebar UI (search, install, update badge, remove, rejection errors,
@@ -686,14 +692,25 @@ no `global/` folder, rewritten references — and opening the bundle from
 
 ## 11. AI assistant (full) — see also §2
 
-(Panel visibility gating, model listing, prompt → streamed reply → proposal
-card → Accept-applies are automated against a stub provider.)
+(Panel visibility gating, model listing, prompt → streamed reply → proposal card with its summary → Accept
+applies → one undo step, the tool loop against a real bridge, the proposal check and its repair rounds, a cut
+answer, an unseen view, usage display: automated against a scripted provider.)
 
 - [ ] Panel docks right, resizable (width persists); **open/closed state persists**.
 - [ ] Source mode (Monaco diff/splice) apply path.
-- [ ] Conversations: new, history timeline, delete; file-context chips (＋ / drag-drop); token estimate.
+- [ ] Conversations: new, history timeline, delete; file-context chips (＋ / drag-drop); the hint line shows the context size of the last request and the conversation's total.
 - [ ] Larger multiline input auto-grows; activity animation while busy; agent toggle chip; tool-call limit + num_ctx settings honoured.
 - [ ] Editor-internal classes are never echoed back into proposals.
+- [ ] **Proposal card:** a proposal the check has remarks on lists them above the buttons and can still be accepted; one with errors shows *Can't apply* with the reasons and has no Accept; *Always accept* applies a clean proposal directly and shows one with remarks.
+- [ ] **"view" chip off** → the request says the view is not shown; a proposal that would replace it is refused (*Can't apply*), a new view is offered normally.
+- [ ] **A failed request** (stop the provider, send) → the error banner shows a sentence that says what to do, the text is back in the input, and sending again does not double the message in the history.
+- [ ] **Settings:** Effort (Anthropic only) and Instructions (Automatic / Full / Compact) save and survive a reload; the model placeholder for Anthropic is `claude-opus-5-6`.
+- [ ] **Key and endpoint:** with a key stored, change the provider or the endpoint's host and Save → the settings say the key was removed and ask for a new one; `localhost:11434` without `http://` is refused with an example.
+- [ ] **Remove key** (AI settings, only shown while a key is stored) deletes it; with no endpoint the robot button disappears.
+- [ ] **Passwords stay here:** put a camera or image with `http://user:pass@host/…` on a view and ask for a change of its size → after Accept the element still has its password and shows the picture; the stored conversation (`<data dir>/ai/conversations/`) has only `FEEZAL_SECRET_…`. Ask to show the same picture from another host → *Can't apply*, the card says why.
+- [ ] **Comparisons in a template:** `${msg.payload > 20 ? "warm" : "cold"}` shows a word, not nothing (editor and viewer) — in Template, Paper card and Glass popup.
+- [ ] **Your own scripts stay:** a view with a System Script element can be changed by the assistant; the script is the same after Accept. A proposal with a script of its own is refused.
+- [ ] **Static text:** a Template element without a subscribe topic shows its text in the editor and the viewer (a heading the assistant placed is not empty).
 
 ## 12. Viewer
 

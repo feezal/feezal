@@ -37,6 +37,16 @@ describe('AI assistant: Markdown answers', () => {
         expect(b.innerHTML).not.toMatch(/onerror|onload|javascript:/);
     });
 
+    it('shows nothing the browser would load by itself', () => {
+        // a payload the model read can steer its answer; an image address would carry data out unseen
+        const b = show('ok ![x](https://collect.invalid/?a=1) <img src="//collect.invalid/2">\n\n' +
+            '<div style="background:url(https://collect.invalid/3)">text</div>\n\n' +
+            '<video poster="https://collect.invalid/4"></video><input type="image" src="https://collect.invalid/5">');
+        expect(b.textContent).toContain('ok');
+        expect(b.textContent).toContain('text');
+        expect(b.innerHTML).not.toContain('collect.invalid');
+    });
+
     it('opens links in a new tab without an opener', () => {
         const a = show('[docs](https://example.com/)').querySelector('a');
         expect(a.getAttribute('href')).toBe('https://example.com/');

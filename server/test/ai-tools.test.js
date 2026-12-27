@@ -60,26 +60,6 @@ describe('ai/tools — matchTopics multi-word (order/separator independent)', ()
     });
 });
 
-describe('ai/tools — matchElements (only real tags)', () => {
-    const catalogue = [
-        {tag: 'feezal-element-material-switch', name: 'Switch', category: 'material', attributes: ['subscribe', 'publish', 'payload-on', 'payload-off']},
-        {tag: 'feezal-element-paper-switch',    name: 'Switch', category: 'paper',    attributes: ['subscribe', 'publish']},
-        {tag: 'feezal-element-circle-light',  name: 'Light',  category: 'material', attributes: ['subscribe', 'publish']},
-        {tag: 'feezal-element-basic-gauge',     name: 'Gauge',  category: 'basic',    attributes: ['subscribe']},
-    ];
-    it('"switch" returns the real switch tags (never the invented feezal-element-switch)', () => {
-        const r = tools.matchElements(catalogue, 'switch').map(e => e.tag);
-        expect(r).toContain('feezal-element-material-switch');
-        expect(r).toContain('feezal-element-paper-switch');
-        expect(r).not.toContain('feezal-element-switch');
-    });
-    it('"light" returns the light element with its attributes', () => {
-        const r = tools.matchElements(catalogue, 'light');
-        expect(r[0].tag).toBe('feezal-element-circle-light');
-        expect(r[0].attributes).toContain('publish');
-    });
-});
-
 describe('ai/tools — hasSegment (full topic parts only)', () => {
     it('matches a full segment', () => {
         expect(tools.hasSegment('zigbee2mqtt/lamp/set', 'set')).toBe(true);
@@ -137,21 +117,65 @@ describe('ai/tools — matchTopics (the worked examples)', () => {
     });
 });
 
-describe('ai/tools — matchDiscovery (fuzzy by name)', () => {
+describe('ai/tools — matchDiscovery (whole words over name, device, room, kind, source)', () => {
     const entities = [
-        {discovery_id: 'light/kitchen', name: 'Kitchen Light', component: 'light',
-         config: {state_topic: 'zk/kitchen', command_topic: 'zk/kitchen/set', device: {name: 'Kitchen Hub'}}},
-        {discovery_id: 'sensor/temp', name: 'Living Room Temperature', component: 'sensor',
-         config: {state_topic: 'zk/temp'}},
+        {discovery_id: 'a', name: 'Kitchen Light', component: 'light', config: {state_topic: 'z/kitchen', command_topic: 'z/kitchen/set', device: {name: 'Bulb 1', suggested_area: 'Kitchen'}}},
+        {discovery_id: 'b', name: 'Ceiling', component: 'light', config: {state_topic: 'z/ceiling', device: {name: 'Bulb 2', suggested_area: 'Living Room'}}},
+        {discovery_id: 'c', name: 'Climate temperature', component: 'sensor', config: {state_topic: 'z/clima', device_class: 'temperature', device: {name: 'Sensor', suggested_area: 'Living Room'}}},
+        {discovery_id: 'd', name: 'mia', component: 'untis', source: 'untis', sourceLabel: 'Untis', config: {base_topic: 'untis/status/mia'}},
     ];
-    it('finds an entity by fuzzy name and returns resolved topics', () => {
-        const r = tools.matchDiscovery(entities, 'kitchen light');
-        expect(r[0].name).toBe('Kitchen Light');
-        expect(r[0].command_topic).toBe('zk/kitchen/set');
-        expect(r[0].component).toBe('light');
+    const names = q => tools.matchDiscovery(entities, q).results.map(e => e.name);
+
+    it('finds by name, by room and by kind — every word has to match somewhere', () => {
+        expect(names('kitchen light')).toEqual(['Kitchen Light']);
+        expect(names('living room')).toEqual(['Ceiling', 'Climate temperature']);
+        expect(names('living room light')).toEqual(['Ceiling']);
+        expect(names('light')).toEqual(['Kitchen Light', 'Ceiling']);
     });
-    it('returns [] when nothing matches', () => {
-        expect(tools.matchDiscovery(entities, 'zzzzz')).toEqual([]);
+
+    it('knows what people call a kind of device', () => {
+        expect(names('living room lamp')).toEqual(['Ceiling']);
+        expect(names('lampen')).toEqual(['Ceiling', 'Kitchen Light']);          // equal rank: by name
+    });
+
+    it('finds the devices of a bridge by the bridge\'s name', () => {
+        expect(names('untis')).toEqual(['mia']);
+    });
+
+    it('does not match letters in order: "lampe" is not in "climate temperature"', () => {
+        expect(names('lampe')).toEqual(['Ceiling', 'Kitchen Light']);
+        expect(tools.matchDiscovery(entities, 'zzz')).toEqual({total: 0, results: []});
+    });
+
+    it('describes an entity with its room, its topics and the elements made for it', () => {
+        const catalogue = {list: [{tag: 'feezal-element-x-light', discovery: {component: 'light'}}], byTag: new Map()};
+        expect(tools.describeEntity(entities[0], catalogue)).toEqual({
+            name: 'Kitchen Light', kind: 'light', device: 'Bulb 1', room: 'Kitchen',
+            config: {state_topic: 'z/kitchen', command_topic: 'z/kitchen/set'},
+            elements: ['feezal-element-x-light'],
+        });
+    });
+});
+
+describe('ai/tools — executeTool answers in words a model can act on', () => {
+    it('names the tools when asked for one that does not exist', async () => {
+        const r = await tools.executeTool('delete_everything', {});
+        expect(r.isError).toBe(true);
+        expect(r.content).toMatch(/no tool "delete_everything".*get_element.*search_topics/);
+    });
+
+    it('says which argument is missing', async () => {
+        expect((await tools.executeTool('get_topic_payload', {})).content).toMatch(/needs a "topic"/);
+        expect((await tools.executeTool('search_elements', {query: '  '})).content).toMatch(/needs a "query"/);
+    });
+
+    it('says so when the editor sent no catalogue', async () => {
+        expect((await tools.executeTool('get_element', {tag: 'x'}, {})).content).toMatch(/no element catalogue/);
+    });
+
+    it('declares its tools in alphabetical order (the list is part of the cached prompt)', () => {
+        const names = tools.TOOL_SPECS.map(t => t.name);
+        expect(names).toEqual([...names].sort());
     });
 });
 

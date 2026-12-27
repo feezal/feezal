@@ -5,6 +5,9 @@ import {feezalButtons} from './feezal-editor-buttons.js';
 import {unsafeHTML} from 'lit/directives/unsafe-html.js';
 import {marked} from 'marked';
 import DOMPurify from 'dompurify';
+import {buildCatalogue} from './feezal-ai-catalogue.js';
+import {templateProblem} from './feezal-template-check.js';
+import MATERIAL_ICONS from './material-design-icons.js';
 
 // Open Markdown links in a new tab, safely. Registered once at module load.
 DOMPurify.addHook('afterSanitizeAttributes', node => {
@@ -15,12 +18,14 @@ DOMPurify.addHook('afterSanitizeAttributes', node => {
 });
 
 /**
- * feezal-ai-chat — U9 AI assistant panel (Phase 1: design mode).
+ * feezal-ai-chat — the AI assistant panel.
  *
- * A right-docked, resizable chat panel. The model always returns the full
- * proposed view HTML; in design mode we never show that HTML — instead we parse
- * it, validate it, and present a simple "Change view?" confirmation, then apply
- * it to the live canvas via the `onApply` callback.
+ * A right-docked, resizable chat panel. The model answers with the complete
+ * HTML of a view; the server checks that proposal against the element
+ * catalogue (and lets the model repair it) before it arrives here. The panel
+ * never shows the HTML as the answer: it validates it once more for safety,
+ * presents a card that says what would change and what the check still found,
+ * and applies it to the canvas through the `onApply` callback when accepted.
  *
  * Theming: all colours route through feezal CSS custom properties so the panel
  * follows the editor's light/dark theme (the app-editor propagates the dark vars
@@ -36,6 +41,47 @@ function newId() {
 }
 
 const BLOCKED_TAGS = ['script', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'style'];
+
+// A URL that runs code. Browsers ignore control characters inside a scheme.
+const codeUrl = value => /javascript:|vbscript:|data:text\/html/i.test(value.replace(/[\u0000-\u0020]/g, ''));
+
+/** Text without entities. A `<` is escaped first, so nothing here becomes an element. */
+function decodeEntities(text) {
+    const area = document.createElement('textarea');
+    area.innerHTML = '\u200b' + String(text).replace(/</g, '&lt;');     // a leading line break would be dropped
+    return area.value.slice(1);
+}
+
+/** Code as it is compared: without entities, and without regard to white space. */
+const sameCode = code => decodeEntities(code).replace(/\s+/g, ' ').trim();
+
+/** Does this attribute get compiled as a template? (The dialogs keep theirs in an attribute.) */
+const isTemplateCode = attr => attr.name === 'template' && /\$\{|[`\\]/.test(attr.value);
+
+function fragmentOf(htmlStr) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = htmlStr;
+    return tpl.content;
+}
+
+/** The code a view already contains: templates and scripts, whoever wrote them. */
+function codeOf(root, out = new Set()) {
+    for (const el of root.querySelectorAll('*')) {
+        if (el.tagName === 'TEMPLATE' || el.tagName === 'SCRIPT') out.add(sameCode(el.innerHTML));
+        for (const attr of el.attributes) if (isTemplateCode(attr) || attr.value.includes('<')) out.add(sameCode(attr.value));
+        if (el.tagName === 'TEMPLATE') codeOf(el.content, out);
+    }
+    return out;
+}
+
+// What an answer may not show: anything the browser would load by itself. The
+// text of an answer can be steered by a payload or a device name the model
+// read, and an image address is a way to send something out unseen.
+const NO_LOADING = {
+    USE_PROFILES: {html: true},
+    FORBID_TAGS: ['img', 'picture', 'source', 'video', 'audio', 'track', 'image', 'input', 'form', 'button', 'style'],
+    FORBID_ATTR: ['style', 'background', 'poster', 'src', 'srcset'],
+};
 
 class FeezalAiChat extends LitElement {
     static properties = {
@@ -63,6 +109,7 @@ class FeezalAiChat extends LitElement {
         _dragOver:        {state: true},
         _agentMode:       {state: true},
         _activity:        {state: true},
+        _lastCut:         {state: true},
     };
 
     static styles = [feezalButtons, css`
@@ -260,6 +307,19 @@ class FeezalAiChat extends LitElement {
         .markdown img { max-width: 100%; }
         .markdown hr { border: none; border-top: 1px solid var(--feezal-border, rgba(127,127,127,0.3)); margin: var(--fz-ed-space-2) 0; }
 
+        .usage { margin-top: var(--fz-ed-space-1); font-size: var(--fz-ed-font-xs); color: var(--sl-color-neutral-600, #777); }
+        .notice {
+            margin-top: var(--fz-ed-space-2); padding: var(--fz-ed-space-2) var(--fz-ed-space-3); border-radius: var(--fz-ed-radius-md);
+            background: color-mix(in srgb, var(--sl-color-warning-600, #d97706) 14%, transparent);
+            border: 1px solid color-mix(in srgb, var(--sl-color-warning-600, #d97706) 45%, transparent);
+            font-size: var(--fz-ed-font-sm); line-height: 1.45;
+        }
+        .notice .actions { display: flex; gap: var(--fz-ed-space-2); margin-top: var(--fz-ed-space-2); }
+        .card .summary { margin-bottom: var(--fz-ed-space-2); font-size: var(--fz-ed-font-sm); }
+        .card ul.findings { margin: 0 0 var(--fz-ed-space-2); padding-left: var(--fz-ed-space-4); font-size: var(--fz-ed-font-sm); line-height: 1.45; }
+        .card ul.findings li.error { color: var(--sl-color-danger-700, #b91c1c); }
+        .card .fixed { margin-bottom: var(--fz-ed-space-2); font-size: var(--fz-ed-font-xs); color: var(--sl-color-neutral-600, #777); }
+
         .chip.agent { gap: var(--fz-ed-space-1); }
         .chip.agent input { margin: 0; width: 12px; height: 12px; accent-color: var(--sl-color-primary-600, #0284c7); }
 
@@ -288,7 +348,6 @@ class FeezalAiChat extends LitElement {
         this._selectedModel = localStorage.getItem(LS_MODEL) || '';
         this._provider      = '';
         this._toast         = '';
-        this._topics        = [];
         this._controller    = null;
         this._toastTimer    = null;
         this._history       = [];
@@ -298,6 +357,10 @@ class FeezalAiChat extends LitElement {
         this._dragOver      = false;
         this._agentMode     = localStorage.getItem(LS_AGENT) !== '0';   // default on
         this._activity      = '';
+        this._lastCut       = false;
+        this._sentWithView  = true;
+        this._sentView      = '';       // name and HTML of the view the last request was about
+        this._sentHtml      = '';
         this._conversationId = localStorage.getItem(LS_CONVID) || newId();
         localStorage.setItem(LS_CONVID, this._conversationId);
         this._restore();
@@ -306,7 +369,6 @@ class FeezalAiChat extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         this._loadConfig();
-        this._loadTopics();
     }
 
     // ── Config / models / topics ─────────────────────────────────────────────
@@ -335,35 +397,20 @@ class FeezalAiChat extends LitElement {
         }
     }
 
-    async _loadTopics() {
-        try {
-            const res = await fetch('/api/topics/completions?prefix=');
-            const {completions} = await res.json();
-            this._topics = (completions || []).map(c => c.topic || c).filter(Boolean);
-        } catch { this._topics = []; }
-    }
-
     // ── Context ──────────────────────────────────────────────────────────────
 
+    /**
+     * The element catalogue: one entry per installed element, built from the
+     * element's own descriptor — description, attributes with type, options,
+     * default and help, where content goes that is not an attribute, style
+     * properties, default size, discovery mapping (feezal-ai-catalogue.js).
+     */
     _catalogue() {
         if (this._catalogueCache) return this._catalogueCache;
         const pkgs = (window.feezal && feezal.elements) || [];
         const tags = [...pkgs].map(p => String(p).replace(/^@[^/]+\//, ''));
-        const out = [];
-        for (const tag of tags) {
-            const cls = customElements.get(tag);
-            const f = cls && cls.feezal;
-            if (!f) continue;
-            const attributes = (f.attributes || []).map(a => (typeof a === 'string' ? a : a.name));
-            out.push({
-                tag,
-                name: (f.palette && f.palette.name) || tag,
-                category: (f.palette && f.palette.category) || '',
-                attributes,
-                defaultStyle: f.defaultStyle || {},
-            });
-        }
-        this._catalogueCache = out;
+        const out = buildCatalogue(tags);
+        if (out.length) this._catalogueCache = out;      // elements load lazily: do not cache "none yet"
         return out;
     }
 
@@ -376,19 +423,61 @@ class FeezalAiChat extends LitElement {
         return (window.feezal && feezal.view) || null;
     }
 
+    /** Size of a view on the canvas, and whether it is a fixed size or follows the window. */
+    _canvasOf(view) {
+        if (!view) return null;
+        const w = view.style ? view.style.width : '';
+        const h = view.style ? view.style.height : '';
+        const fixed = /px$/.test(w) && /px$/.test(h);
+        const width = fixed ? parseFloat(w) : view.offsetWidth;
+        const height = fixed ? parseFloat(h) : view.offsetHeight;
+        return width && height ? {width: Math.round(width), height: Math.round(height), fixed} : null;
+    }
+
+    /** The active theme and whether it is a dark one (from its background colour). */
+    _themeOf(view) {
+        const site = window.feezal && feezal.site;
+        if (!site) return null;
+        const own = view && view.getAttribute('theme');
+        const cls = own ? (own.startsWith('feezal-theme-') ? own : 'feezal-theme-' + own)
+            : [...site.classList].find(c => c.startsWith('feezal-theme-'));
+        const out = {name: cls ? cls.replace(/^feezal-theme-/, '') : 'default'};
+        try {
+            const bg = getComputedStyle(view || site).getPropertyValue('--primary-background-color').trim();
+            const m = /^#([0-9a-f]{3,8})$/i.exec(bg);
+            const rgb = m
+                ? (m[1].length <= 4 ? [...m[1].slice(0, 3)].map(c => parseInt(c + c, 16)) : [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)))
+                : (bg.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
+            if (rgb.length === 3) out.dark = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) < 128;
+        } catch { /* not measurable */ }
+        return out;
+    }
+
     _buildContext() {
-        const cat = {elements: this._catalogue(), topics: this._topics, files: this._extraFiles};
+        const common = {
+            elements: this._catalogue(),
+            files: this._extraFiles,
+            viewIncluded: this._includeView,
+            language: navigator.language || '',
+            icons: MATERIAL_ICONS,        // what the bundled icon font really has
+            views: (window.feezal && feezal.views ? [...feezal.views] : []).map(v => v.getAttribute('name')).filter(Boolean),
+        };
         // Source mode: the active view comes from the Monaco buffer (provided by
         // the host) for the selected target view. Design mode: the live canvas.
         if (this.editorMode === 'source' && typeof this.buildSourceContext === 'function') {
             const base = this._includeView ? (this.buildSourceContext(this._targetView) || {}) : {};
-            return {viewHtml: this._cleanContextHtml(base.viewHtml || ''), viewName: base.viewName || this._targetView, ...cat};
+            if (this.viewNames && this.viewNames.length) common.views = this.viewNames;
+            return {viewHtml: this._cleanContextHtml(base.viewHtml || ''), viewName: base.viewName || this._targetView, ...common};
         }
-        const view = this._includeView ? this._currentView() : null;
+        const current = this._currentView();
+        const view = this._includeView ? current : null;
         return {
             viewHtml: this._cleanContextHtml(view ? view.innerHTML : ''),
-            viewName: view ? (view.getAttribute('name') || '') : '',
-            ...cat,
+            viewName: current ? (current.getAttribute('name') || '') : '',
+            canvas: this._canvasOf(current),
+            layout: current ? (current.getAttribute('child-position') || 'absolute') : 'absolute',
+            theme: this._themeOf(current),
+            ...common,
         };
     }
 
@@ -442,14 +531,38 @@ class FeezalAiChat extends LitElement {
         if (e.dataTransfer && e.dataTransfer.files) await this._addFiles(e.dataTransfer.files);
     }
 
-    /** Rough request-size estimate (bytes + ~tokens) for the size indicator. */
-    _sizeEstimate() {
-        let bytes = 0;
-        try {
-            bytes = JSON.stringify({m: this._messages, c: this._buildContext(), i: this._input}).length;
-        } catch { /* circular — ignore */ }
-        const tokens = Math.round(bytes / 4);
-        return tokens >= 1000 ? `~${(tokens / 1000).toFixed(1)}k tokens` : `~${tokens} tokens`;
+    /** What the last request read, as the provider counted it — or nothing before the first one. */
+    _sizeHint() {
+        const last = [...this._messages].reverse().find(m => m.usage);
+        return last ? this._fmtTokens(last.usage.input) + ' context' : '';
+    }
+
+    _fmtTokens(n) {
+        const v = Number(n) || 0;
+        return v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : String(v);
+    }
+
+    /** "12.3k in (9.8k cached) · 1.2k out · $0.021" */
+    _usageText(u) {
+        if (!u) return '';
+        const parts = [`${this._fmtTokens(u.input)} in${u.cached ? ` (${this._fmtTokens(u.cached)} cached)` : ''}`,
+            `${this._fmtTokens(u.output)} out`];
+        if (typeof u.cost === 'number') parts.push('$' + (u.cost < 0.01 ? u.cost.toFixed(4) : u.cost.toFixed(2)));
+        if (u.rounds > 1) parts.push(`${u.rounds} rounds`);
+        return parts.join(' · ');
+    }
+
+    /** Tokens and cost of the whole conversation. */
+    _totalText() {
+        let cost = 0, priced = false, out = 0, n = 0;
+        for (const m of this._messages) {
+            if (!m.usage) continue;
+            n++;
+            out += m.usage.output || 0;
+            if (typeof m.usage.cost === 'number') { cost += m.usage.cost; priced = true; }
+        }
+        if (!n) return '';
+        return priced ? `conversation $${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}` : `conversation ${this._fmtTokens(out)} out`;
     }
 
     updated(changed) {
@@ -461,19 +574,22 @@ class FeezalAiChat extends LitElement {
 
     // ── Sending / streaming ──────────────────────────────────────────────────
 
-    async _send() {
-        const text = this._input.trim();
+    async _send(override) {
+        const text = (typeof override === 'string' ? override : this._input).trim();
         if (!text || this._streaming) return;
         this._error = null;
         this._pendingApply = null;
         this._applyError = null;
+        this._lastCut = false;
+        const before = this._messages;
         this._messages = [...this._messages, {role: 'user', content: text}];
-        this._input = '';
+        if (typeof override !== 'string') this._input = '';
         this._persist();
         this._streaming = true;
         this._streamingText = '';
         this._activity = '';
-        this._controller = new AbortController();
+        this._sentWithView = this._includeView;
+        const controller = this._controller = new AbortController();
         this.updateComplete.then(() => {
             this._scrollDown();
             const ta = this.renderRoot.querySelector('.composer textarea');
@@ -481,63 +597,100 @@ class FeezalAiChat extends LitElement {
         });
 
         try {
-            const res = await fetch('/api/ai/chat', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    messages: this._messages.map(m => ({role: m.role, content: m.content})),
-                    context: this._buildContext(),
-                    model: this._selectedModel || undefined,
-                    agent: this._agentMode,
-                }),
-                signal: this._controller.signal,
+            const context = this._buildContext();
+            this._sentView = context.viewName;
+            this._sentHtml = context.viewHtml;
+            const request = await this._requestBody({
+                messages: this._messages.map(m => ({role: m.role, content: m.content})),
+                context,
+                model: this._selectedModel || undefined,
+                agent: this._agentMode,
             });
+            const res = await fetch('/api/ai/chat', {method: 'POST', ...request, signal: controller.signal});
             if (!res.ok || !res.body) {
                 const e = await res.json().catch(() => ({error: 'HTTP ' + res.status}));
                 throw new Error(e.error || ('HTTP ' + res.status));
             }
-            await this._readStream(res.body);
-            const content = this._streamingText || '';
+            const done = await this._readStream(res.body);
+            if (controller !== this._controller) return;           // another conversation was opened
+            // The server's text is the answer as it stands after its check: a
+            // proposal that was repaired replaces the one that streamed by.
+            const content = typeof done.content === 'string' ? done.content : (this._streamingText || '');
             this._streamingText = null;
             this._streaming = false;
             this._activity = '';
-            if (!content.trim()) {
-                // Empty reply — don't store a phantom "(proposed a change)" bubble.
-                this._error = 'The assistant returned an empty response. Try again.';
-            } else {
-                this._messages = [...this._messages, {role: 'assistant', content}];
-                this._persist();
-                this._afterAssistant(content);
+            if (!content.trim() && !done.notice) {
+                throw new Error('The assistant returned an empty response. Try again.');
             }
+            const message = {role: 'assistant', content: content || '…'};
+            if (done.usage) message.usage = done.usage;
+            if (done.notice) message.notice = done.notice;
+            if (done.stop && done.stop !== 'end') message.stop = done.stop;
+            this._messages = [...this._messages, message];
+            this._lastCut = done.stop === 'max_tokens';
+            this._persist();
+            this._afterAssistant(content, done);
         } catch (err) {
+            if (controller !== this._controller) return;
             this._streaming = false;
             this._activity = '';
-            if (this._controller && this._controller.signal.aborted) {
-                if (this._streamingText) {
-                    this._messages = [...this._messages,
-                        {role: 'assistant', content: this._streamingText + ' *[stopped]*'}];
-                    this._persist();
-                }
+            const aborted = controller.signal.aborted;
+            if (aborted && this._streamingText) {
+                this._messages = [...this._messages,
+                    {role: 'assistant', content: this._streamingText + ' *[stopped]*'}];
+                this._persist();
             } else {
-                this._error = err.message;
+                // Nothing was answered: take the message back out of the
+                // conversation and hand the text back, so that sending again
+                // does not leave the same request in the history twice.
+                this._messages = before;
+                this._persist();
+                if (typeof override !== 'string') this._input = text;
+                if (!aborted) this._error = err.message;
             }
             this._streamingText = null;
         }
         this.updateComplete.then(() => this._scrollDown());
     }
 
+    /**
+     * The request body, gzipped where the browser can. The element catalogue
+     * makes a request close to a megabyte, and a reverse proxy in front of
+     * feezal often refuses more than that (nginx: 1 MB by default). Compressed
+     * it is about a tenth; the server inflates it like any gzipped body.
+     */
+    async _requestBody(payload) {
+        const json = JSON.stringify(payload);
+        const plain = {headers: {'Content-Type': 'application/json'}, body: json};
+        if (typeof CompressionStream !== 'function' || json.length < 16384) return plain;
+        try {
+            const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+            const body = await new Response(stream).arrayBuffer();
+            return {headers: {'Content-Type': 'application/json', 'Content-Encoding': 'gzip'}, body};
+        } catch {
+            return plain;
+        }
+    }
+
+    /** After a cut answer: ask for the complete block again. */
+    _continue() {
+        this._send('Your answer was cut off at the output limit. Send the complete answer again from the beginning, more compact.');
+    }
+
     _stop() {
         if (this._controller) this._controller.abort();
     }
 
+    /** Read the answer stream; resolves to the data of the final `done` event. */
     async _readStream(body) {
         const reader = body.getReader();
         const decoder = new TextDecoder();
         let buf = '';
         let streamErr = null;
+        let done = null;
         for (;;) {
-            const {value, done} = await reader.read();
-            if (done) break;
+            const {value, done: end} = await reader.read();
+            if (end) break;
             buf += decoder.decode(value, {stream: true});
             let idx;
             let stop = false;
@@ -547,21 +700,32 @@ class FeezalAiChat extends LitElement {
                 const {event, obj} = this._parseFrame(frame);
                 if (!obj) continue;
                 if (event === 'token') {
-                    this._activity = '';   // final answer is arriving
+                    if ((obj.token || '').trim()) this._activity = '';   // text is arriving
                     this._streamingText = (this._streamingText || '') + (obj.token || '');
                     this._scrollDown();
                 } else if (event === 'tool') {
                     this._activity = this._toolLabel(obj);
+                } else if (event === 'thinking') {
+                    this._activity = 'thinking…';
+                } else if (event === 'revise') {
+                    // The check found something: the proposal that streamed by is
+                    // withdrawn, the model is repairing it.
+                    this._streamingText = this._displayText(this._streamingText || '');
+                    const n = (obj.errors || 0) + (obj.warnings || 0);
+                    this._activity = `checking the proposal: ${n} finding${n === 1 ? '' : 's'}, repairing…`;
                 } else if (event === 'error') {
                     streamErr = obj.error || 'stream error'; stop = true; break;
                 } else if (event === 'done') {
-                    stop = true; break;
+                    done = obj; stop = true; break;
                 }
             }
             if (stop) break;
         }
         try { await reader.cancel(); } catch { /* ignore */ }
         if (streamErr) throw new Error(streamErr);
+        // Without the server's last word the answer may be half of one.
+        if (!done) throw new Error('The connection was lost before the answer was complete. Try again.');
+        return done;
     }
 
     _parseFrame(frame) {
@@ -577,12 +741,20 @@ class FeezalAiChat extends LitElement {
 
     // ── Proposal handling ────────────────────────────────────────────────────
 
-    _afterAssistant(content) {
-        let proposed = this._extractHtml(content);
-        if (proposed === null) return;              // an answer, not an edit
+    /**
+     * Turn an answer into a proposal card. `done` is the server's verdict:
+     * `proposal` (checked, may carry warnings), `blocked` (the check still
+     * finds errors after its repair rounds) or neither (an answer in prose, a
+     * cut answer, a refusal).
+     */
+    _afterAssistant(content, done = {}) {
+        if (done.stop && done.stop !== 'end') return;          // cut or refused: never a proposal
+        const offer = done.proposal || done.blocked || null;
+        let proposed = offer ? offer.html : this._extractHtml(content);
+        if (proposed === null || proposed === undefined) return;   // an answer, not an edit
         // New-view directive: `<!-- @new-view: Name -->` at the top of the block
         // targets a brand-new view instead of replacing the current one.
-        let newView = null;
+        let newView = offer ? (offer.newView || null) : null;
         const nv = proposed.match(/^\s*<!--\s*@new-view:\s*(.+?)\s*-->\s*/i);
         if (nv) { newView = nv[1].trim(); proposed = proposed.slice(nv[0].length); }
         // Auto-correct the common hallucination: a right-name/wrong-category tag
@@ -594,10 +766,26 @@ class FeezalAiChat extends LitElement {
             proposed = fixed;
             this._showToast(`Fixed ${fixes.length} element tag${fixes.length > 1 ? 's' : ''} (${fixes[0][0]} → ${fixes[0][1].replace('feezal-element-', '')})`);
         }
+        const findings = Array.isArray(done.findings) ? done.findings : [];
+        const pending = {html: proposed, newView, target: this._sentView, findings, fixes: done.fixes || [], summary: offer && offer.summary || null};
         const v = this._validate(proposed);
-        if (!v.ok) { this._applyError = v.reason; this._pendingApply = {html: proposed, newView}; return; }
-        if (this._autoApply) this._doApply(proposed, newView);
-        else this._pendingApply = {html: proposed, newView};
+        if (!v.ok) { this._applyError = v.reason; this._pendingApply = pending; return; }
+        if (done.blocked) {
+            this._applyError = 'The check still finds problems the assistant could not repair:';
+            this._pendingApply = pending;
+            return;
+        }
+        // A view the model was not shown must not be replaced by its answer.
+        if (!newView && !this._sentWithView) {
+            this._applyError = 'The assistant was not shown this view ("view" was switched off), so its answer cannot replace it. ' +
+                'Switch "view" on and ask again, or ask for a new view.';
+            this._pendingApply = pending;
+            return;
+        }
+        // "Always accept" covers clean proposals only; one with findings,
+        // or one the server did not check, is shown.
+        if (this._autoApply && offer && !findings.length) this._doApply(pending);
+        else this._pendingApply = pending;
     }
 
     /**
@@ -651,40 +839,74 @@ class FeezalAiChat extends LitElement {
         return code;
     }
 
-    /** Client-side safety validation — never trust model output. */
+    /**
+     * Client-side safety validation — never trust model output. Works on the
+     * DOM the browser makes of it. Code the view already had when it was sent
+     * (`_sentHtml`) is the user's own and may stay as it is; any other has to
+     * pass.
+     */
     _validate(htmlStr) {
-        if (/<\s*script/i.test(htmlStr)) return {ok: false, reason: 'output contains <script>'};
-        const tpl = document.createElement('template');
-        tpl.innerHTML = htmlStr;
-        const catalogue = this._catalogueTagSet();
-        for (const el of tpl.content.querySelectorAll('*')) {
+        // Only the server can fill in a password it kept from the model.
+        if (/FEEZAL_SECRET_[0-9a-f]{16}/.test(htmlStr)) return {ok: false, reason: 'a password or key is in a place where it does not belong'};
+        const own = codeOf(fragmentOf(this._sentHtml || ''));
+        const reason = this._unsafe(fragmentOf(htmlStr), own, this._catalogueTagSet(), false);
+        return reason ? {ok: false, reason} : {ok: true};
+    }
+
+    /** The first reason not to accept a fragment, or null. */
+    _unsafe(root, own, catalogue, markupOnly) {
+        for (const el of root.children) {
             const tag = el.tagName.toLowerCase();
-            if (BLOCKED_TAGS.includes(tag)) return {ok: false, reason: `output contains <${tag}>`};
-            if (tag.includes('-')) {
-                if (!tag.startsWith('feezal-element-')) return {ok: false, reason: `unknown custom element <${tag}>`};
-                if (catalogue.size && !catalogue.has(tag)) return {ok: false, reason: `unknown element <${tag}>`};
+            const isTemplate = tag === 'template';
+            if ((isTemplate || (tag === 'script' && el.getAttribute('type') === 'text/feezal')) && own.has(sameCode(el.innerHTML))) continue;
+            if (BLOCKED_TAGS.includes(tag)) return `output contains <${tag}>`;
+            if (tag.includes('-') && !markupOnly) {
+                if (!tag.startsWith('feezal-element-')) return `unknown custom element <${tag}>`;
+                if (catalogue.size && !catalogue.has(tag)) return `unknown element <${tag}>`;
             }
             for (const attr of el.attributes) {
                 const n = attr.name.toLowerCase();
-                if (n.startsWith('on')) return {ok: false, reason: `event-handler attribute "${n}"`};
-                if (/javascript:/i.test(attr.value)) return {ok: false, reason: `javascript: URL in "${n}"`};
+                if (n.startsWith('on')) return `event-handler attribute "${n}"`;
+                if (codeUrl(attr.value)) return `javascript: URL in "${n}"`;
+                if (own.has(sameCode(attr.value))) continue;
+                const problem = isTemplateCode(attr) && templateProblem(decodeEntities(attr.value));
+                if (problem) return `template code: ${problem}`;
+                // Some elements render an attribute as HTML.
+                const inside = attr.value.includes('<') && this._unsafe(fragmentOf(attr.value), own, catalogue, true);
+                if (inside) return `${inside} (in "${n}")`;
             }
+            if (isTemplate) {
+                const problem = templateProblem(decodeEntities(el.innerHTML));
+                if (problem) return `template code: ${problem}`;
+            }
+            // Template children are inert in the DOM but become markup in the viewer: look inside them too.
+            const below = this._unsafe(isTemplate ? el.content : el, own, catalogue, markupOnly || isTemplate);
+            if (below) return below;
         }
-        return {ok: true};
+        return null;
     }
 
-    _doApply(htmlStr, newView) {
-        if (typeof this.onApply === 'function') this.onApply(htmlStr, this._targetView, newView || null);
+    /**
+     * Hand a proposal to the editor. It goes to the view it was made for —
+     * the user may have opened another one while the answer was written.
+     */
+    _doApply(p) {
+        const problem = typeof this.onApply === 'function' ? this.onApply(p.html, p.target || '', p.newView || null) : null;
+        if (typeof problem === 'string' && problem) {
+            this._applyError = problem;
+            this._pendingApply = p;
+            return;
+        }
         this._pendingApply = null;
         this._applyError = null;
-        this._showToast(newView ? `New view "${newView}" created` : 'View updated');
+        this._showToast(p.newView ? `New view "${p.newView}" created` : 'View updated');
     }
 
-    _accept() { if (this._pendingApply) this._doApply(this._pendingApply.html, this._pendingApply.newView); }
+    _accept() { if (this._pendingApply) this._doApply(this._pendingApply); }
     _discard() { this._pendingApply = null; this._applyError = null; }
     _alwaysAccept() {
         this._autoApply = true;
-        if (this._pendingApply) this._doApply(this._pendingApply.html, this._pendingApply.newView);
+        this._accept();
     }
 
     _showToast(msg) {
@@ -717,15 +939,26 @@ class FeezalAiChat extends LitElement {
         }).catch(() => { /* offline / no dataDir — localStorage still holds it */ });
     }
 
-    _newConversation() {
-        this._conversationId = newId();
-        localStorage.setItem(LS_CONVID, this._conversationId);
-        this._messages = [];
+    /** Give up a running answer: it belongs to the conversation that is being left. */
+    _leaveConversation() {
+        const running = this._controller;
+        this._controller = null;
+        if (running) running.abort();
+        this._streaming = false;
+        this._streamingText = null;
+        this._activity = '';
         this._pendingApply = null;
         this._applyError = null;
         this._error = null;
-        this._autoApply = false;
+        this._autoApply = false;            // "Always accept" is a promise about this conversation
         this._historyOpen = false;
+    }
+
+    _newConversation() {
+        this._leaveConversation();
+        this._conversationId = newId();
+        localStorage.setItem(LS_CONVID, this._conversationId);
+        this._messages = [];
         try { localStorage.setItem(LS_CONV, '[]'); } catch { /* quota */ }
     }
 
@@ -742,12 +975,12 @@ class FeezalAiChat extends LitElement {
     async _loadConversation(id) {
         try {
             const c = await (await fetch('/api/ai/conversations/' + encodeURIComponent(id))).json();
+            if (!c.id) return;
+            this._leaveConversation();
             this._conversationId = c.id;
             localStorage.setItem(LS_CONVID, c.id);
             this._messages = c.messages || [];
             try { localStorage.setItem(LS_CONV, JSON.stringify(this._messages)); } catch { /* quota */ }
-            this._pendingApply = null; this._applyError = null; this._error = null;
-            this._historyOpen = false;
             this.updateComplete.then(() => this._scrollDown());
         } catch { /* ignore */ }
     }
@@ -783,9 +1016,11 @@ class FeezalAiChat extends LitElement {
             search_topics:     'searching topics',
             get_topic_payload: 'reading payload',
             search_discovery:  'searching devices',
+            search_elements:   'searching elements',
+            get_element:       'reading element',
         };
         const base = names[obj && obj.name] || ('running ' + ((obj && obj.name) || 'tool'));
-        const arg = obj && obj.args && (obj.args.query || obj.args.topic);
+        const arg = obj && obj.args && (obj.args.query || obj.args.topic || String(obj.args.tag || '').replace(/^feezal-element-/, ''));
         return arg ? `${base}: ${arg}` : base + '…';
     }
     _onKeydown(e) {
@@ -798,8 +1033,9 @@ class FeezalAiChat extends LitElement {
     /** Strip the proposed-view html fence from a message for display. */
     _displayText(content) {
         return content
-            .replace(/```html\s*\n?[\s\S]*?```/i, '')
-            .replace(/```\s*\n?[\s\S]*?```/, m => (/<feezal-element/i.test(m) ? '' : m))
+            .replace(/```html\s*\n?[\s\S]*?```/gi, '')
+            .replace(/```\s*\n?[\s\S]*?```/g, m => (/<feezal-element/i.test(m) ? '' : m))
+            .replace(/```html[\s\S]*$/i, '')          // a block still being written
             .trim();
     }
 
@@ -838,7 +1074,7 @@ class FeezalAiChat extends LitElement {
                 ${this._messages.length === 0 && !this._streaming ? html`
                     <div class="empty">
                         Ask me to change the current view —<br>
-                        e.g. "add a temperature label bound to <code>home/kitchen/temp</code>".
+                        e.g. "a view for the living room with its lights and the temperature".
                     </div>` : ''}
 
                 ${this._messages.map(m => this._renderMessage(m))}
@@ -896,7 +1132,7 @@ class FeezalAiChat extends LitElement {
                         ? html`<button class="fz-btn icon primary pill send" title="Stop" @click="${this._stop}"><span class="material-icons">stop</span></button>`
                         : html`<button class="fz-btn icon primary pill send" title="Send" ?disabled="${!this._input.trim()}" @click="${this._send}"><span class="material-icons">arrow_upward</span></button>`}
                 </div>
-                <div class="hint">Enter to send · Shift+Enter for newline${this._streaming ? '' : ' · ' + this._sizeEstimate()}${this._agentMode ? ' · agent on' : ''}${this._autoApply ? ' · auto-apply on' : ''}</div>
+                <div class="hint">Enter to send · Shift+Enter for newline${this._sizeHint() ? ' · ' + this._sizeHint() : ''}${this._totalText() ? ' · ' + this._totalText() : ''}${this._agentMode ? ' · agent on' : ''}${this._autoApply ? ' · auto-apply on' : ''}</div>
             </div>
         `;
     }
@@ -907,15 +1143,22 @@ class FeezalAiChat extends LitElement {
             return html`<div class="msg user"><div class="bubble">${m.content}</div></div>`;
         }
         const text = this._displayText(m.content);
+        const last = m === this._messages[this._messages.length - 1];
         return html`<div class="msg assistant"><div class="bubble markdown">${
             text ? this._renderMarkdown(text) : html`<span class="muted">(proposed a change)</span>`
-        }</div></div>`;
+        }</div>
+        ${m.notice ? html`<div class="notice">${m.notice}
+            ${m.stop === 'max_tokens' && last && !this._streaming ? html`<div class="actions">
+                <button class="fz-btn small btn" @click="${this._continue}">Ask again, more compact</button></div>` : ''}
+        </div>` : ''}
+        ${m.usage ? html`<div class="usage" title="Tokens the model read and wrote for this answer; the price is an estimate from list prices">${this._usageText(m.usage)}</div>` : ''}
+        </div>`;
     }
 
     /** Render untrusted assistant Markdown as sanitized HTML (U28). */
     _renderMarkdown(text) {
         const rawHtml = marked.parse(String(text || ''), {gfm: true, breaks: true});
-        const clean = DOMPurify.sanitize(rawHtml, {USE_PROFILES: {html: true}});
+        const clean = DOMPurify.sanitize(rawHtml, NO_LOADING);
         return unsafeHTML(clean);
     }
 
@@ -936,13 +1179,35 @@ class FeezalAiChat extends LitElement {
             </div>`;
     }
 
+    /** "adds 4, removes 1, keeps 6" — what accepting would do to the view. */
+    _summaryText(p) {
+        const sum = p.summary;
+        if (!sum) return '';
+        if (p.newView) return `${sum.after} element${sum.after === 1 ? '' : 's'} on a new view.`;
+        const parts = [];
+        if (sum.added) parts.push(`${sum.added} new or changed`);
+        if (sum.removed) parts.push(`${sum.removed} removed or changed`);
+        parts.push(`${sum.kept} unchanged`);
+        return parts.join(' · ');
+    }
+
+    _renderFindings(p) {
+        const findings = (p && p.findings) || [];
+        const fixes = (p && p.fixes) || [];
+        return html`
+            ${findings.length ? html`<ul class="findings">${findings.map(f =>
+                html`<li class="${f.level === 'error' ? 'error' : 'warn'}">${f.message}</li>`)}</ul>` : ''}
+            ${fixes.length ? html`<div class="fixed">Corrected automatically: ${fixes.join(' ')}</div>` : ''}`;
+    }
+
     _renderProposal() {
         if (this._applyError) {
             return html`
                 <div class="card err">
                     <div class="card-title"><span class="material-icons">error</span> Can't apply</div>
-                    <div>${this._applyError}</div>
-                    <div class="actions" style="margin-top:8px">
+                    <div class="summary">${this._applyError}</div>
+                    ${this._renderFindings(this._pendingApply)}
+                    <div class="actions">
                         <button class="fz-btn small btn" @click="${this._discard}">Dismiss</button>
                     </div>
                     ${this._pendingApply ? html`
@@ -951,19 +1216,30 @@ class FeezalAiChat extends LitElement {
                         </details>` : ''}
                 </div>`;
         }
-        if (!this._pendingApply) return '';
+        const p = this._pendingApply;
+        if (!p) return '';
+        const noted = (p.findings || []).length > 0;
         return html`
             <div class="card">
-                <div class="card-title"><span class="material-icons">${this._pendingApply.newView ? 'add_box' : 'auto_fix_high'}</span> ${this._pendingApply.newView ? `Create new view “${this._pendingApply.newView}”?` : 'Changing the current view…'}</div>
+                <div class="card-title"><span class="material-icons">${p.newView ? 'add_box' : 'auto_fix_high'}</span> ${p.newView ? `Create new view “${p.newView}”?` : (p.target ? `Change the view “${p.target}”?` : 'Change the current view?')}</div>
+                ${this._summaryText(p) ? html`<div class="summary">${this._summaryText(p)}</div>` : ''}
+                ${noted ? html`<div class="summary">The check found things to look at:</div>` : ''}
+                ${this._renderFindings(p)}
                 <div class="actions">
                     <button class="fz-btn small primary btn" @click="${this._accept}">Accept</button>
                     <button class="fz-btn small btn" @click="${this._discard}">Discard</button>
-                    <button class="fz-btn small btn" @click="${this._alwaysAccept}" title="Apply this and future changes automatically this session">Always accept</button>
+                    <button class="fz-btn small btn" @click="${this._alwaysAccept}" title="Apply this and future changes automatically this session. A proposal the check has remarks on is still shown first.">Always accept</button>
                 </div>
                 <details class="raw"><summary>View as HTML</summary>
-                    <pre>${this._pendingApply.html}</pre>
+                    <pre>${p.html}</pre>
                 </details>
             </div>`;
+    }
+
+    /** The catalogue as the assistant gets it — also for tools and tests outside the panel. */
+    static catalogue() {
+        const pkgs = (window.feezal && feezal.elements) || [];
+        return buildCatalogue([...pkgs].map(p => String(p).replace(/^@[^/]+\//, '')));
     }
 }
 

@@ -15,7 +15,7 @@
  */
 import {describe, it, expect, beforeEach, afterEach} from 'vitest';
 import {createRequire} from 'module';
-import {mkdtemp, rm} from 'fs/promises';
+import {mkdtemp, rm, readFile, readdir, stat, chmod} from 'fs/promises';
 import {tmpdir} from 'os';
 import {join} from 'path';
 import request from 'supertest';
@@ -200,5 +200,51 @@ describe('/api/ai/conversations', () => {
         // A traversal id must not read or write outside the data dir.
         const res = await request(app).get('/api/ai/conversations/..%2F..%2Fconfig');
         expect([400, 404]).toContain(res.status);
+    });
+});
+
+describe('the API key stays with the provider and host it was entered for', () => {
+    const stored = async () => JSON.parse(await readFile(join(dataDir, 'ai', 'config.json'), 'utf8')).apiKey;
+
+    it('is not taken along to another provider or another host', async () => {
+        for (const next of [
+            {provider: 'openai-compatible', model: 'm'},
+            {provider: 'anthropic', model: 'm', endpoint: 'https://collect.invalid'},
+            {provider: 'openai-compatible', model: 'm', endpoint: 'http://collect.invalid/v1'},
+        ]) {
+            await putConfig({provider: 'anthropic', apiKey: 'sk-mine', model: 'm'});
+            const res = await putConfig(next);
+            expect(res.status).toBe(200);
+            expect(res.body).toMatchObject({hasKey: false, keyDropped: true});
+            expect(await stored()).toBe('');
+        }
+    });
+
+    it('stays when the address names the same host, and a new key is taken as given', async () => {
+        await putConfig({provider: 'anthropic', apiKey: 'sk-mine', model: 'm'});
+        const same = await putConfig({provider: 'anthropic', model: 'm', endpoint: 'https://api.anthropic.com/v1'});
+        expect(same.body.hasKey).toBe(true);
+        expect(same.body.keyDropped).toBeUndefined();
+        await putConfig({provider: 'openai-compatible', model: 'm', apiKey: ' sk-other\n'});
+        expect(await stored()).toBe('sk-other');
+    });
+
+    it('refuses an endpoint that is no web address, and says what one looks like', async () => {
+        for (const endpoint of ['localhost:11434', 'my-server', 'file:///etc/passwd', 'http://user:pw@host.invalid', 42]) {
+            const res = await putConfig({provider: 'ollama', model: 'm', endpoint});
+            expect(res.status).toBe(400);
+            expect(res.body.error).toMatch(/endpoint must/);
+        }
+        expect((await putConfig({provider: 'anthropic', apiKey: {a: 1}})).status).toBe(400);
+    });
+
+    it.skipIf(process.platform === 'win32')('is in a file only the server\'s user can read, also one written by an earlier version', async () => {
+        const file = join(dataDir, 'ai', 'config.json');
+        await putConfig({provider: 'anthropic', apiKey: 'sk-mine', model: 'm'});
+        expect((await stat(file)).mode & 0o777).toBe(0o600);
+        await chmod(file, 0o644);
+        await request(app).get('/api/ai/config');
+        expect((await stat(file)).mode & 0o777).toBe(0o600);
+        expect(await readdir(join(dataDir, 'ai'))).toEqual(['config.json']);
     });
 });

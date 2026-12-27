@@ -2,6 +2,7 @@
 
 const fs = require('fs').promises;
 const path = require('path');
+const {SUGGESTED} = require('./providers.js');
 
 /**
  * AI assistant config (U9). Global per server — stored as a single JSON file at
@@ -18,6 +19,9 @@ async function loadAiConfig(storage) {
     if (!p) return {};
     try {
         const raw = await fs.readFile(p, 'utf8');
+        // Earlier versions wrote the file readable for everyone on the machine.
+        const {mode} = await fs.stat(p);
+        if (mode & 0o077) await fs.chmod(p, 0o600).catch(() => { /* a filesystem without modes */ });
         const cfg = JSON.parse(raw);
         return cfg && typeof cfg === 'object' ? cfg : {};
     } catch {
@@ -29,7 +33,12 @@ async function saveAiConfig(storage, cfg) {
     const p = configPath(storage);
     if (!p) throw new Error('No dataDir configured');
     await fs.mkdir(path.dirname(p), {recursive: true});
-    await fs.writeFile(p, JSON.stringify(cfg, null, 2), 'utf8');
+    // The file holds the API key: readable by the server's user only, from the
+    // first byte on — a mode given to an existing file would come too late.
+    const tmp = `${p}.${process.pid}.tmp`;
+    await fs.rm(tmp, {force: true});
+    await fs.writeFile(tmp, JSON.stringify(cfg, null, 2), {encoding: 'utf8', mode: 0o600});
+    await fs.rename(tmp, p);
 }
 
 /**
@@ -51,6 +60,14 @@ function publicAiConfig(cfg) {
         maxToolRounds: Number.isInteger(cfg.maxToolRounds) ? cfg.maxToolRounds : null,
         // Ollama context window (num_ctx) — null means "use the model default".
         numCtx: Number.isInteger(cfg.numCtx) ? cfg.numCtx : null,
+        // Silence after which a request is given up, in ms — null means the default.
+        timeoutMs: Number.isInteger(cfg.timeoutMs) ? cfg.timeoutMs : null,
+        // How hard the model thinks (Claude). Unset → medium; '' → the model's own default.
+        effort: cfg.effort === undefined ? 'medium' : cfg.effort,
+        // Which instructions the model gets: auto | full | compact.
+        promptProfile: cfg.promptProfile || 'auto',
+        // What the settings suggest for this provider (a placeholder, never forced).
+        suggested: SUGGESTED[provider] || null,
     };
 }
 

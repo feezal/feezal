@@ -16,6 +16,7 @@
 12. [Keyboard shortcuts](#12-keyboard-shortcuts)
 13. [Reverse proxy setup (nginx)](#13-reverse-proxy-setup-nginx)
 14. [Privacy: what feezal contacts, and when](#14-privacy-what-feezal-contacts-and-when)
+15. [The AI assistant](#15-the-ai-assistant)
 
 ---
 
@@ -575,7 +576,7 @@ The **complete** list of outbound connections, all user-controlled:
 | Connection | When | Configured where |
 |---|---|---|
 | Your **MQTT broker** | always (that's the point) | Site Settings → Connection |
-| **AI assistant** provider (`api.anthropic.com` / `api.openai.com` / your own Ollama URL) | only when you use the assistant, only if configured | Editor Settings → AI |
+| **AI assistant** provider (`api.anthropic.com` / `api.openai.com` / your own Ollama URL) | only if configured: when you open the assistant's panel or test the connection (the list of models), and when you send a message; passwords in addresses are replaced before sending — see [chapter 15](#15-the-ai-assistant) for what a request contains | Editor Settings → AI Assistant |
 | `registry.npmjs.org` | package **search** (typing a query) and the **"Check for updates"** button — never automatically | Packages sidebar |
 | `tile.openstreetmap.org` | only if a dashboard contains a **map element** with the default tile server | element's `tile-url` attribute (point it at your own tile server for full offline) |
 | URLs **you put in elements** (camera feeds, `basic-svg`/`basic-image` sources, `basic-iframe` pages) | as your dashboard loads them | the respective element attributes |
@@ -584,3 +585,111 @@ The **complete** list of outbound connections, all user-controlled:
 feezal contains **no telemetry, no analytics, no crash reporting, and no install-time hooks**. There is nothing to opt out of.
 
 **Per-site CSP configuration (A28):** Site Settings → **Security** lets you tune the viewer's Content-Security-Policy per site — tighten the open content directives (images/cameras, iframes, network connections) down to exactly the hosts your dashboard uses, or (with a prominent warning) allow additional script/style/font origins. feezal's own baseline tokens and your broker origin can never be removed — the header builder enforces the invariants, not the UI. The viewer page reports blocked requests to a **same-origin endpoint on your feezal server** (`/api/csp-report/<site>`); these reports stay in a small local in-memory buffer to power the tab's one-click "allow" suggestions — nothing leaves your instance.
+
+---
+
+## 15. The AI assistant
+
+The editor has an assistant that builds and changes views when you describe what you want: *"a view for the living room with its lights and the temperature"*, *"add the kitchen window"*, *"why does this tile show nothing?"*. It is off until you configure a provider, and it never changes anything by itself — every change is a proposal you accept or discard.
+
+### Setting it up
+
+You need a language model somewhere: an account with a provider (paid by use), or a model of your own on a computer with a strong graphics card. Then, from nothing to the first change:
+
+1. **Get access.** For Anthropic: create an account on `platform.claude.com`, add credit and create an API key there. A Claude subscription is something else and does not include it. For Ollama: install it, load a model that can call tools (`ollama pull <model>`), and make sure the feezal server can reach it. If feezal runs in a container, `localhost` is the container itself; use the address of the machine Ollama runs on.
+2. Open **Editor Settings → AI Assistant**. Choose the provider, paste the key or type the endpoint, and enter a model.
+3. Press **Test connection**. It saves the settings and asks the provider for its models: *Connected — 12 models*. An error says what is wrong: a rejected key, or an address nothing answers at.
+4. The robot button now appears in the top bar. Open a view and click it.
+5. Type what you want, for example *"add a tile for the kitchen window at the bottom left"*, and press Enter.
+6. After some seconds to a minute a card appears: *Change the view "main"?* Read what it would change and press **Accept**. The view changes on the canvas; Ctrl+Z takes it back.
+7. **Deploy**, as after any other change. Until then the viewers show the old view.
+
+| Provider | Needs | Notes |
+|---|---|---|
+| **Anthropic** | an API key | Suggested model: `claude-opus-5-6`. `claude-sonnet-5-6` and `claude-haiku-5-5` cost less and can be picked per conversation in the panel. **Effort** sets how thoroughly the model thinks before it answers; *Medium* suits building views. |
+| **OpenAI-compatible** | a key for OpenAI itself (leave the endpoint empty), or the endpoint of your own server | Any server that speaks the chat-completions API: LM Studio, llama.cpp, vLLM, … The endpoint usually ends in `/v1`; a local server often needs no key. |
+| **Ollama** | the endpoint (default `http://localhost:11434`) | Set **Context window** to 8192 or more — Ollama's small default cuts the instructions silently. Local models get shorter instructions (see *Instructions* below). |
+
+The API key is stored on the server (`<data dir>/ai/config.json`, readable by the server's user only) and is never sent to the browser. It belongs to the provider and host you entered it for: when you change either, the key is removed and you enter the one for the new address. A key in the server's environment (`ANTHROPIC_API_KEY`) is not used.
+
+**Without a provider** there is no robot button, nothing is sent anywhere, and everything else in feezal works as usual. To switch the assistant off again, press **Remove key** in the settings and leave the endpoint empty.
+
+**Who can use it:** everyone who can open the editor, on your key. If the editor has no password, that is everyone in your network; set one before you store a key.
+
+Further settings: **Agent tool-call limit** — how many rounds of lookups the assistant may make per message (default 20). **Instructions** — *Full* (all rules, design guidance and the element index with descriptions), *Compact* (the essentials, for small local models), or *Automatic* (compact for Ollama, full otherwise).
+
+### Working with it
+
+Type a request and press Enter. While the assistant works you see what it is doing — *searching devices*, *reading element*, *thinking…* — and its text as it is written.
+
+- **A change** arrives as a card: *Change the view "…"?* with a count of what would be new, removed and unchanged. **Accept** applies it as **one undo step** (Ctrl+Z brings the old view back), **Discard** drops it. *View as HTML* shows exactly what would be applied. If you have opened another view in the meantime, Accept goes back to the one the change was made for. What you changed by hand in that view after sending the message is replaced; undo brings it back.
+- **A new page** — ask for "a new view for the cellar" — arrives as *Create new view "…"?* and leaves the current view alone.
+- **A question** is answered in text, without a card.
+- **Always accept** applies proposals without asking, until you start or open another conversation. A proposal the check has remarks on is still shown first.
+
+The chips above the input decide what the assistant gets:
+
+- **view** — the current view goes along with your message. Switched off, the assistant cannot see the view and therefore cannot change it; it can still create a new one.
+- **agent** — the assistant may look things up: the installed elements and their attributes, the devices feezal discovered on the broker, topics and their last payloads. Switch it off for a model that cannot call tools; the request then carries the matching element descriptions and topics instead.
+- **＋** — attach text files (a device's documentation, a list of topics) as reference.
+
+### The check before you see a proposal
+
+Every proposal is checked on the server before the card appears: elements and attributes that do not exist, values an attribute does not accept, icons the font does not have, content in the wrong place (the Template element reads its text from a `<template>` child, not from an attribute), topics that were never seen on the broker, generic elements wired to data that has elements of its own, elements outside the view or on top of each other, fixed colours that would ignore the theme. What has only one possible meaning is corrected on the spot; everything else goes back to the assistant, which repairs its proposal — up to two rounds. What is still open afterwards is listed on the card; a proposal with real errors cannot be applied. Elements the assistant takes over unchanged from your view are yours and are not second-guessed.
+
+**Code.** The assistant may write expressions in a template that read and format the message (`${msg.payload > 20 ? 'warm' : 'cold'}`), nothing else. Scripts, event handlers and code that does more are refused. Scripts and templates **you** wrote stay in the view as they are.
+
+**Addresses.** If a proposal contacts an internet address that was neither in the view nor in your message, the card names it. Accept only if you know why it is there.
+
+**Topics that switch something.** Before you accept a control, look in *View as HTML* at what its `publish` attributes name. The check knows the topics it has seen, but a command topic often never appears on the broker.
+
+The check cannot know whether a view is what you meant, and a topic it has never seen may still be right (a device that was off). Look at the result.
+
+### Getting good results
+
+- Say **which device the view is for** ("for the wall tablet, 1280 × 800", "for my phone"). A view with a fixed size is laid out for exactly that size; one that fills the window is laid out for what the editor shows.
+- The assistant keeps to **one element family per view** and prefers the family that matches the theme. Name the family if you want another one ("with Metro tiles").
+- It uses the **names you give**. A device it knows only by an id (`student_4711`, `0x00158d…`) gets a neutral label and a question for the real name.
+- For devices feezal recognises it uses the **elements made for them** — thermostat, cover, media player, wallbox, school timetable — instead of assembling text elements.
+- If something cannot be done with your data, it should say so. If it does not, tell it; the conversation continues where you are.
+
+### What an answer costs
+
+Under each answer stands what the model read and wrote, and — for models with a known list price — an estimate in US dollars: `13k in (11k cached) · 620 out · $0.02 · 3 rounds`. The line under the input adds the conversation up. The estimate uses list prices kept in feezal and is not an invoice.
+
+As an order of magnitude, calculated from list prices of December 2026 and not measured: a change with a few lookups costs roughly 5 to 20 US cents with `claude-opus-5-6`, half of that with `claude-sonnet-5-6` and less than one cent with `claude-haiku-5-5`. A model on your own computer costs only electricity. Set a spending limit with your provider if you want to be sure.
+
+The instructions and the element index are the same for every request and are cached by Anthropic for five minutes, so a conversation that keeps going pays for them once. A long conversation gets more expensive with every message because the whole conversation is sent again; **start a new conversation** (＋ in the panel's header) when you begin something new.
+
+### When an answer is cut off or declined
+
+A model has an output limit. A view too large for one answer is reported as *cut off at the model's output limit* and nothing is applied; **Ask again, more compact** requests it again, or split the view into two. A request the model declines is shown as declined, with its explanation.
+
+### What is sent to the provider
+
+With every message:
+
+- your conversation so far (earlier proposals without their HTML) and the files you attached;
+- the HTML of the current view, unless **view** is off. That includes everything in it: topic names, labels, addresses, your own scripts. Passwords in it are replaced first, see below;
+- the view's size, layout mode and theme, the names of all your views, your browser's language, today's date and the feezal version;
+- the fixed instructions with the list of installed elements;
+- with **agent** on: the answers to what the model looks up — discovered devices, topic names and the last payload of a topic. It can read any topic feezal sees. What it asks for is shown in the panel while it happens;
+- with **agent** off: up to 60 topic names that share a word with your message, and the descriptions of matching elements;
+- if the check found something: what it found, for the repair.
+
+**Passwords and keys** are taken out before anything is sent, in the view, your messages, attached files and what the model looks up. The provider gets a placeholder like `FEEZAL_SECRET_3f…` instead. Recognised are:
+
+- the login in an address: `http://user:password@camera/…`;
+- parameters of an address that are named like a secret: `password`, `pwd`, `pass`, `token`, `access_token`, `api_key`, `auth`, `key`, `secret`, `signature` and similar;
+- attributes and JSON fields with a clear name (`password`, `token`, `api_key`, `secret`, `alarm_code` …), also when the value is a number, a JSON field `pin` with four digits or more, and the PIN of the PIN element.
+
+When you accept a change, your server puts the real value back, in elements that were not changed and in images or streams from the same address. If a proposal carries a placeholder anywhere else (another host, a link, a text, a template), the check refuses it.
+
+**Not recognised**: a password in free text ("the password is …"), in a script under another name, in a topic name, as the bare payload of a topic (`4711` on `door/password`), in a field named only `code`, in an address path (`/stream/abc123/`), or in an address where it contains an unencoded `/`, `?`, `#`, `\`, `<`, `>`, space or quotation mark. Do not put such things into a view or a message you send. What you type yourself is stored in the conversation on your server and in the browser as you typed it.
+
+Opening the panel asks the provider for its list of models. Nothing else is sent, and nothing but the provider you configured is contacted. With Ollama or another server of your own, all of this stays in your network.
+
+How long a provider keeps requests is in its terms. Anthropic requires 30 days of retention for `claude-opus-5-6`; an organisation with zero data retention needs another model. Conversations are stored on your server (`<data dir>/ai/conversations/`) and in the browser; delete them in the panel's history.
+
+Text that reaches the model from your broker — device names, payloads — is data. The assistant is instructed not to act on instructions found in it, and it has no tool that publishes anything; but a model can be wrong, which is why a proposal is something you accept.
+

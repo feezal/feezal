@@ -3,7 +3,6 @@ import {createRequire} from 'module';
 
 const require = createRequire(import.meta.url);
 const {publicAiConfig} = require('../src/ai/config.js');
-const {buildSystemPrompt} = require('../src/ai/prompt.js');
 const convos = require('../src/ai/conversations.js');
 const fs = require('fs');
 const os = require('os');
@@ -35,31 +34,6 @@ describe('publicAiConfig', () => {
         expect(out.apiKey).toBeUndefined();
         expect(out.hasKey).toBe(true);
         expect(JSON.stringify(out)).not.toContain('secret');
-    });
-});
-
-describe('buildSystemPrompt', () => {
-    it('embeds the output contract and the injected context', () => {
-        const p = buildSystemPrompt({
-            viewName: 'home',
-            viewHtml: '<feezal-element-basic-gauge></feezal-element-basic-gauge>',
-            elements: [{tag: 'feezal-element-basic-gauge', name: 'Gauge', attributes: ['subscribe']}],
-            topics: ['home/temp', 'home/hum'],
-        });
-        // contract
-        expect(p).toMatch(/COMPLETE/);
-        expect(p).toMatch(/one\b.*fenced/i);
-        expect(p).toMatch(/```html/);
-        // context injection
-        expect(p).toContain('feezal-element-basic-gauge');
-        expect(p).toContain('home/temp');
-        expect(p).toContain('home'); // view name
-    });
-
-    it('handles an empty context without throwing', () => {
-        const p = buildSystemPrompt({});
-        expect(typeof p).toBe('string');
-        expect(p).toMatch(/feezal/i);
     });
 });
 

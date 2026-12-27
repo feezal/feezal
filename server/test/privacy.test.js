@@ -25,12 +25,13 @@ const FORBIDDEN = [
 //   - api.js: npm registry — package search (user action) + update check
 //     (opt-in ?checkUpdates=1 behind an explicit button)
 //   - elements.js: icon codepoints refresh — env-gated (FEEZAL_FETCH_ICON_CODEPOINTS)
-//   - providers.js: AI assistant endpoints — user-configured feature
+//   - providers.js: AI assistant endpoint — user-configured feature; the
+//     default address of each provider
 //   - material-map: OSM tile default — documented in the element help text
 const ALLOWED = [
     {file: 'server/src/routes/api.js', hosts: ['registry.npmjs.org']},
     {file: 'server/src/build/elements.js', hosts: ['raw.githubusercontent.com']},
-    {file: 'server/src/ai/providers.js', hosts: ['api.anthropic.com', 'api.openai.com']},
+    {file: 'server/src/ai/providers.js', hosts: ['api.openai.com', 'api.anthropic.com']},
     {file: 'feezal-element-material-map', hosts: ['tile.openstreetmap.org', 'openstreetmap.org']},
     // UI text describing the user-configured endpoints / user-triggered action
     // — display strings, not requests.

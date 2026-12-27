@@ -170,6 +170,31 @@ runs all three (CI does). Binaries come from `npx playwright install <browser>`.
 On WSL chromium additionally needs `libnss3` + `libnspr4` — see the note at the
 top of `www/vitest.browser.config.mjs`.
 
+#### The AI assistant's tests
+
+The assistant is tested without a model. `server/test/helpers/fake-llm.js` is a scripted provider: a
+local HTTP server that speaks Anthropic's Messages API, OpenAI chat completions and Ollama's `/api/chat`,
+answers by rules ("when the request ends in a result of `search_discovery`, call `get_element`"), and
+refuses what the real APIs refuse (an unanswered tool call, a thinking block replayed in a conversation
+it does not belong to). feezal's configured endpoint points at it, so the real route, the real adapters,
+the real tools and the real proposal check run.
+
+| Layer | Where | What it shows |
+|---|---|---|
+| Loop | `server/test/ai-loop.test.js`, `ai-defects.test.js` | request shape, caching prefix, stop reasons, limits, retry, timeout, abort, all three providers |
+| Check, catalogue, instructions | `ai-check.test.js`, `ai-catalogue.test.js`, `ai-prompt.test.js` | what a proposal is checked for; the index and `get_element`; static and volatile parts; the worked examples pass the check |
+| Evaluation set, scripted | `ai-eval.test.js` + `ai-eval/cases.js` | requests a user would make, with the model's turns scripted and programmatic graders — it measures what feezal gives a model |
+| Editor | `www/test-e2e/ai-assistant.test.js` | the panel against the scripted provider, with a broker holding an invented household |
+| Evaluation set, real model | `node scripts/ai-eval.js` | the same cases and graders against a real key. **By hand only, billed, never in CI.** Without `--yes` it prints the plan and a cost estimate and sends nothing. |
+
+The server tests work on a snapshot of the element catalogue as the editor sends it
+(`server/test/fixtures/ai/catalogue.json`). After changing an element's descriptor in a way a server
+test should see, rebuild and regenerate it: `npm run build --prefix www && node www/scripts/ai-catalogue-fixture.mjs`.
+
+The instructions are Markdown in `server/src/ai/prompts/`. The worked examples in `prompts/examples/`
+are checked by the tests against the real catalogue, so an example that uses an attribute an element
+no longer has fails the suite. When you change one, look at it: render it in the viewer.
+
 ### Coverage
 
 ```sh

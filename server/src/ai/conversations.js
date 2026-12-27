@@ -54,7 +54,7 @@ async function saveConversation(storage, {id, title, messages}) {
         messages:  Array.isArray(messages) ? messages : [],
         updatedAt: Date.now(),
     };
-    await fs.writeFile(path.join(d, id + '.json'), JSON.stringify(conv), 'utf8');
+    await fs.writeFile(path.join(d, id + '.json'), JSON.stringify(conv), {encoding: 'utf8', mode: 0o600});
     return conv;
 }
 
