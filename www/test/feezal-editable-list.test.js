@@ -238,6 +238,19 @@ describe('feezal-editable-list expandable rows (U104)', () => {
     });
 });
 
+describe('boolean fields', () => {
+    it('are a checkbox that writes true and false, and read the word too', async () => {
+        const el = await mountList({value: '[{"a":"x","on":true},{"a":"y","on":"true"},{"a":"z","on":""}]', fields: [{key: 'a'}, {key: 'on', type: 'boolean'}]});
+        const boxes = [...el.shadowRoot.querySelectorAll('input[type=checkbox]')];
+        expect(boxes.map(b => b.checked)).toEqual([true, true, false]);
+        const emitted = [];
+        el.addEventListener('value-changed', e => emitted.push(e.detail.value));
+        boxes[0].checked = false;
+        boxes[0].dispatchEvent(new Event('change'));
+        expect(emitted.at(-1)[0]).toEqual({a: 'x', on: false});
+    });
+});
+
 describe('paper-element adoption (dropdown &quot; escaping, tabs slash legacy)', () => {
     it('parses Polymer-reflected JSON with HTML-escaped quotes (paper-dropdown items)', async () => {
         const el = await mountList({

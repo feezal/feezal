@@ -58,7 +58,7 @@ import {iconSets} from './feezal-icon.js';
  * destroyed). A single field with an empty `key` switches to bare-string
  * items (e.g. `["eco","turbo"]`).
  *
- * Field spec: [{key, type?: 'string'|'number'|'color'|'select'|'mqttTopic', options?, placeholder?}]
+ * Field spec: [{key, type?: 'string'|'number'|'boolean'|'color'|'select'|'mqttTopic', options?, placeholder?}]
  */
 class FeezalEditableList extends LitElement {
     static properties = {
@@ -112,6 +112,7 @@ class FeezalEditableList extends LitElement {
             background: var(--feezal-bg, white); color: var(--feezal-color, inherit);
             border: 1px solid var(--feezal-border, #ccc); border-radius: var(--fz-ed-radius-sm);
             font-size: var(--fz-ed-font-sm); box-sizing: border-box; }
+        li input[type=checkbox], .row-fields input[type=checkbox] { width: auto; flex: none; align-self: flex-start; margin: 0; }
         .fallback-hint { font-size: var(--fz-ed-font-xs); color: #e65100; margin-top: var(--fz-ed-space-0); }
         .raw { width: 100%; box-sizing: border-box; padding: var(--fz-ed-space-1); font-size: var(--fz-ed-font-sm);
             background: var(--feezal-bg, white); color: var(--feezal-color, inherit);
@@ -271,6 +272,10 @@ class FeezalEditableList extends LitElement {
                 <select .value="${val}" @change="${e => set(e.target.value)}">
                     ${(field.options || []).map(opt => html`<option value="${opt}" ?selected="${opt === val}">${opt}</option>`)}
                 </select>`;
+        }
+        if (field.type === 'boolean') {
+            return html`<input type="checkbox" title="${field.key}" .checked="${val === true || val === 'true'}"
+                @change="${e => set(e.target.checked)}">`;
         }
         if (field.type === 'color') {
             // U66: alpha-capable swatch; the value resolves (hex/rgba/names/

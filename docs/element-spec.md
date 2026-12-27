@@ -270,7 +270,7 @@ For attributes holding a **JSON array**, declare `type: 'objectList'` to get a c
  help: 'One row per option.'}
 ```
 
-- **`itemFields`** names the per-item fields and their input types: `{key, type?, options?, placeholder?}` with `type` one of `'string'` (default), `'number'` (emits numbers), `'color'` (text + swatch picker), `'select'` (requires `options`). Omitted → the canonical `[{key:'label'},{key:'value'}]` pair.
+- **`itemFields`** names the per-item fields and their input types: `{key, type?, options?, placeholder?}` with `type` one of `'string'` (default), `'number'` (emits numbers), `'boolean'` (checkbox; emits `true`/`false`, a field that was never touched is `''`), `'color'` (text + swatch picker), `'select'` (requires `options`), `'mqttTopic'` (topic autocomplete). Omitted → the canonical `[{key:'label'},{key:'value'}]` pair.
 - **Bare-string arrays** (`["low","high"]`): declare a single field with an empty key — `itemFields: [{key: '', placeholder: 'preset'}]`.
 - **The attribute stays the single source of truth:** the control parses/serializes the same JSON string attribute — source mode, MQTT `setattribute`, and saved views are untouched. An unparseable existing value falls back to a raw text input (never destroyed).
 - The legacy `list: true` + `columns: ['a','b']` form still works (columns map to string-typed `itemFields`).
