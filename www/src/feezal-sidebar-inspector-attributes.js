@@ -171,7 +171,7 @@ class FeezalEditableList extends LitElement {
         // Never destroy what we can't parse — raw fallback input instead.
         if (error) {
             return html`
-                <span class="list-label">${this.label}</span>
+                <span class="list-label">${this.label}</span> <slot name="help"></slot>
                 <input class="raw" .value="${this.value ?? ''}" autocomplete="off"
                     @change="${e => this._emit(e.target.value)}">
                 <div class="fallback-hint">Not a JSON array — edit the raw value or fix it to get the list editor.</div>
@@ -179,7 +179,7 @@ class FeezalEditableList extends LitElement {
         }
 
         return html`
-            <span class="list-label">${this.label}</span>
+            <span class="list-label">${this.label}</span> <slot name="help"></slot>
             <button class="fz-btn icon small add" title="Add item" @click="${() => this._add(items)}"><span class="material-icons">add</span></button>
             <ul>
                 ${items.map((item, rowIdx) => this._expandable
@@ -552,6 +552,8 @@ class FeezalSidebarInspectorAttributes extends LitElement {
             box-shadow: 0 2px 8px rgba(0,0,0,0.3);
             transform: translate(-50%, calc(-100% - 8px));
         }
+        .help-tip.long { max-width: 420px; }
+        .help-tip.below { transform: translate(-50%, 8px); }
 
         /* ── U111: link target (URL / View mode) ───────────────────── */
         .linktarget-wrap { display: flex; flex-direction: column; gap: var(--fz-ed-space-1); }
@@ -806,7 +808,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
                 <div id="custom-inspector-host"
                     @feezal-attribute-changed="${this._onCustomAttrChanged}">
                 </div>
-                ${this._helpTip ? html`<div class="help-tip" style="left:${this._helpTip.x}px;top:${this._helpTip.y}px">${this._helpTip.text}</div>` : ''}
+                ${this._helpTip ? html`<div class="help-tip ${this._helpTip.text.length > 300 ? 'long' : ''} ${this._helpTip.below ? 'below' : ''}" style="left:${this._helpTip.x}px;top:${this._helpTip.y}px">${this._helpTip.text}</div>` : ''}
             `;
         }
 
@@ -835,7 +837,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
                     ` : ''}
                 </details>
             ` : ''}
-        ${this._helpTip ? html`<div class="help-tip" style="left:${this._helpTip.x}px;top:${this._helpTip.y}px">${this._helpTip.text}</div>` : ''}
+        ${this._helpTip ? html`<div class="help-tip ${this._helpTip.text.length > 300 ? 'long' : ''} ${this._helpTip.below ? 'below' : ''}" style="left:${this._helpTip.x}px;top:${this._helpTip.y}px">${this._helpTip.text}</div>` : ''}
         `;
     }
 
@@ -935,9 +937,18 @@ class FeezalSidebarInspectorAttributes extends LitElement {
         return html`<span slot="label" class="label-with-help">${label}<span class="help-icon" @mouseenter="${e => this._showHelp(e, help)}" @mouseleave="${() => this._hideHelp()}">i</span></span>`;
     }
 
-    _showHelp(e, text) {
+    async _showHelp(e, text) {
         const rect = e.currentTarget.getBoundingClientRect();
-        this._helpTip = { text, x: rect.left + rect.width / 2, y: rect.top };
+        const tip = this._helpTip = { text, x: rect.left + rect.width / 2, y: rect.top };
+        await this.updateComplete;
+        if (this._helpTip !== tip) return;   // the pointer has moved on
+        const box = this.shadowRoot.querySelector('.help-tip')?.getBoundingClientRect();
+        if (!box) return;
+        // keep the whole text in the window: below the icon when there is no room above it, inside at the sides
+        const half = box.width / 2 + 8;
+        const x = Math.max(half, Math.min(window.innerWidth - half, tip.x));
+        const below = box.top < 0 && box.top < window.innerHeight - rect.bottom - box.height;
+        if (below || x !== tip.x) this._helpTip = { text, x, y: below ? rect.bottom : tip.y, below };
     }
 
     _hideHelp() {
@@ -982,6 +993,7 @@ class FeezalSidebarInspectorAttributes extends LitElement {
                     .value="${mixed ? '' : (value ?? '')}"
                     .fields="${elem.itemFields}"
                     @value-changed="${e => this._change(e.detail.value, idx, true)}">
+                    ${elem.help ? html`<span slot="help" class="help-icon" @mouseenter="${e => this._showHelp(e, elem.help)}" @mouseleave="${() => this._hideHelp()}">i</span>` : ''}
                 </feezal-editable-list>
             `;
         }
