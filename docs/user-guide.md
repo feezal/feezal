@@ -717,7 +717,7 @@ The **HUD** category of the palette holds eleven elements for one screen that sh
 | **Status Strip** (`hud-strip`) | rows of small cells over time, e.g. the backup runs of the last nights |
 | **Rack** (`hud-rack`) | front view of a rack with a state and port lights per device |
 
-The elements work with every theme. The second colour of streams, bars and charts is the theme's accent colour; if it is hard to see there, set `--feezal-hud-series-2` on the *Styles* tab of the elements. The same goes for the background of a Panel and `--feezal-hud-panel-background`. The theme **HUD** (left sidebar, *Themes*) is made for them: near-black, one cyan accent, and other colours only where something is wrong.
+The elements work with every theme. The second colour of streams, bars and charts is the theme's accent colour; if it is hard to see there, set `--feezal-hud-series-2` on the *Styles* tab of the elements. The theme **HUD** (left sidebar, *Themes*) is made for them: near-black, one cyan accent, and other colours only where something is wrong.
 
 ### Where the data comes from
 

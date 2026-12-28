@@ -720,6 +720,11 @@ The built-in default theme defines ALL of these once, at `:root`, in
 `www/src/feezal-base-theme.js` — loaded by the editor, the viewer and the
 static export alike. Theme classes override them by inheritance proximity.
 
+A theme has to define the backgrounds (page, secondary, card), both text colours
+and the divider: their defaults are those of a light theme, so a dark theme that
+leaves one out draws light text on white. `www/test-browser/theme-surfaces.test.js`
+checks this and the contrast of text on cards for every built-in theme.
+
 **Theme-var discipline — canonical vars only, referenced BARE (all elements).** A `--feezal-<element>-<role>` var defaults to exactly one canonical theme variable and nothing else:
 
 ```css

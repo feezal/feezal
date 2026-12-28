@@ -2,6 +2,7 @@ const styleElement = document.createElement('style');
 styleElement.innerHTML = `.feezal-theme-solarized-dark {
     --primary-background-color: #002b36;
     --secondary-background-color: #073642;
+    --card-background-color: #00212b;
     --primary-text-color: #839496;
     --secondary-text-color: #657b83;
     --disabled-text-color: #586e75;

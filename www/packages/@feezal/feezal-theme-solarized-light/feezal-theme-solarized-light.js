@@ -43,6 +43,7 @@ styleElement.innerHTML = `.feezal-theme-solarized-light {
     --primary-color: #586e75;
     --primary-text-color: #657b83;
     --secondary-background-color: #eee8d5;
+    --card-background-color: #fffdf6;
     --secondary-text-color: #93a1a1;
     --table-row-alternative-background-color: #eee8d5;
     --table-row-background-color: #fdf6e3;

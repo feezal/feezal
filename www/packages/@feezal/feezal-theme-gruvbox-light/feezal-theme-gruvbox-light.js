@@ -2,6 +2,7 @@ const styleElement = document.createElement('style');
 styleElement.innerHTML = `.feezal-theme-gruvbox-light {
     --primary-background-color: #fbf1c7;
     --secondary-background-color: #f2e5bc;
+    --card-background-color: #f2e5bc;
     --primary-text-color: #3c3836;
     --secondary-text-color: #504945;
     --disabled-text-color: #928374;
