@@ -7,8 +7,9 @@
  * in-memory topic trie used for topic autocomplete in the editor.
  *
  * One singleton connection is maintained for the process.  When the
- * connection config changes (on getSite / deploy) it disconnects, clears
- * the trie, and reconnects with the new settings.
+ * connection config changes it disconnects, clears the trie, and reconnects
+ * with the new settings.  Which site it connects for — at the start of the
+ * server, for the editor, for a viewer — is decided in site-connection.js.
  */
 
 const fs = require('fs').promises;
@@ -114,6 +115,10 @@ let activeCertDir   = null;
 let activeVersion   = null;
 let _logger         = null;
 let _relayCallback  = null;
+// Counts the targets. Connecting is asynchronous (the certificates are read
+// first), so a newer connect() or disconnect() may have come in between; what
+// belongs to an older target is dropped instead of becoming a second client.
+let generation      = 0;
 
 // Connection status for the editor's indicator (Connection settings tab).
 // lastError survives reconnect attempts so the user can see WHY the bridge
@@ -125,6 +130,11 @@ const _status = {connected: false, uri: null, lastError: null};
  * given site's TLS material (see the cert routes). */
 function getStatus() {
     return {..._status, certDir: activeCertDir};
+}
+
+/** Is there a broker the bridge is connected to, or trying to reach? */
+function isActive() {
+    return activeUri !== null;
 }
 
 /** Called by hub.js once broadcast() is defined, so incoming broker messages
@@ -167,8 +177,9 @@ function connect(config, logger, certDir) {
 
     _logger?.info('mqtt-bridge: connecting to ' + uri);
 
+    const target = generation;
     buildConnectOptions(config, certDir)
-        .then(options => _doConnect(uri, options))
+        .then(options => { if (target === generation) _doConnect(uri, options); })
         .catch(err => _logger?.error('mqtt-bridge: ' + err.message));
 }
 
@@ -246,8 +257,9 @@ async function buildConnectOptions(config, certDir) {
 }
 
 function _doConnect(uri, options) {
+    let own;
     try {
-        client = mqtt.connect(uri, options);
+        own = client = mqtt.connect(uri, options);
     } catch (err) {
         _logger?.error('mqtt-bridge: connect threw ' + err.message);
         _status.lastError = {message: err.message, ts: Date.now()};
@@ -258,7 +270,12 @@ function _doConnect(uri, options) {
         return;
     }
 
+    // A client that was replaced still reports its end; that says nothing about
+    // the connection in use.
+    const replaced = () => client !== own;
+
     client.on('connect', () => {
+        if (replaced()) return;
         _logger?.info('mqtt-bridge: connected, subscribing to #');
         _status.connected = true;
         _status.lastError = null;
@@ -266,6 +283,7 @@ function _doConnect(uri, options) {
     });
 
     client.on('message', (topic, payload, packet) => {
+        if (replaced()) return;
         insertTopic(topic);
         discovery.handleMessage(topic, payload);
         const retain = packet && packet.retain === true;
@@ -294,11 +312,13 @@ function _doConnect(uri, options) {
     });
 
     client.on('error', err => {
+        if (replaced()) return;
         _logger?.warn('mqtt-bridge: ' + err.message);
         _status.lastError = {message: err.message, ts: Date.now()};
     });
 
     client.on('close', () => {
+        if (replaced()) return;
         _logger?.debug('mqtt-bridge: connection closed');
         _status.connected = false;
     });
@@ -330,14 +350,16 @@ function refreshRetained(filters) {
 }
 
 function disconnect() {
-    if (client) {
-        try { client.end(true); } catch {}
-        client       = null;
-        activeUri    = null;
-        activeCertDir = null;
-        activeVersion = null;
-        _status.connected = false;
-        _status.uri = null;
+    generation++;
+    const old = client;
+    client        = null;
+    activeUri     = null;
+    activeCertDir = null;
+    activeVersion = null;
+    _status.connected = false;
+    _status.uri = null;
+    if (old) {
+        try { old.end(true); } catch {}
     }
 }
 
@@ -378,4 +400,4 @@ function publish(message) {
     _logger?.debug('mqtt-bridge: publish ' + message.topic + (message.retain === true ? ' (retained)' : ''));
 }
 
-module.exports = { connect, disconnect, reconnect, getStatus, publish, insertTopic, getTopicCompletions, getAllTopics, getLastPayload, recordPayload, setRelayCallback, buildConnectOptions, guardEmptyWsFrames, refreshRetained, imageMime, getDiscoveredEntities: discovery.getDiscoveredEntities, getDiscoveredEntity: discovery.getDiscoveredEntity, getDeviceGroups: discovery.getDeviceGroups, setDiscoveryStale: discovery.setHomematicClimateStale };
+module.exports = { connect, disconnect, reconnect, getStatus, isActive, publish, insertTopic, getTopicCompletions, getAllTopics, getLastPayload, recordPayload, setRelayCallback, buildConnectOptions, guardEmptyWsFrames, refreshRetained, imageMime, getDiscoveredEntities: discovery.getDiscoveredEntities, getDiscoveredEntity: discovery.getDiscoveredEntity, getDeviceGroups: discovery.getDeviceGroups, setDiscoveryStale: discovery.setHomematicClimateStale };

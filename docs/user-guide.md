@@ -296,6 +296,8 @@ Open the **Connection** tab on the left sidebar.
 
 Settings are stored in the site's `viewer.json`. The feezal **server** always connects to the broker with them (it powers the editor canvas, topic autocomplete, device discovery and the AI tools); the **viewer** additionally connects directly from the browser unless *Connect via server* is enabled.
 
+The server has **one** broker connection. It follows the editor: the site you open or deploy last decides the broker. After a restart the server connects by itself, for that same site (its name is kept in `<data dir>/bridge.json`), or for the most recently deployed site with a broker if it is not known. A viewer never changes that. If your sites use *different* brokers, viewers of the other sites get no data through the server; let those connect directly.
+
 The **Last Will** and **On Connect** sections let you configure the MQTT last-will message and a message to publish when the viewer first connects.
 
 ### Connection mode — via server or direct

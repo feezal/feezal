@@ -95,6 +95,15 @@ class FilesystemStorage extends StorageAdapter {
         }
     }
 
+    /** When the site was last saved (ms), 0 if it never was. */
+    async lastSaved(name) {
+        try {
+            return (await fs.stat(path.join(this._sitePath(name), CONFIG_FILE))).mtimeMs;
+        } catch {
+            return 0;
+        }
+    }
+
     async getSite(name) {
         let html = defaultSiteHtml(name);
         let config = {};

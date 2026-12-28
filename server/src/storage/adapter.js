@@ -27,6 +27,16 @@ class StorageAdapter {
     }
 
     /**
+     * When the site was last saved. Optional — it decides which site's broker the
+     * server connects to at its start when no other is known.
+     * @param {string} name
+     * @returns {Promise<number>}  ms since the epoch, 0 if unknown
+     */
+    async lastSaved(name) { // eslint-disable-line no-unused-vars
+        return 0;
+    }
+
+    /**
      * Persist a site's HTML and config. Creates the site if it does not exist.
      * @param {string} name
      * @param {{html: string, config: object}} data

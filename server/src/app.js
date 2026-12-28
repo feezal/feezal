@@ -233,7 +233,9 @@ async function createApp(config) {
 
     // --- Socket.IO hub ---
     // Must be created before the API router so getTopicCompletions is available.
-    const {getTopicCompletions} = createHub(io, {storage, logger});
+    const {getTopicCompletions, siteConnection} = createHub(io, {storage, logger});
+    // Not awaited: neither a slow disk nor a broker that is down delays the start.
+    siteConnection.start();
 
     // --- Protected API routes ---
     app.use('/api', editorAuth, createApiRouter(storage, wwwDir, logger, {
@@ -330,6 +332,7 @@ async function createApp(config) {
             const connectionUri = connectionConfig?.uri || '';
             const usesBridge = /^mqtts?:\/\//.test(connectionUri) || connectionConfig?.viaServer === true;
             const backendValue = usesBridge ? 'feezal' : 'mqtt';
+            if (usesBridge) siteConnection.viewerArrived(siteName, connectionConfig);
 
             // N10: bridged viewers talk Socket.IO only — the broker config
             // (incl. credentials in the URI) must not be injected into the page.

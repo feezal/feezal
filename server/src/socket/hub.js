@@ -1,9 +1,9 @@
 'use strict';
 
-const path = require('path');
 const {formatHtml} = require('../format-html');
 const topicMatch = require('../topic-match.js');
 const bridge = require('../mqtt/bridge.js');
+const createSiteConnection = require('../mqtt/site-connection.js');
 
 /**
  * Attaches Socket.IO handlers for editor ↔ server communication.
@@ -24,6 +24,8 @@ const bridge = require('../mqtt/bridge.js');
  * @param {object}   opts.logger
  */
 function createHub(io, {storage, logger}) {
+    const siteConnection = createSiteConnection({storage, logger});
+
     // In-memory message cache: topic → last message object
     const cache = {};
 
@@ -119,10 +121,7 @@ function createHub(io, {storage, logger}) {
                 }
 
                 // Reconnect bridge if connection settings changed
-                const certDir = storage.dataDir
-                    ? path.join(storage.dataDir, 'sites', siteName, 'certs')
-                    : null;
-                bridge.connect(data.connection, logger, certDir);
+                siteConnection.follow(siteName, data.connection);
 
                 if (autoReload) {
                     io.emit('reload', {site: siteName});
@@ -150,10 +149,7 @@ function createHub(io, {storage, logger}) {
                 const {html: views, config: viewer} = await storage.getSite(site);
                 callback({views, viewer});
                 // Auto-connect bridge with the stored connection config
-                const certDir = storage.dataDir
-                    ? path.join(storage.dataDir, 'sites', site, 'certs')
-                    : null;
-                bridge.connect(viewer?.connection, logger, certDir);
+                siteConnection.follow(site, viewer?.connection);
             } catch (err) {
                 logger.warn('getSite error for ' + site + ': ' + err.message);
                 callback({views: '', viewer: {}});
@@ -273,7 +269,7 @@ function createHub(io, {storage, logger}) {
     // subscribed Socket.IO clients (editor preview AND feezal-bridge viewers).
     bridge.setRelayCallback(broadcast);
 
-    return {broadcast, getTopicCompletions: bridge.getTopicCompletions};
+    return {broadcast, getTopicCompletions: bridge.getTopicCompletions, siteConnection};
 }
 
 module.exports = createHub;
