@@ -25,6 +25,7 @@
 //   that ends below the ceiling, one marked not to cut — and a third storey none of them reaches.
 // - cutOutHome(): openings that are not their whole box — an arched window, a slanted one as drawn, mirrored and
 //   turned, one not quite in line with its wall, and a door saved open, whose box is wider than its hole.
+// - roundHome(): round walls — a quarter to each side, a half and three quarters of a circle.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -513,4 +514,28 @@ export function cutOutHomeXml() {
 /** The cut-outs' house as .sh3d bytes. */
 export function cutOutHome() {
     return zip({'Home.xml': cutOutHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/pane-door.obj': paneDoorObj()});
+}
+
+/**
+ * One round wall per storey, 20 cm thick, from (0, 400) to (400, 400) cm. `centre` and `middle` (the arc's point half
+ * way) are worked out by hand: a positive extent bulges to smaller y, seen from the start to larger x.
+ */
+export const ROUND = [
+    {id: 'quarter', extent: Math.PI / 2, centre: [200, 600], middle: [200, 600 - 200 * Math.SQRT2]},
+    {id: 'quarter-back', extent: -Math.PI / 2, centre: [200, 200], middle: [200, 200 + 200 * Math.SQRT2]},
+    {id: 'half', extent: Math.PI, centre: [200, 400], middle: [200, 200]},
+    {id: 'three-quarters', extent: 1.5 * Math.PI, centre: [200, 200], middle: [200, 200 - 200 * Math.SQRT2]},
+];
+export function roundHomeXml() {
+    const levels = ROUND.map((r, i) => `<level id='${r.id}' name='${r.id}' elevation='${i * 262}' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  <wall id='wall-${r.id}' level='${r.id}' xStart='0' yStart='400' xEnd='400' yEnd='400' height='250' thickness='20' arcExtent='${r.extent}'/>`).join('\n  ');
+    return `<?xml version='1.0'?>
+<home version='7200' name='round.sh3d' wallHeight='250.0'>
+  ${levels}
+</home>`;
+}
+
+/** The round walls' house as .sh3d bytes. */
+export function roundHome() {
+    return zip({'Home.xml': roundHomeXml()});
 }

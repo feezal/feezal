@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {Vector3} from 'three';
 import {importSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
-import {tiltedHome, TILT, shelfHome, gableHome, GABLE, stairHome, cutOutHome} from './fixtures/house-3d/homes.js';
+import {tiltedHome, TILT, shelfHome, gableHome, GABLE, stairHome, cutOutHome, roundHome, ROUND} from './fixtures/house-3d/homes.js';
 
 async function importHome(bytes) {
     const {glb, report} = await importSh3d(bytes);
@@ -288,5 +288,23 @@ describe('openings that are not their whole box', () => {
         expect(range(frame, 2).map(v => +v.toFixed(2))).toEqual([3.95, 4.05]);
         const leaf = meshOf(nodeOf(scene, 'ground', 'leaf')).vertices;
         expect(range(leaf, 0).map(v => +v.toFixed(2))).toEqual([9.64, 10.36]);
+    });
+});
+
+describe('round walls', () => {
+    let scene;
+    beforeAll(async () => {
+        ({scene} = await importHome(roundHome()));
+    });
+
+    it.each(ROUND)('$id: the wall follows its circle and bulges to the right side', ({id, centre, middle}) => {
+        const [cx, cz] = centre.map(v => v / 100), [mx, mz] = middle.map(v => v / 100);
+        const {vertices} = meshOf(nodeOf(scene, id, 'walls'));
+        const radius = Math.hypot(2, 4 - cz);
+        const distances = vertices.map(([x, , z]) => Math.hypot(x - cx, z - cz));
+        // straight segments: their mitred corners stand a little farther out than the wall's faces
+        expect(Math.min(...distances)).toBeGreaterThan(radius - 0.12);
+        expect(Math.max(...distances)).toBeLessThan(radius + 0.12);
+        expect(vertices.some(([x, , z]) => Math.hypot(x - mx, z - mz) < 0.35)).toBe(true);
     });
 });

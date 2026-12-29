@@ -39,17 +39,11 @@ function segmentWalls(walls, problems) {
             const n = [-c[1] / len, c[0] / len];
             const C = add(M, mul(n, len / 2 / Math.tan(a / 2)));
             const a0 = Math.atan2(S[1] - C[1], S[0] - C[0]);
-            const a1 = Math.atan2(E[1] - C[1], E[0] - C[0]);
             const r = Math.hypot(S[0] - C[0], S[1] - C[1]);
             const steps = Math.max(3, Math.ceil(Math.abs(a) / (Math.PI / 16)));
-            let sweep = a1 - a0;
-            while (sweep > Math.PI * 2) sweep -= Math.PI * 2;
-            while (sweep < -Math.PI * 2) sweep += Math.PI * 2;
-            if (Math.sign(sweep) !== Math.sign(-a) && Math.abs(sweep) > 1e-6) sweep += sweep > 0 ? -Math.PI * 2 : Math.PI * 2;
-            if (Math.abs(Math.abs(sweep) - Math.abs(a)) > 0.05) sweep = -a;
             pts = [];
             for (let i = 0; i <= steps; i++) {
-                const t = a0 + (sweep * i) / steps;
+                const t = a0 + (a * i) / steps; // the extent turns from +x to +y on the plan
                 pts.push(i === 0 ? S : i === steps ? E : [C[0] + r * Math.cos(t), C[1] + r * Math.sin(t)]);
             }
             problems.add('Arc walls are approximated by straight segments.');
