@@ -114,3 +114,92 @@ describe('a shutter that hangs where the file says', () => {
         expect(end.z).toBeCloseTo(3, 1);
     });
 });
+
+const leafOf = (view, id) => view.stateLayer.doorNodes.get(id).children[0];
+const place = o => {
+    const b = boxOf(o);
+    return [...b.min.toArray(), ...b.max.toArray()].map(v => Math.round(v * 100) / 100 + 0);
+};
+/** Let everything that moves arrive. */
+const arrive = view => view.stateLayer.step(performance.now() + 10000);
+
+describe('leaves that move the way the file says', () => {
+    it('a contact slides a terrace door beside its fixed half and turns a hinged door as before', () => {
+        const view = show();
+        expect(place(leafOf(view, 'terrace'))).toEqual([3, 0, 5.03, 4.5, 2.2, 5.07]);
+        apply(view, device('contact', ['terrace', 'door'], {contact: 'open'}));
+        expect(place(leafOf(view, 'terrace'))).toEqual([1.6, 0, 5.03, 3.1, 2.2, 5.07]);
+        expect(place(leafOf(view, 'door'))).toEqual([3.98, 0, 0, 4.02, 2, 1]);
+        apply(view, device('contact', ['terrace', 'door'], {contact: 'closed'}));
+        arrive(view);
+        expect(place(leafOf(view, 'terrace'))).toEqual([3, 0, 5.03, 4.5, 2.2, 5.07]);
+        expect(place(leafOf(view, 'door'))).toEqual([4, 0, -0.02, 5, 2, 0.02]);
+    });
+
+    it('a hinged leaf tilts as before, a sliding one stays, one on a horizontal axis stands ajar', () => {
+        const view = show();
+        apply(view, device('contact', ['terrace', 'garage'], {contact: 'tilted'}));
+        expect(place(leafOf(view, 'terrace'))).toEqual([3, 0, 5.03, 4.5, 2.2, 5.07]);
+        const b = boxOf(leafOf(view, 'garage'));
+        expect(b.max.x).toBeGreaterThan(0.4);
+        expect(b.max.x).toBeLessThan(0.6);
+    });
+
+    it('a garage door follows its position up under the ceiling, without a pane', () => {
+        const view = show();
+        apply(view, device('garage', 'garage', {position: 100}));
+        expect(pane(view, 'garage')).toBeNull();
+        const b = boxOf(leafOf(view, 'garage'));
+        expect(b.min.y).toBeGreaterThan(2);
+        expect(b.max.x).toBeGreaterThan(2); // into the garage, not into the street
+        apply(view, device('garage', 'garage', {position: 50}));
+        arrive(view);
+        expect(leafOf(view, 'garage').userData.motionState).toBeCloseTo(0.5, 5);
+        // a contact on the same door does not pull it elsewhere
+        apply(view, device('contact', 'garage', {contact: 'open'}), device('garage', 'garage', {position: 50}));
+        arrive(view);
+        expect(leafOf(view, 'garage').userData.motionState).toBeCloseTo(0.5, 5);
+    });
+
+    it('moves there in steps, the first state at once', () => {
+        const view = show();
+        const l = leafOf(view, 'terrace');
+        apply(view, device('contact', 'terrace', {contact: 'closed'}));
+        apply(view, device('contact', 'terrace', {contact: 'open'}));
+        expect(view.stateLayer.animating).toBe(true);
+        view.stateLayer.step(l.userData.leafAnim.t0 + 225);
+        expect(l.position.x).toBeCloseTo(3 - 0.7, 5);
+        arrive(view);
+        expect(l.position.x).toBeCloseTo(1.6, 5);
+        expect(view.stateLayer.animating).toBe(false);
+    });
+
+    it('stands as drawn without a device, and again when its device is taken off', () => {
+        const view = show((p, n) => {
+            n.door.userData.open = 0.5;
+            n.terrace.userData.open = 0.25;
+        });
+        const drawn = () => [leafOf(view, 'terrace').position.x, leafOf(view, 'door').rotation.y];
+        const at = [expect.closeTo(3 - 0.35, 5), expect.closeTo(-Math.PI / 4, 5)];
+        expect(drawn()).toEqual(at);
+        apply(view, device('contact', ['terrace', 'door'], {contact: 'closed'}));
+        expect(drawn()).toEqual([expect.closeTo(3, 5), expect.closeTo(0, 5)]);
+        apply(view);
+        arrive(view);
+        expect(drawn()).toEqual(at);
+        // a contact that has said nothing yet moves nothing
+        apply(view, device('contact', ['terrace', 'door'], {contact: null}));
+        arrive(view);
+        expect(drawn()).toEqual(at);
+    });
+
+    it('a leaf without a motion behaves as it always did', () => {
+        const view = show((p, n) => {
+            for (const l of [n.door, n.terrace, n.garage]) delete l.userData.motion;
+        });
+        apply(view, device('contact', ['terrace', 'door'], {contact: 'open'}), device('garage', 'garage', {position: 0}));
+        expect(place(leafOf(view, 'terrace'))).toEqual([3, 0, 5.03, 4.5, 2.2, 5.07]);
+        expect(place(leafOf(view, 'door'))).toEqual([3.98, 0, 0, 4.02, 2, 1]);
+        expect(pane(view, 'garage').geometry.type).toBe('BoxGeometry');
+    });
+});

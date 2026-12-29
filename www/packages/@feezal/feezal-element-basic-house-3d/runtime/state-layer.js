@@ -12,15 +12,27 @@ import {
 } from 'three';
 import {KIND} from '../format.js';
 import {hasCurtain, curtainPlane, curtainGeometry} from './shutter.js';
+import {motionOf, drawnState, setRest, turnAt, applyMotion} from './motion.js';
 import {TIERS} from './tiers.js';
 import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
 const LEAF_MS = 450; // a door or window turning to its new state
+const MOVE_MS = 900; // what a device with a position moves: a garage door
 const DIM = 0.22; // the other rooms of the storey in a room view
 
 /** Does the user ask for reduced motion? Then leaves jump instead of turning. */
 const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Where a contact's state puts a part that moves by its own motion: 0 closed … 1 open, as drawn while it is unknown. */
+function contactPose(node, state) {
+    if (state === 'open') return 1;
+    if (state === 'closed') return 0;
+    const m = motionOf(node);
+    // tilted: a sash that swings about a horizontal axis stands ajar, one that slides stays
+    if (state === 'tilted') return m.type === 'tilt' && m.turn ? Math.min(1, TILT / Math.abs(m.turn)) : 0;
+    return drawnState(node);
+}
 
 /** Raw copy of vertices [first, first + count) of an attribute (plain or interleaved), keeping its type. */
 function sliceAttribute(attr, first, count) {
@@ -161,9 +173,23 @@ export class StateLayer {
         this._defs = [];
         this._states = new Map();
         this._moving = new Set(); // leaves turning to their new state
+        this._driven = new Set(); // the nodes with a motion of their own that a device has moved
+        this._restLeaves();
         this.highlightId = null; // the room with the keyboard focus
         this.focusId = null; // the room the camera looks into
         this.opts = {layer: 'lights', range: [18, 24], colors: {}};
+    }
+
+    /** Leaves with a motion of their own are closed in the file; without a device they stand as they are drawn. */
+    _restLeaves() {
+        for (const door of this.doorNodes.values()) {
+            for (const leaf of door.children) {
+                if (leaf.userData?.kind !== KIND.leaf || !motionOf(leaf)) continue;
+                setRest(leaf);
+                leaf.userData.restQuaternion = leaf.quaternion.clone();
+                applyMotion(leaf, drawnState(leaf));
+            }
+        }
     }
 
     // ---------- pieces of their own ----------
@@ -252,6 +278,14 @@ export class StateLayer {
             blind: color(k.opening, '#8796a8').multiplyScalar(0.8),
         };
         this.C = C;
+        const wasDriven = this._driven;
+        this._driven = new Set();
+        // what a device with a position moves (a garage door) stands where that says, not where a contact on it says
+        const positioned = new Set();
+        for (const d of defs) {
+            if ((d.fn !== FN.garage && d.fn !== FN.blind) || !Number.isFinite(states.get(d.id)?.position)) continue;
+            for (const id of nodesOf(d)) if (this.index.piece(id) && this._drivenLeaves(this.index.piece(id), d.fn === FN.garage).length) positioned.add(id);
+        }
         const lowered = new Map(); // piece id → how far its device has let the shutter down (0…1)
         const view = this.view;
         // a lamp two devices drive (a relay and the bulb behind it) glows when either is on: the ones that are on last
@@ -279,18 +313,20 @@ export class StateLayer {
                     for (const piece of pieces) this._glowPiece(piece, st.on ? C.accent : null, 0.6);
                     break;
                 case FN.contact:
-                    for (const piece of pieces) this._leaves(piece, st.contact, C.accent);
+                    for (const piece of pieces) this._leaves(piece, st.contact, C.accent, positioned.has(piece.id));
                     break;
                 case FN.lock:
                     for (const piece of pieces) this._tintLeaves(piece, st.lock === 'jammed' ? C.error : st.lock === 'unlocked' ? C.warning : null);
                     break;
                 case FN.blind:
                 case FN.garage:
-                    for (const piece of pieces) this._cover(piece, st.position, lowered, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
+                    for (const piece of pieces) this._cover(piece, st.position, lowered, d.fn === FN.garage, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
                     break;
                 default:
             }
         }
+        // what no device moves any more goes back to where it is drawn
+        for (const node of wasDriven) if (!this._driven.has(node)) this._move(node, drawnState(node), LEAF_MS);
         // shutters the file knows: where their device has them, without one as drawn
         for (const piece of this.index.pieces) if (hasCurtain(piece)) this._shutter(piece, lowered.get(piece.id) ?? piece.shutter.closed ?? 0, C.blind);
         // "pick in the house" (editor): the pieces of the device being edited, in the accent colour
@@ -420,12 +456,29 @@ export class StateLayer {
         return node ? node.children.filter(c => c.userData?.kind === KIND.leaf) : [];
     }
 
-    _leaves(piece, state, accent) {
+    /** The leaves of a piece that move the way the file says when a device with a position drives it. */
+    _drivenLeaves(piece, garage) {
+        const leaves = this._leafNodes(piece).filter(motionOf);
+        // a blind on a door that slides or swings up drives the door itself; on a hinged door or a window it is a blind
+        const itself = garage || (piece.kind === 'door' && !hasCurtain(piece) && leaves.some(l => motionOf(l).type !== 'hinge'));
+        return itself ? leaves : [];
+    }
+
+    /** The leaves of a door or window as its contact says; `placed`: a device with a position moves them, only tint. */
+    _leaves(piece, state, accent, placed = false) {
         const door = this.doorNodes.get(piece.id);
         const sashes = door?.userData?.sashes || piece.sashes || [];
         const a = piece.angle || 0;
         const axis = new Vector3(Math.cos(a), 0, Math.sin(a)).normalize();
         for (const leaf of this._leafNodes(piece)) {
+            if (placed) continue;
+            const motion = motionOf(leaf);
+            // a hinged leaf turns or leans as in every house; the others, and one nothing is known of yet, by their motion
+            if (motion && !(motion.type === 'hinge' && ['open', 'closed', 'tilted'].includes(state))) {
+                this._drive(leaf, contactPose(leaf, state));
+                continue;
+            }
+            if (motion) this._driven.add(leaf);
             leaf.userData.restQuaternion ||= leaf.quaternion.clone();
             const goal = leaf.userData.restQuaternion.clone();
             const sash = sashes.find(s => s.index === leaf.userData.index);
@@ -467,6 +520,36 @@ export class StateLayer {
         this.view.requestRender();
     }
 
+    /** A device moves a node with a motion of its own to `state` (0 closed … 1 open). */
+    _drive(node, state, ms = LEAF_MS) {
+        this._driven.add(node);
+        this._move(node, state, ms);
+    }
+
+    /** Move a node to `state`: like _turn, animated except for its first state and with reduced motion. */
+    _move(node, state, ms) {
+        const ud = node.userData, m = motionOf(node);
+        if (m.type === 'hinge') {
+            this._turn(node, ud.motionRest.quaternion.clone().multiply(turnAt(m, state)));
+            ud.motionState = state;
+            return;
+        }
+        if (Math.abs((ud.leafAnim ? ud.leafAnim.state : ud.motionState) - state) < 1e-4) {
+            ud.leafSeen = true;
+            return;
+        }
+        if (!ud.leafSeen || reducedMotion()) {
+            ud.leafSeen = true;
+            ud.leafAnim = null;
+            this._moving.delete(node);
+            applyMotion(node, state);
+            return;
+        }
+        ud.leafAnim = {start: ud.motionState, state, ms, t0: performance.now()};
+        this._moving.add(node);
+        this.view.requestRender();
+    }
+
     /** Is a door or window still turning? */
     get animating() {
         return this._moving.size > 0;
@@ -476,9 +559,10 @@ export class StateLayer {
     step(now) {
         for (const leaf of this._moving) {
             const a = leaf.userData.leafAnim;
-            const t = Math.min(1, Math.max(0, (now - a.t0) / LEAF_MS));
+            const t = Math.min(1, Math.max(0, (now - a.t0) / (a.ms || LEAF_MS)));
             const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-            leaf.quaternion.slerpQuaternions(a.from, a.to, e);
+            if (a.to) leaf.quaternion.slerpQuaternions(a.from, a.to, e);
+            else applyMotion(leaf, a.start + (a.state - a.start) * e);
             if (t >= 1) {
                 leaf.userData.leafAnim = null;
                 this._moving.delete(leaf);
@@ -560,10 +644,16 @@ export class StateLayer {
         }
     }
 
-    /** A blind or a garage door at `position` (0 closed … 100 open): the shutter of the file, else a plain pane. */
-    _cover(piece, position, lowered, c) {
-        if (!hasCurtain(piece)) this._pane(piece, position, c);
-        else if (position !== null && position !== undefined) lowered.set(piece.id, 1 - Math.max(0, Math.min(100, position)) / 100);
+    /**
+     * A blind or a garage door at `position` (0 closed … 100 open): the door itself where the file says how it moves,
+     * the shutter of the file, else a plain pane.
+     */
+    _cover(piece, position, lowered, garage, c) {
+        const known = position !== null && position !== undefined;
+        const leaves = this._drivenLeaves(piece, garage);
+        if (leaves.length) for (const l of leaves) this._drive(l, known ? position / 100 : drawnState(l), MOVE_MS);
+        else if (!hasCurtain(piece)) this._pane(piece, position, c);
+        else if (known) lowered.set(piece.id, 1 - Math.max(0, Math.min(100, position)) / 100);
     }
 
     /** The curtain of a shutter, let down by `closed` (0…1) from its upper end; kept, and built again only when it moves. */

@@ -22,6 +22,12 @@
 //                               (with its glass) is closed; open = turned by `turn` radians about +Y; `side` +1/−1 =
 //                               it opens to the piece's front/back (a tilt leans that way). Without `turn`
 //                               (files before 0.4.1) the sash's swing is used.
+//                               Optional (SourHouse3D): `open` 0…1, how far it is drawn open — so it stands without a
+//                               device —, and `motion`, in the axes of the house, how it goes from closed (0) to open (1):
+//                                 {type: 'hinge', axis: [0, 1, 0], turn}   turned by turn · state about the node
+//                                 {type: 'tilt', axis, turn}               the same about a horizontal axis (a garage door)
+//                                 {type: 'slide', by: [x, y, z]}           moved by `by` · state
+//                               A `rail` leaf without `motion` stays put.
 //
 // Every mesh hangs from a child node "<name>#mesh" that carries the quantization transform.
 // A piece's `ranges` are {opaque: [firstVertex, count], glass: [firstVertex, count]} in its merged mesh.
