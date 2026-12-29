@@ -11,6 +11,8 @@ import {
     AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, ShapeUtils, DoubleSide, Quaternion, Vector3,
 } from 'three';
 import {KIND} from '../format.js';
+import {hasCurtain, curtainPlane, curtainGeometry} from './shutter.js';
+import {TIERS} from './tiers.js';
 import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
@@ -154,6 +156,7 @@ export class StateLayer {
         this.index = buildIndex(levels);
         this._cut = new Map(); // piece id → [meshes cut out]
         this._overlays = []; // {object, storey}
+        this._shutters = new Map(); // piece id → the curtain of its shutter, where the file says how it hangs
         this._spot = null;
         this._defs = [];
         this._states = new Map();
@@ -249,6 +252,7 @@ export class StateLayer {
             blind: color(k.opening, '#8796a8').multiplyScalar(0.8),
         };
         this.C = C;
+        const lowered = new Map(); // piece id → how far its device has let the shutter down (0…1)
         const view = this.view;
         // a lamp two devices drive (a relay and the bulb behind it) glows when either is on: the ones that are on last
         const order = [...defs].sort((x, y) => Number(!!states.get(x.id)?.on) - Number(!!states.get(y.id)?.on));
@@ -282,11 +286,13 @@ export class StateLayer {
                     break;
                 case FN.blind:
                 case FN.garage:
-                    for (const piece of pieces) this._pane(piece, st.position, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
+                    for (const piece of pieces) this._cover(piece, st.position, lowered, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
                     break;
                 default:
             }
         }
+        // shutters the file knows: where their device has them, without one as drawn
+        for (const piece of this.index.pieces) if (hasCurtain(piece)) this._shutter(piece, lowered.get(piece.id) ?? piece.shutter.closed ?? 0, C.blind);
         // "pick in the house" (editor): the pieces of the device being edited, in the accent colour
         for (const id of this.opts.picked || []) {
             const piece = this.index.piece(id);
@@ -312,12 +318,13 @@ export class StateLayer {
         if (this.highlightId) this._highlight();
         if (this.focusId) this._dim();
         view._applyStoreys(1, null, view.state);
+        for (const {mesh} of this._shutters.values()) mesh.customDepthMaterial = view._cutDepth; // cut in a room view like the walls
         view.requestRender();
     }
 
     /** Apply again with the last states (after the view rebuilt its materials). */
     refresh() {
-        if (this._defs.length) this.apply(this._defs, this._states);
+        if (this._defs.length || this.index.pieces.some(hasCurtain)) this.apply(this._defs, this._states);
     }
 
     _storeyOf(levelId) {
@@ -553,6 +560,47 @@ export class StateLayer {
         }
     }
 
+    /** A blind or a garage door at `position` (0 closed … 100 open): the shutter of the file, else a plain pane. */
+    _cover(piece, position, lowered, c) {
+        if (!hasCurtain(piece)) this._pane(piece, position, c);
+        else if (position !== null && position !== undefined) lowered.set(piece.id, 1 - Math.max(0, Math.min(100, position)) / 100);
+    }
+
+    /** The curtain of a shutter, let down by `closed` (0…1) from its upper end; kept, and built again only when it moves. */
+    _shutter(piece, closed, plain) {
+        const node = this.levelNodes.get(piece.level);
+        const old = this._shutters.get(piece.id);
+        const fine = !!(TIERS[this.view.opts.quality] || TIERS.low).standard;
+        const key = `${Math.round(closed * 1000)}:${fine}`;
+        if (old?.key !== key) {
+            old?.mesh.removeFromParent();
+            old?.mesh.geometry.dispose();
+            this._shutters.delete(piece.id);
+            const plane = curtainPlane(piece);
+            const length = plane.length * Math.max(0, Math.min(1, closed));
+            if (length < 0.01 || !node) return;
+            const mesh = new Mesh(curtainGeometry(piece.shutter.kind, {width: plane.width, length, out: plane.out, fine}));
+            mesh.position.copy(plane.top);
+            mesh.quaternion.copy(plane.quaternion);
+            mesh.name = `pane:${piece.id}`;
+            mesh.userData = {pieceId: piece.id, overlay: true};
+            node.add(mesh);
+            this._shutters.set(piece.id, {key, mesh});
+        }
+        const mesh = this._shutters.get(piece.id)?.mesh;
+        if (!mesh) return;
+        // its own colour, except in the clay look, which has the theme's
+        const c = this.view._look() === 'clay' ? plain : color(piece.shutter.color, plain);
+        mesh.material = this.view._ownMaterial(this._storeyOf(piece.level), `blind:curtain:${c.getHexString()}`, () => {
+            const mat = this.view._roleMaterial(null, 'opening').clone();
+            mat.color.copy(c);
+            mat.vertexColors = true;
+            return mat;
+        });
+        // a closed shutter keeps the sun out
+        mesh.castShadow = mesh.receiveShadow = this.view.shadowsOn;
+    }
+
     _pane(piece, position, c) {
         if (position === null || position === undefined) return;
         const closed = 1 - Math.max(0, Math.min(100, position)) / 100;
@@ -589,7 +637,7 @@ export class StateLayer {
 
     /** Overlay objects, for tests and picking. */
     get overlays() {
-        return this._overlays.map(o => o.object);
+        return [...this._overlays.map(o => o.object), ...[...this._shutters.values()].map(s => s.mesh)];
     }
 
     _clearOverlays() {
@@ -603,6 +651,11 @@ export class StateLayer {
 
     dispose() {
         this._clearOverlays();
+        for (const {mesh} of this._shutters.values()) {
+            mesh.removeFromParent();
+            mesh.geometry.dispose();
+        }
+        this._shutters.clear();
         this._spot?.dispose();
         this._spot = null;
     }

@@ -1247,7 +1247,7 @@ export class HouseView {
                 if (u?.fzRoofOn.value && h.point.y > u.fzRoofY.value) return false;
             }
             if (this._cutH === null) return true;
-            return !(rec && CUT_ROLES.has(rec.role) && this._isCut(h.point));
+            return !((rec ? CUT_ROLES.has(rec.role) : h.object.name.startsWith('pane:')) && this._isCut(h.point));
         });
         if (!hit) return {storey: null, piece: null, room: null};
         const m = this.info.meshes.find(x => x.mesh === hit.object);

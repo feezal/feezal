@@ -11,6 +11,11 @@
 //       furniture / outdoor   {kind:'furniture'|'outdoor', pieces:[…]}  merged; each piece with its vertex ranges
 //                             a piece that is a roof carries `roof: true` (files before 0.5.9: told by its name)
 //       openings              {kind:'openings', pieces:[…]}  the frames of doors and windows, merged
+//                             a door or window may carry its shutter (optional, SourHouse3D): `shutter: {kind: 'roller' |
+//                             'venetian' | 'awning', color, closed (0…1, as drawn), position (centre, bottom) and size
+//                             [width, height, depth] of the closed curtain's box, in the opening's frame, motion:
+//                             {type: 'roll', by}}` — `by` points from the lowered end to where it is wound up. The curtain has
+//                             no mesh; the view draws it, let down from the top as far as its device says (else `closed`)
 //       lights                {kind:'lights', pieces:[…]}    lamps, merged; ranges let a lamp be tinted alone
 //       door:<name> / window:<name>   {kind, id, sashes, mirrored, …}  no mesh of their own (the frame is in `openings`)
 //         leaf:hinge_N / leaf:rail_N  {kind:'leaf', type, index, turn, side}  translation = the hinge; the mesh
