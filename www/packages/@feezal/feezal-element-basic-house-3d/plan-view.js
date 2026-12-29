@@ -67,6 +67,9 @@ export function stateText(fn, st) {
     }
 }
 
+/** A room's outline without its holes, as an SVG path (fill-rule evenodd). */
+const outline = r => [r.polygon, ...r.holes].map(ring => `M${ring.map(([x, z]) => `${x * CM},${z * CM}`).join('L')}Z`).join('');
+
 const pts = poly => poly.map(([x, z]) => `${x * CM},${z * CM}`).join(' ');
 
 /** A piece's footprint as a rotated rectangle: the transform and the size, in plan units. */
@@ -95,7 +98,8 @@ export function storeyPlan(o) {
     const scale = o.size ? Math.min(o.size[0] / vb[2], o.size[1] / vb[3]) : 0;
     const font = scale > 0 ? Math.min(12 / scale, (span * CM) / 8) : Math.max(18, Math.min(45, (span * CM) / 22));
     const levels = plan.levels.filter(l => l.storey === storey);
-    const rooms = levels.flatMap(l => l.rooms);
+    // the garden lies under the house: outdoor areas first, the larger ones below
+    const rooms = levels.flatMap(l => l.rooms).sort((x, y) => Number(!!y.outdoor) - Number(!!x.outdoor) || (x.outdoor ? (y.area || 0) - (x.area || 0) : 0));
     const pieces = levels.flatMap(l => l.pieces).filter(p => p.group !== 'outdoor');
     const tints = roomTints(defs, states, plan.index, {layer: o.layer, range: o.range});
     const byNode = new Map();
@@ -115,6 +119,8 @@ export function storeyPlan(o) {
         const what = !t ? '' : t.kind === 'light' ? ', lights on' : t.kind === 'presence' ? ', somebody there' : '';
         return `${r.name || 'Room'}${what}`;
     };
+    const shape = (r, cls, style) => (r.holes?.length ? svg`<path class="${cls}" d="${outline(r)}" fill-rule="evenodd" style="${style}"></path>`
+        : svg`<polygon class="${cls}" points="${pts(r.polygon)}" style="${style}"></polygon>`);
     const pieceState = p => {
         const ds = byNode.get(p.id) || [];
         const out = {};
@@ -141,8 +147,8 @@ export function storeyPlan(o) {
             const f = t ? tintFill(t, o.colors) : null;
             const floor = floorOf(r);
             return svg`<g class="room" data-room="${r.id}" tabindex="${tab}" role="${interactive ? 'button' : nothing}" aria-label="${roomLabel(r)}">
-                <polygon class="base" points="${pts(r.polygon)}" style="${floor ? `fill: ${floor.fill}` : nothing}"></polygon>
-                ${f ? svg`<polygon class="tint" points="${pts(r.polygon)}" style="fill: ${f.fill}; fill-opacity: ${f.opacity}"></polygon>` : nothing}
+                ${shape(r, 'base', floor ? `fill: ${floor.fill}` : nothing)}
+                ${f ? shape(r, 'tint', `fill: ${f.fill}; fill-opacity: ${f.opacity}`) : nothing}
                 ${o.labels !== false && r.centre && fits(r, font) ? svg`<text class="name" x="${r.centre[0] * CM}" y="${r.centre[2] * CM}" style="font-size: ${font}px${floor ? `; fill: ${floor.ink}` : ''}">${r.name || ''}</text>` : nothing}
             </g>`;
         })}

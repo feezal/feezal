@@ -17,6 +17,7 @@ import {solarPosition, sunDirection, daylight, compassPlace} from './sun.js';
 import {fetchModel, webgl2Available} from './plan.js';
 import {NaturalLook, NATURAL} from './natural.js';
 import {parseFloors} from './floors.js';
+import {levelRooms, floorTriangles, roomSurfaces} from './surfaces.js';
 import {isRoof, roofShape, findRidges, ridgeCap} from './roofs.js';
 
 export {TIERS, tierShadows, webgl2Available};
@@ -459,6 +460,7 @@ export class HouseView {
         this._splitRoofs();
         this._fitScene();
         this.stateLayer = this.info.mode === 'house' ? new StateLayer(this) : null;
+        this._findSurfaces();
         this._resetMaterials();
         this._applyMaterials();
         this._applyVisibility();
@@ -675,6 +677,28 @@ export class HouseView {
             info.meshes.push({mesh, level, role: 'roof', kind: c.of.kind, storey: c.of.storey, roof: true, ridge: true});
         }
         this.ridges = caps.size ? [...caps.keys()] : [];
+    }
+
+    // ---------- the floors as the file cut them ----------
+
+    /**
+     * Where a room's floor is smaller than its polygon (a stair well), and the bits of floor between the rooms (in the
+     * doorways): read once from the file's floor meshes, for the natural floors (`info.surfaces`) and the state layer
+     * (`surface` of a room in its index).
+     */
+    _findSurfaces() {
+        this.info.surfaces = new Map();
+        for (const node of this.info.storeys.flatMap(s => s.nodes)) {
+            const rooms = levelRooms(node).filter(r => !r.drawn).map(r => r.room);
+            const colourOf = r => new Color(r.floor?.color || r.floorColor || '#ffffff').toArray();
+            for (const [id, s] of roomSurfaces(rooms, floorTriangles(node), colourOf)) this.info.surfaces.set(id, s);
+        }
+        for (const room of this.stateLayer?.index.rooms || []) {
+            const cut = this.info.surfaces.get(room.id)?.cut;
+            if (!cut) continue;
+            const points = Array.from({length: cut.length / 3}, (_, i) => [cut[i * 3], cut[i * 3 + 2]]);
+            room.surface = {points, tris: Array.from({length: points.length / 3}, (_, i) => [i * 3, i * 3 + 1, i * 3 + 2])};
+        }
     }
 
     // ---------- the look ----------

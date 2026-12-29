@@ -6,13 +6,16 @@
 import {describe, it, expect} from 'vitest';
 import {importAndStore, readHouseGlb} from '../packages/@feezal/feezal-element-basic-house-3d/import/client.js';
 import {readPlan} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/plan.js';
-import {parseBindings} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
+import {parseBindings, buildIndex, pointInPolygon} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
 import {autoLook, isHouse} from '../packages/@feezal/feezal-element-basic-house-3d/format.js';
+import {levelFloors} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/natural.js';
+import {roomTriangles, roomSurfaces, floorTriangles, levelRooms, edgeDistance} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/surfaces.js';
+import {StateLayer} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/state-layer.js';
 import {HouseView} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/house-view.js';
 import {storeyPlan} from '../packages/@feezal/feezal-element-basic-house-3d/plan-view.js';
 import {render} from 'lit';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
-import {sourHouse} from './fixtures/house-3d/sourhouse.js';
+import {sourHouse, WELL} from './fixtures/house-3d/sourhouse.js';
 import {makeGlb, houseNode, levelNode, roomNode, piecesNode, structureNode, Shape} from './fixtures/house-3d/glb.js';
 
 const box = (min, max, colour) => s => s.box(min, max, colour);
@@ -30,6 +33,8 @@ async function viewOf(glb, opts = {}) {
     Object.assign(view, {opts: {quality: 'medium', look: 'auto', colors: {}, furniture: true, outdoor: true, ...opts}, scene: {}, root: scene, _materials: new Map(), _own: new Map()});
     view.info = view._classify(scene);
     view._splitRoofs();
+    view.stateLayer = new StateLayer(view);
+    view._findSurfaces();
     return view;
 }
 
@@ -141,5 +146,103 @@ describe('the colours of walls and ceilings', () => {
             expect(m.vertexColors).toBe(false);
             expect(Object.keys(view._materialSet(0)).some(k => k.endsWith(':own'))).toBe(false);
         }
+    });
+});
+
+/** The area in the plan of a geometry's triangles, and whether one of them covers a point. */
+function planOf(geometry) {
+    const p = geometry.attributes.position, ix = geometry.index;
+    const tris = Array.from({length: ix.count / 3}, (_, i) => [0, 1, 2].map(k => [p.getX(ix.getX(i * 3 + k)), p.getZ(ix.getX(i * 3 + k))]));
+    const area = tris.reduce((s, [a, b, c]) => s + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2, 0);
+    return {area, covers: (x, z) => tris.some(t => pointInPolygon([x, z], t))};
+}
+
+describe('rooms with holes', () => {
+    const square = (a, b) => [[a, a], [b, a], [b, b], [a, b]];
+    const outer = {id: 'outer', name: 'Outer', polygon: square(0, 6), holes: [square(2, 4)], area: 32};
+    const inner = {id: 'inner', name: 'Inner', polygon: square(2, 4), area: 4};
+
+    it('a point in a hole is not in the room', () => {
+        expect(pointInPolygon([1, 1], outer.polygon, outer.holes)).toBe(true);
+        expect(pointInPolygon([3, 3], outer.polygon, outer.holes)).toBe(false);
+        expect(pointInPolygon([3, 3], outer.polygon)).toBe(true);
+        const index = buildIndex([{id: 'l', storey: 0, rooms: [outer, inner], pieces: []}]);
+        expect(index.room('outer').holes).toEqual(outer.holes);
+        expect('holes' in index.room('inner')).toBe(false);
+        const layer = Object.assign(Object.create(StateLayer.prototype), {index});
+        expect(layer.roomAt('l', [3, 0, 3])).toBe('inner'); // although the outer room comes first
+        expect(layer.roomAt('l', [1, 0, 1])).toBe('outer');
+    });
+
+    it('leave their hole open in the natural floor, and the room in it lies no higher', () => {
+        const [{geometry}] = levelFloors([outer, inner], {patterns: false});
+        const plan = planOf(geometry);
+        expect(plan.area).toBeCloseTo(36, 5);
+        expect(new Set(Array.from({length: geometry.attributes.position.count}, (_, i) => geometry.attributes.position.getY(i)))).toEqual(new Set([0]));
+        expect(planOf(levelFloors([outer], {patterns: false})[0].geometry).covers(3, 3)).toBe(false);
+        const {points, tris} = roomTriangles({...outer, polygon: [...outer.polygon, outer.polygon[0]]});
+        expect(points).toHaveLength(8); // a ring closed by hand is read as well
+        expect(Math.max(...tris.flat())).toBeLessThan(8);
+    });
+
+    it('bound a lamp\'s glow like walls do', () => {
+        expect(edgeDistance(outer, 1.5, 3)).toBeCloseTo(0.5, 6);
+        expect(edgeDistance({polygon: outer.polygon}, 1.5, 3)).toBeCloseTo(1.5, 6);
+    });
+
+    it('are drawn as such on the floor plan', () => {
+        const div = document.createElement('div');
+        render(storeyPlan({plan: readPlan(sourHouse()), storey: 0, look: 'clay', colors: {}}), div);
+        const path = div.querySelector('[data-room="store"] path.base');
+        expect(path.getAttribute('fill-rule')).toBe('evenodd');
+        expect(path.getAttribute('d').match(/M/g)).toHaveLength(2);
+        // the garden is drawn first, under the rooms
+        render(storeyPlan({plan: readPlan(sourHouse()), storey: 1, look: 'clay', colors: {}}), div);
+        expect([...div.querySelectorAll('.room')].map(g => g.dataset.room)).toEqual(['lawn', 'hall']);
+    });
+});
+
+describe('the stair well', () => {
+    const middle = [(WELL[0] + WELL[2]) / 2, (WELL[1] + WELL[3]) / 2];
+
+    it('stays open in the natural floor and in the room\'s tint', async () => {
+        const view = await viewOf(sourHouse());
+        const {cut} = view.info.surfaces.get('loft');
+        expect(cut.length).toBe(8 * 9);
+        expect(view.info.surfaces.get('hall').cut).toBeNull();
+        const node = view.info.storeys[2].nodes[0];
+        const [{geometry}] = levelFloors(levelRooms(node).map(r => r.room), {patterns: false, surfaces: view.info.surfaces});
+        const plan = planOf(geometry);
+        expect(plan.area).toBeCloseTo(7.4 * 5.4 - 4, 3);
+        expect(plan.covers(...middle)).toBe(false);
+        expect(plan.covers(1, 1)).toBe(true);
+        const {points, tris} = view.stateLayer.index.room('loft').surface;
+        expect(tris.some(t => pointInPolygon(middle, t.map(i => points[i])))).toBe(false);
+        expect(view.stateLayer.index.room('hall').surface).toBeUndefined();
+    });
+
+    it('needs no surface where the floors are the rooms, as in an imported plan', () => {
+        const node = {children: [{userData: {kind: 'room', id: 'a', polygon: [[0, 0], [4, 0], [4, 3], [0, 3]]}}]};
+        const position = [0, 0, 0, 0, 0, 3, 4, 0, 3, 0, 0, 0, 4, 0, 3, 4, 0, 0];
+        expect(roomSurfaces(levelRooms(node).map(r => r.room), {position, color: null}).get('a')).toEqual({cut: null, sill: null});
+        expect(roomSurfaces(levelRooms(node).map(r => r.room), {position: [], color: null}).get('a')).toEqual({cut: null, sill: null});
+    });
+
+    it('gives the floor in a doorway to the room beside it, one of its colour first', async () => {
+        const rooms = [roomNode('a', [0, 0], [3, 3], {floor: {color: '#ff0000'}}), roomNode('b', [3.2, 0], [6, 3], {floor: {color: '#0000ff'}})];
+        const floors = new Shape().plate([0, 0], [3, 3], 0, [1, 0, 0]).plate([3.2, 0], [6, 3], 0, [0, 0, 1]).plate([3, 1], [3.1, 2], 0, [0, 0, 1]).plate([3.1, 1], [3.2, 2], 0, [0, 0, 1]);
+        const view = await viewOf(makeGlb(houseNode([levelNode('g', 0, [...rooms, structureNode('floors', floors)])])));
+        const level = view.info.storeys[0].nodes[0];
+        expect(floorTriangles(level).position).toHaveLength(8 * 9);
+        expect(view.info.surfaces.get('a')).toEqual({cut: null, sill: null});
+        expect(view.info.surfaces.get('b').sill).toHaveLength(4 * 9);
+    });
+});
+
+describe('a garden that is a room', () => {
+    it('is drawn by its own piece: no floor of the look is laid over it', async () => {
+        const view = await viewOf(sourHouse());
+        const rooms = levelRooms(view.info.storeys[1].nodes[0]);
+        expect(rooms.map(r => [r.room.id, r.drawn])).toEqual([['hall', false], ['lawn', true]]);
     });
 });

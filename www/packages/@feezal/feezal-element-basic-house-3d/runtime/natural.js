@@ -8,11 +8,12 @@
 // mipmaps, so a floor seen from far away is its plain colour and does not shimmer. On the low tier there is no
 // pattern at all: one mesh per level, coloured per room — as many draw calls as the plain floor it replaces.
 import {
-    BufferGeometry, BufferAttribute, Mesh, CanvasTexture, Color, ShapeUtils, Vector2, RepeatWrapping, SRGBColorSpace,
+    BufferGeometry, BufferAttribute, Mesh, CanvasTexture, Color, RepeatWrapping, SRGBColorSpace,
     MeshLambertMaterial, MeshBasicMaterial, DoubleSide,
 } from 'three';
 import {KIND} from '../format.js';
 import {FLOOR_KINDS, roomFloor} from './floors.js';
+import {levelRooms, roomTriangles} from './surfaces.js';
 import {pointInPolygon} from '../bindings.js';
 
 /** The colours and the light of the look that are not floors (colours in sRGB). */
@@ -183,13 +184,12 @@ function patternTexture(kind, anisotropy) {
     return t;
 }
 
-/** A point inside a polygon: its vertex mean where that is inside, else the middle of its first triangle. */
-function insidePoint(poly) {
+/** A point inside a room: its vertex mean where that is inside, else the middle of its first triangle. */
+function insidePoint({polygon: poly, holes}, {points, tris: [t]}) {
     let x = 0, z = 0;
     for (const p of poly) [x, z] = [x + p[0] / poly.length, z + p[1] / poly.length];
-    if (pointInPolygon([x, z], poly)) return [x, z];
-    const t = ShapeUtils.triangulateShape(poly.map(p => new Vector2(p[0], p[1])), [])[0];
-    return t ? [(poly[t[0]][0] + poly[t[1]][0] + poly[t[2]][0]) / 3, (poly[t[0]][1] + poly[t[1]][1] + poly[t[2]][1]) / 3] : [x, z];
+    if (!t || pointInPolygon([x, z], poly, holes)) return [x, z];
+    return [0, 1].map(k => (points[t[0]][k] + points[t[1]][k] + points[t[2]][k]) / 3);
 }
 
 /**
@@ -198,9 +198,10 @@ function insidePoint(poly) {
  * pattern's size.
  *
  * @param {object[]} rooms  the rooms' extras
- * @param {object} [o]  {patterns, floors (parseFloors' result), storeyId}
+ * @param {object} [o]  {patterns, floors (parseFloors' result), storeyId, surfaces (roomSurfaces' result: floors that
+ *     are cut, and the bits of floor in the doorways)}
  */
-export function levelFloors(rooms, {patterns = true, floors = null, storeyId = null} = {}) {
+export function levelFloors(rooms, {patterns = true, floors = null, storeyId = null, surfaces = null} = {}) {
     const list = rooms.filter(r => Array.isArray(r.polygon) && r.polygon.length >= 3 && r.floorVisible !== false);
     const groups = new Map();
     // planks run along the longer side of the level's rooms — one direction through all of them, as laid
@@ -211,27 +212,35 @@ export function levelFloors(rooms, {patterns = true, floors = null, storeyId = n
         const key = patterns ? floor.kind : 'plain';
         if (!groups.has(key)) groups.set(key, {position: [], color: [], uv: [], index: []});
         const out = groups.get(key);
-        const poly = room.polygon;
-        const pin = insidePoint(poly);
+        const whole = roomTriangles(room);
+        const pin = insidePoint(room, whole);
         // floors drawn on top of each other (a terrace inside the garden): the smaller one lies on top
-        const under = list.filter(o => o !== room && (o.area ?? 0) >= (room.area ?? 0) && (o.floorElevation ?? 0) === (room.floorElevation ?? 0) && pointInPolygon(pin, o.polygon)).length;
+        const under = list.filter(o => o !== room && (o.area ?? 0) >= (room.area ?? 0) && (o.floorElevation ?? 0) === (room.floorElevation ?? 0) && pointInPolygon(pin, o.polygon, o.holes)).length;
         const y = (room.floorElevation ?? 0) + under * LIFT;
         const c = new Color(floor.color);
         const [su, sv] = FLOOR_KINDS[floor.kind].size;
         const turn = su !== sv && lengthwise;
-        const first = out.position.length / 3;
-        for (const [x, z] of poly) {
+        const add = (x, z) => {
             out.position.push(x, y, z);
             out.color.push(c.r, c.g, c.b);
             if (turn) out.uv.push(z / su, x / sv);
             else out.uv.push(x / su, z / sv);
+            return out.position.length / 3 - 1;
+        };
+        const {cut, sill} = surfaces?.get(room.id) || {};
+        if (!cut) {
+            const {points: poly, tris} = whole;
+            const first = out.position.length / 3;
+            for (const [x, z] of poly) add(x, z);
+            // wound so that the face looks up (the normal says so, and the light believes the winding)
+            for (const [i, j, k] of tris) {
+                const up = (poly[j][1] - poly[i][1]) * (poly[k][0] - poly[i][0]) - (poly[j][0] - poly[i][0]) * (poly[k][1] - poly[i][1]) > 0;
+                if (up) out.index.push(first + i, first + j, first + k);
+                else out.index.push(first + i, first + k, first + j);
+            }
         }
-        // wound so that the face looks up (the normal says so, and the light believes the winding)
-        for (const [i, j, k] of ShapeUtils.triangulateShape(poly.map(p => new Vector2(p[0], p[1])), [])) {
-            const up = (poly[j][1] - poly[i][1]) * (poly[k][0] - poly[i][0]) - (poly[j][0] - poly[i][0]) * (poly[k][1] - poly[i][1]) > 0;
-            if (up) out.index.push(first + i, first + j, first + k);
-            else out.index.push(first + i, first + k, first + j);
-        }
+        // the file's own triangles look up already
+        for (const list of [cut, sill]) for (let i = 0; list && i < list.length; i += 3) out.index.push(add(list[i], list[i + 2]));
     }
     return [...groups].map(([kind, a]) => {
         const g = new BufferGeometry();
@@ -327,8 +336,9 @@ export class NaturalLook {
             if (ud.kind !== KIND.level) return;
             const storey = info.storeys.findIndex(s => s.levels.includes(ud.id));
             if (storey < 0) return;
-            const rooms = node.children.map(c => c.userData || {}).filter(u => u.kind === KIND.room);
-            const built = levelFloors(rooms, {patterns: this.patterns, floors, storeyId: info.storeys[storey].id});
+            // a lawn or a deck is there as a piece: a floor only where one was chosen for it
+            const rooms = levelRooms(node).filter(r => !r.drawn || floors?.rooms?.[r.room.id]).map(r => r.room);
+            const built = levelFloors(rooms, {patterns: this.patterns, floors, storeyId: info.storeys[storey].id, surfaces: info.surfaces});
             if (!built.length) return;
             for (const {kind, geometry} of built) {
                 const mesh = new Mesh(geometry);

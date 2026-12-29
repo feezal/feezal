@@ -132,3 +132,47 @@ describe.runIf(hasWebgl2)('coloured walls', () => {
         expect(clay[0]).toBeLessThan(clay[2] * 1.3);
     });
 });
+
+describe.runIf(hasWebgl2)('open floors', () => {
+    const go = async (view, state) => {
+        view.setState(state, {animate: false});
+        await el.updateComplete;
+    };
+    const pickAt = (view, p) => view.pick(...view.screenPoint(p));
+
+    it('one looks down the stairs from the attic', async () => {
+        const view = await show();
+        await go(view, 'attic');
+        look(view, [6, 14, 2.6], [6, 0, 2]);
+        const well = pixelAt(view, [6, 1, 2]), floor = pixelAt(view, [2.5, 2.75, 1.5]);
+        expect(well[0]).toBeGreaterThan(well[2] * 1.6); // the stairs' timber, not the attic's light planks
+        expect(floor[2]).toBeGreaterThan(well[2] * 1.3);
+        expect(pickAt(view, [6, 1, 2])).toMatchObject({piece: 'stairs', storey: 'ground'});
+        expect(pickAt(view, [2.5, 2.75, 1.5])).toMatchObject({room: 'loft', storey: 'attic'});
+    });
+
+    it('a tap into a hole does not choose the room around it', async () => {
+        const view = await show();
+        await go(view, 'cellar');
+        look(view, [4, 6, 3.2], [4, -2.75, 3]);
+        expect(pickAt(view, [4, -0.25, 3])).toMatchObject({storey: 'cellar', room: null});
+        expect(pickAt(view, [6, -2.75, 3]).room).toBe('store');
+    });
+
+    it('a pool of light and a tint leave the stair well open', async () => {
+        const view = await show();
+        const {stateLayer: layer} = view;
+        layer._pools(layer.index.piece('slope-lamp'), 'loft', view.sun.color, 1);
+        layer._roomTint('loft', view.sun.color, 0.3);
+        for (const name of ['pool', 'tint:loft']) {
+            const {geometry} = layer.overlays.find(o => o.name === name);
+            const p = geometry.attributes.position;
+            const inWell = Array.from({length: geometry.index.count / 3}, (_, i) => [0, 1, 2].map(k => geometry.index.getX(i * 3 + k)))
+                .filter(t => {
+                    const x = t.reduce((s, i) => s + p.getX(i), 0) / 3, z = t.reduce((s, i) => s + p.getZ(i), 0) / 3;
+                    return x > 5 && x < 7 && z > 1 && z < 3;
+                });
+            expect(inWell, name).toEqual([]);
+        }
+    });
+});

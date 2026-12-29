@@ -8,9 +8,10 @@
 // alone; unbound pieces stay merged.
 import {
     BufferGeometry, BufferAttribute, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, CanvasTexture, Color,
-    AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, ShapeUtils, DoubleSide, Quaternion, Vector3,
+    AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, DoubleSide, Quaternion, Vector3,
 } from 'three';
 import {KIND} from '../format.js';
+import {roomTriangles, edgeDistance} from './surfaces.js';
 import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
@@ -77,10 +78,13 @@ function spotTexture() {
  * A flat mesh of a room's polygon a little above its floor. With `spot` ({x, z, r}) it carries texture coordinates
  * that put the round spot texture at (x, z) with radius r — a pool of light cut to the room, so it never reaches
  * through a wall onto the next room's floor (lamps cast no shadows: no real lights, no shadow maps).
+ *
+ * The room's holes are left out, and where the file's floor is cut (a stair well) the mesh is that floor (`room.surface`,
+ * see HouseView._findSurfaces).
  */
 function roomGeometry(room, {lift = 0.02, spot = null} = {}) {
-    const contour = room.polygon.map(([x, z]) => new Vector2(x, z));
-    const tris = ShapeUtils.triangulateShape(contour, []);
+    const {points, tris} = room.surface || roomTriangles(room);
+    const contour = points.map(([x, z]) => new Vector2(x, z));
     const y = (room.floorElevation || 0) + lift;
     const pos = new Float32Array(contour.length * 3);
     contour.forEach((p, i) => pos.set([p.x, y, p.y], i * 3));
@@ -94,20 +98,6 @@ function roomGeometry(room, {lift = 0.02, spot = null} = {}) {
     }
     g.setIndex(tris.flat());
     return g;
-}
-
-/** The distance from a point to the nearest edge of a polygon ([[x, z]…]). */
-function edgeDistance(polygon, x, z) {
-    let best = Infinity;
-    for (let i = 0; i < polygon.length; i++) {
-        const [ax, az] = polygon[i];
-        const [bx, bz] = polygon[(i + 1) % polygon.length];
-        const dx = bx - ax, dz = bz - az;
-        const len2 = dx * dx + dz * dz || 1;
-        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
-        best = Math.min(best, Math.hypot(x - (ax + t * dx), z - (az + t * dz)));
-    }
-    return best;
 }
 
 const color = (css, fallback) => {
@@ -219,7 +209,7 @@ export class StateLayer {
         const y = point[1] - levelOffset;
         const rooms = this.index.rooms.filter(r => r.level === levelId);
         // within the storey's height: floors and furniture, not the roof above
-        const r = rooms.find(x => pointInPolygon([point[0], point[2]], x.polygon) && y >= (x.floorElevation ?? 0) - 0.3);
+        const r = rooms.find(x => pointInPolygon([point[0], point[2]], x.polygon, x.holes) && y >= (x.floorElevation ?? 0) - 0.3);
         return r ? r.id : null;
     }
 
@@ -377,8 +367,8 @@ export class StateLayer {
             if (!s.position) continue;
             const [x, y, z] = s.position;
             // the lamp's own room: the one its light source stands in (a device's room may be another)
-            const inside = room && room.polygon.length >= 3 && pointInPolygon([x, z], room.polygon) ? room : null;
-            const wall = inside ? edgeDistance(inside.polygon, x, z) : Infinity;
+            const inside = room && room.polygon.length >= 3 && pointInPolygon([x, z], room.polygon, room.holes) ? room : null;
+            const wall = inside ? edgeDistance(inside, x, z) : Infinity;
             const glow = new Sprite(new SpriteMaterial({map: this._spotTex(), color: c, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.9 * level}));
             const size = Math.min(Math.max(0.35, (s.diameter || 0.3) * 2.5), Math.max(0.1, 2 * wall * 0.9));
             glow.scale.set(size, size, 1);

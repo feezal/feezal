@@ -230,7 +230,9 @@ export function nameScore(a, b) {
 
 // ─── the house index (from the GLB's extras; built by the view, used by the inspector) ─────────────────────
 
-const pointInPolygon = ([x, z], poly) => {
+/** Is a point [x, z] inside a polygon — and in none of its holes (rings like the polygon)? */
+const pointInPolygon = ([x, z], poly, holes = null) => {
+    if (holes?.some(h => pointInPolygon([x, z], h))) return false;
     let inside = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
         const [xi, zi] = poly[i], [xj, zj] = poly[j];
@@ -252,7 +254,7 @@ export function buildIndex(levels) {
     for (const lv of levels) {
         for (const r of lv.rooms || []) {
             if (!r?.id || !Array.isArray(r.polygon)) continue;
-            rooms.push({id: r.id, name: r.name || r.id, level: lv.id, storey: lv.storey ?? null, polygon: r.polygon, centre: r.centre, floorElevation: r.floorElevation ?? 0, area: r.area ?? 0});
+            rooms.push({id: r.id, name: r.name || r.id, level: lv.id, storey: lv.storey ?? null, polygon: r.polygon, centre: r.centre, floorElevation: r.floorElevation ?? 0, area: r.area ?? 0, ...(r.holes?.length ? {holes: r.holes} : {})});
         }
     }
     for (const lv of levels) {
@@ -267,7 +269,7 @@ export function buildIndex(levels) {
                 // the piece's depth axis in the plan (y) → GL (x, z)
                 const nx = -Math.sin(a), nz = Math.cos(a);
                 const sides = [[px + nx * d, pz + nz * d], [px - nx * d, pz - nz * d]];
-                x.rooms = sides.map(pt => here.find(r => pointInPolygon(pt, r.polygon))?.id ?? null);
+                x.rooms = sides.map(pt => here.find(r => pointInPolygon(pt, r.polygon, r.holes))?.id ?? null);
                 x.room = x.room || x.rooms.find(Boolean) || null;
                 x.inside = x.rooms[0] ? 1 : x.rooms[1] ? -1 : 0; // which side of the depth axis is indoors
             }

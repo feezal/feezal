@@ -130,8 +130,10 @@ export const roomNode = (id, [x0, z0], [x1, z1], extras = {}) => ({
     },
 });
 
+// as in the files, a mesh hangs from a child "<name>#mesh" of the node that says what it is
+
 /** One of the merged structure nodes (walls, floors, slabs, ceilings). */
-export const structureNode = (kind, shape, coloured = true) => ({name: kind, extras: {kind}, mesh: [shape.primitive(0, coloured)]});
+export const structureNode = (kind, shape, coloured = true) => ({name: kind, extras: {kind}, children: [{name: `${kind}#mesh`, mesh: [shape.primitive(0, coloured)]}]});
 
 /** A merged node of pieces: [{…extras, build: shape => …}], each piece's vertices recorded in its `ranges`. */
 export function piecesNode(kind, pieces) {
@@ -141,5 +143,5 @@ export function piecesNode(kind, pieces) {
         build(shape);
         return {kind: 'furniture', ...p, ranges: {opaque: [first, shape.count - first]}};
     });
-    return {name: kind, extras: {kind, pieces: extras}, mesh: [shape.primitive(1)]};
+    return {name: kind, extras: {kind, pieces: extras}, children: [{name: `${kind}#mesh`, mesh: [shape.primitive(1)]}]};
 }
