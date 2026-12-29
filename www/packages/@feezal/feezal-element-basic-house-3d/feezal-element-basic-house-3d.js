@@ -4,7 +4,7 @@ import {LitElement} from 'lit';
 import {keyed} from 'lit/directives/keyed.js';
 import {tierShadows, runProbe} from './runtime/tiers.js';
 import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText, parseRange, devicesOfRoom, FN, autoBind, bindEntity,
-    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS} from './bindings.js';
+    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS, suits} from './bindings.js';
 import {readPlan, fetchModel, webgl2Available} from './runtime/plan.js';
 import {planView, stateText} from './plan-view.js';
 import {FLOOR_KINDS, FLOOR_TONES, parseFloors, formatFloors, parseChoice, formatChoice, roomFloor} from './runtime/floors.js';
@@ -1734,7 +1734,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         const roomName = id => index.room(id)?.name || '';
         const kinds = NODE_KINDS[d.fn] || [];
         const fits = new Set(candidateNodes(index, room.id, d.fn).map(p => p.id));
-        const rank = p => (fits.has(p.id) ? 0 : kinds.includes(p.kind) ? 1 : p.room === room.id ? 2 : 3);
+        const rank = p => (fits.has(p.id) ? 0 : suits(p, d.fn) ? 1 : p.room === room.id ? 2 : 3);
         const groups = ['Fits in this room', `Other ${kinds[0] || 'piece'}s`, 'Elsewhere in this room', 'Other pieces'];
         const options = index.pieces
             .filter(p => !nodes.includes(p.id) && p.kind !== 'outdoor')

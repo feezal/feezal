@@ -66,3 +66,39 @@ describe.runIf(hasWebgl2)('shutters', () => {
         expect(green(look([2, 2.1, -4], [2, 2.1, 0]))).toBe(true);
     });
 });
+
+describe.runIf(hasWebgl2)('furniture that moves', () => {
+    it.each(['clay', 'colors', 'natural'])('a curtain is drawn in the look %s: the view’s own materials keep morphing', async l => {
+        await show({look: l});
+        const before = () => look([2.5, 1.2, 2], [2.5, 1.2, 5]);
+        apply(['blind', 'curtain', {position: 100}]);
+        const open = before();
+        apply(['blind', 'curtain', {position: 0}]);
+        view.stateLayer.step(performance.now() + 5000);
+        expect(before()).not.toEqual(open);
+        // and marked (a material of its own) as well
+        apply(['blind', 'curtain', {position: 0}], ['switch', 'curtain', {on: true}]);
+        expect(before()).not.toEqual(open);
+        // a click finds the cloth where it is drawn now
+        view.stateLayer.step(performance.now() + 5000);
+        expect(view.pick(160, 120).piece).toBe('curtain');
+        apply(['blind', 'curtain', {position: 100}]);
+        view.stateLayer.step(performance.now() + 5000);
+        view.renderer.render(view.scene, view.camera);
+        expect(view.pick(160, 120).piece).not.toBe('curtain');
+    });
+
+    it('a projector lights its screen, and nothing while that is up', async () => {
+        await show();
+        const middle = () => look([3, 1.4, 2.5], [0, 1.4, 2.5]);
+        const off = middle();
+        apply(['switch', 'projector', {on: true}]);
+        const [r, g, b] = middle();
+        expect(b).toBeGreaterThan(150);
+        expect([r, g, b]).not.toEqual(off.slice(0, 3));
+        apply(['blind', 'screen', {position: 100}]);
+        const wall = middle();
+        apply(['switch', 'projector', {on: true}], ['blind', 'screen', {position: 100}]);
+        expect(middle()).toEqual(wall);
+    });
+});

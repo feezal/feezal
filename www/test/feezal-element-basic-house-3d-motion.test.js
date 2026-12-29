@@ -1,13 +1,25 @@
 /**
- * feezal-element-basic-house-3d: what moves in a house whose file says how — shutters hanging where they hang.
+ * feezal-element-basic-house-3d: what moves in a house whose file says how — shutters, leaves on rails and hinges,
+ * curtains, wardrobe doors, a projection screen with the picture on it — and which devices can move it.
  * A hand-made scene (fixtures/house-3d/moving.js), the view without a renderer.
  */
-import {describe, it, expect} from 'vitest';
+import {describe, it, expect, vi} from 'vitest';
+import {render} from 'lit';
 import {Box3, Vector3} from 'three';
 import {HouseView} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/house-view.js';
 import {StateLayer} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/state-layer.js';
 import {hasCurtain, curtainPlane, curtainGeometry} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/shutter.js';
+import {visiblePicture} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/projection.js';
+import {suits, proposeNode} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
+import {readPlan} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/plan.js';
+import {storeyPlan} from '../packages/@feezal/feezal-element-basic-house-3d/plan-view.js';
 import {movingHouse, ROLLER} from './fixtures/house-3d/moving.js';
+
+// jsdom has no 2d context: the light spot and the picture are painted into nothing
+vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+    const gradient = {addColorStop() {}};
+    return {createLinearGradient: () => gradient, createRadialGradient: () => gradient, fillRect() {}};
+});
 
 /** A view on the scene, without a canvas. */
 function show(edit, opts = {}) {
@@ -201,5 +213,170 @@ describe('leaves that move the way the file says', () => {
         expect(place(leafOf(view, 'terrace'))).toEqual([3, 0, 5.03, 4.5, 2.2, 5.07]);
         expect(place(leafOf(view, 'door'))).toEqual([3.98, 0, 0, 4.02, 2, 1]);
         expect(pane(view, 'garage').geometry.type).toBe('BoxGeometry');
+    });
+});
+
+const partOf = (view, id, i = 0) => view.stateLayer.movers.get(id)[i];
+
+describe('furniture that moves', () => {
+    it('stands as drawn by its motion, not by the pose it was written in', () => {
+        const view = show();
+        const [door, drawer] = view.stateLayer.movers.get('wardrobe');
+        expect(door.rotation.y).toBeCloseTo(0.75, 5);
+        expect(drawer.position.x).toBeCloseTo(5.1, 5);
+        apply(view, device('contact', 'wardrobe', {contact: 'closed'}));
+        expect(door.rotation.y).toBeCloseTo(0, 5);
+        expect(drawer.position.x).toBeCloseTo(5.3, 5); // the pivot
+        apply(view, device('contact', 'wardrobe', {contact: 'open'}));
+        arrive(view);
+        expect(door.rotation.y).toBeCloseTo(1.5, 5);
+        expect(drawer.position.x).toBeCloseTo(4.9, 5);
+        // without the device again as drawn
+        apply(view);
+        arrive(view);
+        expect(door.rotation.y).toBeCloseTo(0.75, 5);
+    });
+
+    it('a cover draws the curtain, by its morph target', () => {
+        const view = show();
+        const width = () => {
+            const b = boxOf(partOf(view, 'curtain'));
+            return b.max.x - b.min.x;
+        };
+        expect(width()).toBeCloseTo(0.3, 5); // drawn open: gathered to a fifth
+        apply(view, device('blind', 'curtain', {position: 0}));
+        expect(width()).toBeCloseTo(1.5, 5);
+        apply(view, device('blind', 'curtain', {position: 50}));
+        arrive(view);
+        expect(width()).toBeCloseTo(0.9, 5);
+        expect(pane(view, 'curtain')).toBeNull();
+    });
+
+    it('belongs to its piece: clicks, highlight, storey, and what hides the piece', () => {
+        const view = show();
+        const mesh = id => partOf(view, id).children[0];
+        expect(view.stateLayer.pieceAt({object: mesh('curtain')})).toBe('curtain');
+        const rec = id => view.info.meshes.find(m => m.mesh === mesh(id));
+        expect(rec('curtain')).toMatchObject({kind: 'furniture', role: 'furniture', storey: 0, level: 'level'});
+        expect(rec('awning')).toMatchObject({kind: 'outdoor', role: 'furniture'});
+        // the rail (still) and the cloth are marked together
+        apply(view, device('switch', 'curtain', {on: true}));
+        expect(view.stateLayer.pieceMeshes('curtain')).toHaveLength(2);
+        for (const m of view.stateLayer.pieceMeshes('curtain')) expect(m.material.emissive.getHex()).not.toBe(0);
+        apply(view);
+        for (const m of view.stateLayer.pieceMeshes('curtain')) expect(m.material).toBe(view._materialSet(0).furniture);
+        view.opts.outdoor = false;
+        view._applyVisibility();
+        expect([mesh('awning').visible, mesh('curtain').visible]).toEqual([false, true]);
+        view.opts.furniture = false;
+        view._applyVisibility();
+        expect(view.stateLayer.pieceMeshes('curtain').map(m => m.visible)).toEqual([false, false]);
+    });
+});
+
+describe('a projector and its screen', () => {
+    const picture = view => view.stateLayer.overlays.find(o => o.name === 'picture:projector');
+    const on = device('switch', 'projector', {on: true});
+
+    it('throws its picture while it is on, just in front of the cloth and no larger than it', () => {
+        const view = show();
+        expect(picture(view)).toBeUndefined();
+        apply(view, on);
+        const b = boxOf(picture(view));
+        expect(b.min.x).toBeCloseTo(0.406, 4);
+        expect(b.max.x).toBeCloseTo(0.406, 4);
+        expect([b.min.z, b.max.z, b.min.y, b.max.y].map(v => Math.round(v * 100) / 100)).toEqual([1.5, 3.5, 0.84, 1.96]);
+        expect(view.stateLayer.overlays.some(o => o.name === 'picture-light:projector')).toBe(true);
+        apply(view, device('switch', 'projector', {on: false}));
+        expect(picture(view)).toBeUndefined();
+    });
+
+    it('reaches only as far down as the cloth, also while that moves; with the screen up there is none', () => {
+        const view = show();
+        const cover = position => device('blind', 'screen', {position});
+        apply(view, on, cover(0));
+        apply(view, on, cover(50));
+        const low = () => boxOf(picture(view)).min.y;
+        view.stateLayer.step(partOf(view, 'screen').userData.leafAnim.t0 + 450);
+        expect(low()).toBeCloseTo(0.8 + 0.35, 3); // half of the way: a quarter of 1.4 m
+        arrive(view);
+        expect(low()).toBeCloseTo(0.8 + 0.7, 3);
+        apply(view, on, cover(100));
+        arrive(view);
+        expect(picture(view).visible).toBe(false);
+        view.stateLayer.fade(0, 1);
+        expect(picture(view).visible).toBe(false);
+    });
+
+    it('on a wall it is whole; hidden furniture shows none; no light on the floor on the low tier', () => {
+        const wall = p => (p.projector.projector.screen = null);
+        const view = show(wall, {quality: 'low'});
+        apply(view, on, device('blind', 'screen', {position: 100}));
+        expect(picture(view).visible).toBe(true);
+        expect(view.stateLayer.overlays.some(o => o.name.startsWith('picture-light'))).toBe(false);
+        view.opts.furniture = false;
+        view._applyVisibility();
+        expect(picture(view).visible).toBe(false);
+    });
+
+    it('a picture beside the cloth ends at its edge', () => {
+        const projector = {screen: 's', picture: {position: [0, 1, 0], size: [2, 1], angle: 0}};
+        const screen = {screen: {position: [0.5, 1, 0], size: [2, 1]}};
+        expect(visiblePicture(projector, screen)).toMatchObject({position: [0.25, 1, 0.006], size: [1.5, 1], uv: [0.25, 0, 1, 1]});
+        expect(visiblePicture(projector, null)).toBeNull(); // its screen is hidden
+        expect(visiblePicture(projector, screen, 1)).toBeNull();
+    });
+});
+
+describe('binding devices to furniture that moves', () => {
+    const {index} = show().stateLayer;
+
+    it('the pieces know how they move', () => {
+        expect(index.piece('curtain').moves).toEqual(['gather']);
+        expect(index.piece('wardrobe').moves).toEqual(['hinge', 'slide']);
+        expect(index.piece('projector').moves).toBeUndefined();
+    });
+
+    it('also in the floor plan, which reads the file without its meshes', () => {
+        // the scene's tree as the JSON of a GLB
+        const nodes = [];
+        const add = o => {
+            const i = nodes.push({name: o.name, extras: o.userData}) - 1;
+            nodes[i].children = o.children.filter(c => !c.isMesh).map(add);
+            return i;
+        };
+        const scene = add(movingHouse());
+        const json = new TextEncoder().encode(JSON.stringify({asset: {version: '2.0'}, scene: 0, scenes: [{nodes: [scene]}], nodes}));
+        const glb = new Uint8Array(20 + json.length);
+        new Uint32Array(glb.buffer, 0, 5).set([0x46546C67, 2, glb.length, json.length, 0x4E4F534A]);
+        glb.set(json, 20);
+        const plan = readPlan(glb);
+        expect(plan.index.pieces.filter(p => p.moves).map(p => [p.id, p.moves])).toEqual(index.pieces.filter(p => p.moves).map(p => [p.id, p.moves]));
+        const box = document.createElement('div');
+        const draw = (fn, id, st) => {
+            render(storeyPlan({plan, storey: 0, defs: [{id: 'd', fn, nodes: [id]}], states: new Map([['d', st]])}), box);
+            return box.querySelector(`[data-piece="${id}"]`);
+        };
+        expect(draw('contact', 'wardrobe', {contact: 'open'}).classList.contains('open')).toBe(true);
+        expect(draw('blind', 'curtain', {position: 25}).querySelector('.blind').getAttribute('width')).toBe('225');
+        expect(draw('blind', 'curtain', {position: 100}).querySelector('.blind')).toBeNull();
+    });
+
+    it('a cover fits a curtain and a screen, a contact a wardrobe', () => {
+        const ids = fn => index.pieces.filter(p => suits(p, fn)).map(p => p.id);
+        expect(ids('blind')).toEqual(['window', 'door', 'terrace', 'garage', 'roofwin', 'curtain', 'screen']);
+        expect(ids('contact')).toEqual(['window', 'door', 'terrace', 'garage', 'roofwin', 'wardrobe', 'awning']);
+        expect(ids('lock')).toEqual(['door', 'garage']);
+    });
+
+    it('Match gives a blind the window and only a curtain the curtain', () => {
+        const pick = (fn, label, dc = '', taken = []) => proposeNode(index, 'room', fn, label, new Set(taken), dc);
+        const openings = ['door', 'terrace', 'garage', 'roofwin'];
+        expect(pick('blind', 'Living blind', '', openings)).toBe('window');
+        expect(pick('blind', 'Living curtain', '', openings)).toBe('curtain');
+        expect(pick('blind', 'Living left', 'curtain', openings)).toBe('curtain');
+        expect(pick('blind', 'Living left', '', [...openings, 'window'])).toBe('curtain');
+        expect(pick('contact', 'Living', 'window', [...openings, 'window'])).toBeNull();
+        expect(pick('contact', 'Wardrobe', '')).toBe('wardrobe');
     });
 });

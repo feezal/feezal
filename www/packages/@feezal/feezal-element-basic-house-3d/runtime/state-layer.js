@@ -13,12 +13,15 @@ import {
 import {KIND} from '../format.js';
 import {hasCurtain, curtainPlane, curtainGeometry} from './shutter.js';
 import {motionOf, drawnState, setRest, turnAt, applyMotion} from './motion.js';
+import {withMoves} from './moving.js';
+import {hasPicture, visiblePicture, pictureGeometry, pictureTexture} from './projection.js';
 import {TIERS} from './tiers.js';
 import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
 const LEAF_MS = 450; // a door or window turning to its new state
-const MOVE_MS = 900; // what a device with a position moves: a garage door
+const MOVE_MS = 900; // what a device with a position moves: a garage door, a curtain
+const PICTURE_LIGHT = 0.3; // a projector's picture on the floor in front of it
 const DIM = 0.22; // the other rooms of the storey in a room view
 
 /** Does the user ask for reduced motion? Then leaves jump instead of turning. */
@@ -142,6 +145,7 @@ export class StateLayer {
         this.levelNodes = new Map(); // level id → node
         this.pieceNodes = new Map(); // piece id → {merged: node, extras, level}
         this.doorNodes = new Map(); // piece id → door/window node
+        this.movers = new Map(); // piece id → its moving nodes (furniture that moves)
         const levels = [];
         view.root.traverse(o => {
             const ud = o.userData || {};
@@ -150,9 +154,14 @@ export class StateLayer {
         for (const [id, node] of this.levelNodes) {
             const storey = info.storeys.findIndex(s => s.levels.includes(id));
             const rooms = [];
-            const pieces = [];
+            const pieces = [], parts = [];
             for (const c of node.children) {
                 const ud = c.userData || {};
+                for (const m of c.children) {
+                    if (m.userData?.kind !== KIND.moving || !m.userData.piece || !motionOf(m)) continue;
+                    parts.push(m.userData);
+                    this.movers.set(m.userData.piece, [...(this.movers.get(m.userData.piece) || []), m]);
+                }
                 if (ud.kind === KIND.room) rooms.push(ud);
                 if (Array.isArray(ud.pieces)) {
                     for (const p of ud.pieces) {
@@ -163,7 +172,7 @@ export class StateLayer {
                 }
                 if ((ud.kind === KIND.door || ud.kind === KIND.window) && ud.id) this.doorNodes.set(ud.id, c);
             }
-            levels.push({id, storey: storey >= 0 ? storey : null, rooms, pieces});
+            levels.push({id, storey: storey >= 0 ? storey : null, rooms, pieces: withMoves(pieces, parts)});
         }
         this.index = buildIndex(levels);
         this._cut = new Map(); // piece id → [meshes cut out]
@@ -174,7 +183,9 @@ export class StateLayer {
         this._states = new Map();
         this._moving = new Set(); // leaves turning to their new state
         this._driven = new Set(); // the nodes with a motion of their own that a device has moved
+        this._pictures = []; // {piece, mesh, light}: what the projectors that are on throw
         this._restLeaves();
+        this._restMovers();
         this.highlightId = null; // the room with the keyboard focus
         this.focusId = null; // the room the camera looks into
         this.opts = {layer: 'lights', range: [18, 24], colors: {}};
@@ -188,6 +199,17 @@ export class StateLayer {
                 setRest(leaf);
                 leaf.userData.restQuaternion = leaf.quaternion.clone();
                 applyMotion(leaf, drawnState(leaf));
+            }
+        }
+    }
+
+    /** The moving parts of furniture: closed once, whatever pose they were written in, then as they are drawn. */
+    _restMovers() {
+        for (const [id, nodes] of this.movers) {
+            for (const n of nodes) {
+                setRest(n, true);
+                applyMotion(n, drawnState(n));
+                n.traverse(o => o.isMesh && (o.userData.pieceId = id)); // a click on it is one on the piece
             }
         }
     }
@@ -216,6 +238,15 @@ export class StateLayer {
                 if (rec) this.view.info.meshes.push({...rec, mesh, piece: id});
                 out.push(mesh);
             }
+        }
+        // its moving parts are meshes of their own already
+        for (const n of this.movers.get(id) || []) {
+            n.traverse(o => {
+                if (!o.isMesh) return;
+                const rec = this.view.info.meshes.find(x => x.mesh === o);
+                if (rec) rec.piece = id;
+                out.push(o);
+            });
         }
         this._cut.set(id, out);
         return out;
@@ -286,6 +317,7 @@ export class StateLayer {
             if ((d.fn !== FN.garage && d.fn !== FN.blind) || !Number.isFinite(states.get(d.id)?.position)) continue;
             for (const id of nodesOf(d)) if (this.index.piece(id) && this._drivenLeaves(this.index.piece(id), d.fn === FN.garage).length) positioned.add(id);
         }
+        const throwing = new Set(); // the projectors that are on
         const lowered = new Map(); // piece id → how far its device has let the shutter down (0…1)
         const view = this.view;
         // a lamp two devices drive (a relay and the bulb behind it) glows when either is on: the ones that are on last
@@ -298,6 +330,7 @@ export class StateLayer {
             // a switch on lamps is a light here
             const fn = isLight(d, this.index) ? FN.light : d.fn;
             if (fn !== d.fn) st = lightState(d, st);
+            if (st.on) for (const piece of pieces) if (hasPicture(piece)) throwing.add(piece);
             switch (fn) {
                 case FN.light: {
                     const c = st.color ? new Color(...st.color) : C.light.clone();
@@ -329,6 +362,8 @@ export class StateLayer {
         for (const node of wasDriven) if (!this._driven.has(node)) this._move(node, drawnState(node), LEAF_MS);
         // shutters the file knows: where their device has them, without one as drawn
         for (const piece of this.index.pieces) if (hasCurtain(piece)) this._shutter(piece, lowered.get(piece.id) ?? piece.shutter.closed ?? 0, C.blind);
+        for (const piece of throwing) this._picture(piece);
+        this.syncPictures();
         // "pick in the house" (editor): the pieces of the device being edited, in the accent colour
         for (const id of this.opts.picked || []) {
             const piece = this.index.piece(id);
@@ -456,8 +491,9 @@ export class StateLayer {
         return node ? node.children.filter(c => c.userData?.kind === KIND.leaf) : [];
     }
 
-    /** The leaves of a piece that move the way the file says when a device with a position drives it. */
+    /** What of a piece moves the way the file says when a device with a position drives it: leaves, parts of furniture. */
     _drivenLeaves(piece, garage) {
+        if (this.movers.has(piece.id)) return this.movers.get(piece.id);
         const leaves = this._leafNodes(piece).filter(motionOf);
         // a blind on a door that slides or swings up drives the door itself; on a hinged door or a window it is a blind
         const itself = garage || (piece.kind === 'door' && !hasCurtain(piece) && leaves.some(l => motionOf(l).type !== 'hinge'));
@@ -497,6 +533,7 @@ export class StateLayer {
             }
             this._turn(leaf, goal);
         }
+        if (!placed) for (const part of this.movers.get(piece.id) || []) this._drive(part, contactPose(part, state));
         this._tintLeaves(piece, state === 'open' || state === 'tilted' ? accent : null);
     }
 
@@ -557,17 +594,21 @@ export class StateLayer {
 
     /** One frame of the turning leaves; returns whether more frames are needed. */
     step(now) {
+        let rolled = false;
         for (const leaf of this._moving) {
             const a = leaf.userData.leafAnim;
             const t = Math.min(1, Math.max(0, (now - a.t0) / (a.ms || LEAF_MS)));
             const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
             if (a.to) leaf.quaternion.slerpQuaternions(a.from, a.to, e);
             else applyMotion(leaf, a.start + (a.state - a.start) * e);
+            if (leaf.userData.motion?.type === 'roll') rolled = true;
             if (t >= 1) {
                 leaf.userData.leafAnim = null;
                 this._moving.delete(leaf);
             }
         }
+        // the picture on a screen follows its cloth
+        if (rolled) this.syncPictures();
         return this._moving.size > 0;
     }
 
@@ -624,7 +665,7 @@ export class StateLayer {
 
     _tintLeaves(piece, c) {
         const storey = this._storeyOf(piece.level);
-        for (const leaf of this._leafNodes(piece)) {
+        for (const leaf of [...this._leafNodes(piece), ...(this.movers.get(piece.id) || [])]) {
             leaf.traverse(o => {
                 if (!o.isMesh) return;
                 const glass = o.userData.originalMaterial?.name === 'glass' || o.userData.originalMaterial?.transparent;
@@ -645,7 +686,8 @@ export class StateLayer {
     }
 
     /**
-     * A blind or a garage door at `position` (0 closed … 100 open): the door itself where the file says how it moves,
+     * A blind or a garage door at `position` (0 closed … 100 open): the door or the furniture (a curtain) itself where the
+     * file says how it moves,
      * the shutter of the file, else a plain pane.
      */
     _cover(piece, position, lowered, garage, c) {
@@ -654,6 +696,54 @@ export class StateLayer {
         if (leaves.length) for (const l of leaves) this._drive(l, known ? position / 100 : drawnState(l), MOVE_MS);
         else if (!hasCurtain(piece)) this._pane(piece, position, c);
         else if (known) lowered.set(piece.id, 1 - Math.max(0, Math.min(100, position)) / 100);
+    }
+
+    /** The picture of a projector that is on, and its light on the floor in front of it; syncPictures gives them their size. */
+    _picture(piece) {
+        this._pictureTex ||= pictureTexture();
+        const mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({map: this._pictureTex, transparent: true, depthWrite: false, toneMapped: false}));
+        mesh.name = `picture:${piece.id}`; // without the piece's id: a tap goes through to the screen or the wall
+        this._overlay(mesh, piece.level, 1);
+        let light = null;
+        const v = visiblePicture({...piece.projector, screen: null}), {position: [x, , z], size: [w]} = v;
+        const spot = {x: x + v.front[0] * 0.8, z: z + v.front[1] * 0.8, r: Math.max(1, w * 0.8)};
+        const room = this.index.rooms.find(r => r.level === piece.level && r.polygon.length >= 3 && pointInPolygon([spot.x, spot.z], r.polygon));
+        if ((TIERS[this.view.opts.quality] || TIERS.low).standard && room) {
+            light = new Mesh(roomGeometry(room, {lift: 0.032, spot}), new MeshBasicMaterial({map: this._spotTex(), color: 0xbcd4f2, transparent: true, blending: AdditiveBlending, depthWrite: false}));
+            light.name = `picture-light:${piece.id}`;
+            this._overlay(light, piece.level, PICTURE_LIGHT);
+        }
+        this._pictures.push({piece, mesh, light});
+    }
+
+    /** The pictures as large as what catches them: a screen as far as its cloth is let down now, nothing of one wound up. */
+    syncPictures() {
+        const o = this.view.opts;
+        const hidden = id => {
+            const kind = this.pieceNodes.get(id)?.merged.userData.kind;
+            return (kind === KIND.furniture && !o.furniture) || (kind === KIND.outdoor && !(o.furniture && o.outdoor));
+        };
+        for (const {piece, mesh, light} of this._pictures) {
+            const screen = piece.projector.screen ? this.index.piece(piece.projector.screen) : null;
+            const cloth = (this.movers.get(screen?.id) || []).find(n => motionOf(n).type === 'roll');
+            const rolled = cloth ? Math.hypot(...cloth.userData.motion.by) * (cloth.userData.motionState ?? 0) : 0;
+            const v = hidden(piece.id) || (screen && hidden(screen.id)) ? null : visiblePicture(piece.projector, screen, rolled);
+            const opacity = this.view.info.storeys[this._storeyOf(piece.level)]?.opacity ?? 1;
+            for (const x of [mesh, light]) {
+                if (!x) continue;
+                x.userData.off = !v;
+                x.visible = !!v && opacity > 0.01;
+            }
+            if (!v) continue;
+            mesh.geometry.dispose();
+            mesh.geometry = pictureGeometry(v);
+            mesh.position.set(...v.position);
+            mesh.rotation.y = -v.angle;
+            if (light) {
+                light.userData.baseOpacity = PICTURE_LIGHT * v.share;
+                light.material.opacity = light.userData.baseOpacity * opacity;
+            }
+        }
     }
 
     /** The curtain of a shutter, let down by `closed` (0…1) from its upper end; kept, and built again only when it moves. */
@@ -721,7 +811,7 @@ export class StateLayer {
         for (const o of this._overlays) {
             if (o.storey !== storey || o.solid) continue;
             o.object.material.opacity = (o.object.userData.baseOpacity ?? 1) * opacity;
-            o.object.visible = opacity > 0.01;
+            o.object.visible = opacity > 0.01 && !o.object.userData.off;
         }
     }
 
@@ -737,6 +827,7 @@ export class StateLayer {
             if (!solid) object.material?.dispose();
         }
         this._overlays = [];
+        this._pictures = [];
     }
 
     dispose() {
@@ -748,5 +839,7 @@ export class StateLayer {
         this._shutters.clear();
         this._spot?.dispose();
         this._spot = null;
+        this._pictureTex?.dispose();
+        this._pictureTex = null;
     }
 }

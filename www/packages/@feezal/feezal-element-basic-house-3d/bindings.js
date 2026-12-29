@@ -86,6 +86,18 @@ export const NODE_KINDS = Object.freeze({
     [FN.device]: ['furniture', 'light'],
 });
 
+// Furniture that moves (`moves`, runtime/moving.js) can be driven by what drives a window: a curtain or a screen by a
+// cover, a wardrobe door or a drawer by a contact.
+const CLOTH = new Set(['roll', 'gather']);
+
+/** Can a device of this function drive this piece: by its kind, or because it moves that way? */
+export function suits(piece, fn) {
+    if (NODE_KINDS[fn]?.includes(piece.kind)) return true;
+    if (!piece.moves?.length) return false;
+    const cloth = piece.moves.some(m => CLOTH.has(m));
+    return (fn === FN.blind && cloth) || (fn === FN.contact && !cloth);
+}
+
 /**
  * The pieces a binding drives: `nodes` (since 0.5.0 a device may drive several pieces, e.g. one light for all the
  * lamps of a room); a binding written before has the single `node`. Always a fresh array.
@@ -281,8 +293,7 @@ export function buildIndex(levels) {
 
 /** The pieces of a room a function can be bound to. */
 export function candidateNodes(index, roomId, fn) {
-    const kinds = NODE_KINDS[fn] || [];
-    return index.pieces.filter(p => kinds.includes(p.kind) && (p.room === roomId || p.rooms?.includes(roomId)));
+    return index.pieces.filter(p => suits(p, fn) && (p.room === roomId || p.rooms?.includes(roomId)));
 }
 
 /**
@@ -291,6 +302,19 @@ export function candidateNodes(index, roomId, fn) {
  */
 export function proposeNode(index, roomId, fn, label, taken = new Set(), deviceClass = '') {
     let list = candidateNodes(index, roomId, fn).filter(p => !taken.has(p.id));
+    // furniture that moves only where the device means it — by its name (the room's aside) or as a curtain — or where a
+    // cover has nothing else left: a room with a window and a curtain in front of it still gives its blind the window
+    const moving = list.filter(p => !NODE_KINDS[fn].includes(p.kind));
+    if (moving.length) {
+        list = list.filter(p => !moving.includes(p));
+        const inRoom = new Set(foldName(index.room(roomId)?.name).split(' '));
+        const own = foldName(label).split(' ').filter(w => !inRoom.has(w)).join(' ');
+        const best = l => l.map(p => ({p, s: nameScore(own, p.name)})).sort((a, b) => b.s - a.s)[0];
+        const meant = best(moving);
+        if (meant.s > (best(list)?.s ?? 0)) return meant.p.id;
+        const curtains = fn === FN.blind ? moving.filter(p => p.moves.includes('gather')) : [];
+        if (curtains.length === 1 && (deviceClass === 'curtain' || !list.length)) return curtains[0].id;
+    }
     if (fn === FN.contact && (deviceClass === 'door' || deviceClass === 'window')) {
         const same = list.filter(p => p.kind === deviceClass);
         if (same.length) list = same;

@@ -19,9 +19,16 @@ export function drawnState(node) {
     return Number.isFinite(s) ? clamp(s) : 0;
 }
 
-/** Remember where the node is when it is closed; what applyMotion starts from. */
-export function setRest(node) {
-    node.userData.motionRest = {position: node.position.clone(), quaternion: node.quaternion.clone()};
+/**
+ * Remember where the node is when it is closed; what applyMotion starts from. A leaf is closed in the file, a `moving`
+ * node stands in the pose of its state (`posed`): that is taken back, so nothing depends on it.
+ */
+export function setRest(node, posed = false) {
+    const rest = {position: node.position.clone(), quaternion: node.quaternion.clone()};
+    const m = motionOf(node);
+    if (posed && (m?.type === 'hinge' || m?.type === 'tilt')) rest.quaternion.identity();
+    if (posed && m?.type === 'slide') rest.position.addScaledVector(vec(m.by, [0, 0, 0]), -drawnState(node));
+    node.userData.motionRest = rest;
 }
 
 /** The turn of a hinge or a tilt at a state. */

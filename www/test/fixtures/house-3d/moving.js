@@ -82,12 +82,12 @@ export function movingHouse(edit = () => {}) {
         garage: leaf('rail', 1, 'garage', [0.05, 2.1, 2.5], new Mesh(box([-0.02, -2.1, -1.25], [0.02, 0, 1.25]), colors()), {motion: {type: 'tilt', axis: [0, 0, -1], turn: -Math.PI / 2}, open: 0}),
         curtain1: moving('curtain', 1, [1.5, 0, 4.7], morphing(box([0, 0, -0.04], [1.5, 2.4, 0.04]), gathered(0.2)), {motion: {type: 'gather', axis: [1, 0, 0], to: 0.2}, state: 1, morph: true}),
         // drawn half open: the node stands in that pose
-        wardrobe: moving('wardrobe', 1, [5.3, 0, 1.5], new Mesh(box([-0.02, 0, 0], [0.02, 2, 0.5]), colors()), {motion: {type: 'hinge', axis: [0, 1, 0], turn: 1.6}, state: 0.5}),
+        wardrobe: moving('wardrobe', 1, [5.3, 0, 1.5], new Mesh(box([-0.02, 0, 0], [0.02, 2, 0.5]), colors()), {motion: {type: 'hinge', axis: [0, 1, 0], turn: 1.5}, state: 0.5}),
         drawer: moving('wardrobe', 2, [5.3 - 0.2, 0.1, 2.25], new Mesh(box([-0.02, 0, -0.25], [0.5, 0.3, 0.25]), colors()), {motion: {type: 'slide', by: [-0.4, 0, 0]}, state: 0.5}),
         screen: moving('screen', 1, [0.4, 2.1, 2.5], morphing(box([-0.002, -1.5, -1.1], [0.002, 0, 1.1]), rolled(1.4)), {motion: {type: 'roll', by: [0, 1.4, 0]}, state: 0, morph: true}),
         awning: moving('awning', 1, [3, 2.4, 5.2], new Mesh(box([-1.5, -0.02, 0], [1.5, 0.02, 1.4]), colors()), {motion: {type: 'slide', by: [0, 0, -1.2]}, state: 0}),
     };
-    n.wardrobe.rotation.y = 1.6 * 0.5;
+    n.wardrobe.rotation.y = 1.5 * 0.5;
     edit(p, n);
     const small = x => box(x.position.map((v, i) => v - (i === 1 ? 0 : 0.05)), x.position.map((v, i) => v + (i === 1 ? 0.1 : 0.05)));
     const level = node('level:Ground', {kind: 'level', id: 'level', name: 'Ground', elevation: 0, height: 2.5, floorThickness: 0.1, elevationIndex: 0, visible: true, viewable: true}, [

@@ -500,6 +500,11 @@ export class HouseView {
         const house = houseNode && isHouse(houseNode.userData) ? houseNode.userData : null;
         const meshes = [];
         const levelNodes = new Map();
+        // a part that moves belongs with its piece: indoor furniture, the garden, a lamp
+        const kindOfPiece = new Map();
+        root.traverse(o => {
+            for (const p of Array.isArray(o.userData?.pieces) ? o.userData.pieces : []) if (p?.id && ROLE_OF_KIND[o.userData.kind]) kindOfPiece.set(p.id, o.userData.kind);
+        });
         const walk = (o, ctx) => {
             const ud = o.userData || {};
             let next = ctx;
@@ -508,6 +513,9 @@ export class HouseView {
                 next = {...ctx, level: ud.id};
             } else if (ROLE_OF_KIND[ud.kind]) {
                 next = {...ctx, role: ROLE_OF_KIND[ud.kind], kind: ud.kind};
+            } else if (ud.kind === KIND.moving) {
+                const kind = kindOfPiece.get(ud.piece) ?? KIND.furniture;
+                next = {...ctx, role: ROLE_OF_KIND[kind], kind};
             }
             if (o.isMesh) {
                 o.userData.originalMaterial = o.material;
@@ -819,6 +827,7 @@ export class HouseView {
             if (m.kind === KIND.furniture) m.mesh.visible = !!this.opts.furniture;
             else if (m.kind === KIND.outdoor) m.mesh.visible = !!this.opts.furniture && !!this.opts.outdoor;
         }
+        this.stateLayer?.syncPictures();
         this.requestRender();
     }
 

@@ -28,6 +28,16 @@
 //                                 {type: 'tilt', axis, turn}               the same about a horizontal axis (a garage door)
 //                                 {type: 'slide', by: [x, y, z]}           moved by `by` · state
 //                               A `rail` leaf without `motion` stays put.
+//       moving                {kind:'furniture'}, no pieces; optional (SourHouse3D): the parts of furniture that move
+//         moving:<name>:N     {kind:'moving', piece, part, motion, state, morph}   piece: the id of the piece it belongs to
+//                               (the still parts are in that piece's ranges); state 0…1, as it is drawn. The mesh is
+//                               closed, the node's translation is the pivot — but a hinge or a slide node stands in the
+//                               pose of its state. Besides a leaf's motions:
+//                                 {type: 'roll', by}           wound up by `by` (a screen); the mesh has a morph target, its
+//                                 {type: 'gather', axis, to}   gathered to the share `to` of its width (a curtain); weight = state
+//                             a piece that throws a picture: `projector: {screen (the id of the piece it lands on, null: a wall),
+//                             picture: {position (its middle), size [width, height], angle}, lens, throw, distance}`; the
+//                             screen's piece: `screen: {position, size, projectors: [ids]}`, its white area let down
 //
 // Every mesh hangs from a child node "<name>#mesh" that carries the quantization transform.
 // A piece's `ranges` are {opaque: [firstVertex, count], glass: [firstVertex, count]} in its merged mesh.
@@ -48,6 +58,7 @@ export const KIND = Object.freeze({
     door: 'door',
     window: 'window',
     leaf: 'leaf',
+    moving: 'moving',
 });
 
 /** Is `extras` the root of a house file this runtime understands? */
