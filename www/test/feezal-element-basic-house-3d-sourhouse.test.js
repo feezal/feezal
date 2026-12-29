@@ -7,6 +7,12 @@ import {describe, it, expect} from 'vitest';
 import {importAndStore, readHouseGlb} from '../packages/@feezal/feezal-element-basic-house-3d/import/client.js';
 import {readPlan} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/plan.js';
 import {parseBindings} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
+import {autoLook, isHouse} from '../packages/@feezal/feezal-element-basic-house-3d/format.js';
+import {HouseView} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/house-view.js';
+import {storeyPlan} from '../packages/@feezal/feezal-element-basic-house-3d/plan-view.js';
+import {render} from 'lit';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {sourHouse} from './fixtures/house-3d/sourhouse.js';
 import {makeGlb, houseNode, levelNode, roomNode, piecesNode} from './fixtures/house-3d/glb.js';
 
 const box = (min, max, colour) => s => s.box(min, max, colour);
@@ -16,6 +22,16 @@ const fileOf = (bytes, name) => {
     const part = b => ({arrayBuffer: async () => b.slice().buffer, slice: (from, to) => part(b.slice(from, to))});
     return Object.assign(part(bytes), {name});
 };
+
+/** The view's reading of a house, without a renderer: what it finds in the file and how it sorts it. */
+async function viewOf(glb, opts = {}) {
+    const {scene} = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
+    const view = Object.create(HouseView.prototype);
+    Object.assign(view, {opts: {quality: 'medium', look: 'auto', colors: {}, furniture: true, outdoor: true, ...opts}, scene: {}, root: scene, _materials: new Map(), _own: new Map()});
+    view.info = view._classify(scene);
+    view._splitRoofs();
+    return view;
+}
 
 const smallHouse = lamp => makeGlb(houseNode([levelNode('ground', 0, [
     roomNode('living', [0, 0], [4, 3]),
@@ -61,5 +77,35 @@ describe('importing a house that is a GLB already', () => {
         const again = readPlan(smallHouse([2.5, 2, 2]));
         expect(again.index.piece(device.node)).toMatchObject({kind: 'light', position: [2.5, 2, 2]});
         expect(again.index.room(device.room).name).toBe('living');
+    });
+});
+
+describe('the look "auto"', () => {
+    it('is natural for a house from SourHouse3D, clay for an imported plan; a look that is chosen wins', async () => {
+        expect(autoLook({source: {app: 'SourHouse3D'}})).toBe('natural');
+        expect(autoLook({source: {app: 'Sweet Home 3D'}})).toBe('clay');
+        for (const house of [undefined, null, {}, {source: null}]) expect(autoLook(house)).toBe('clay');
+        expect((await viewOf(sourHouse()))._look()).toBe('natural');
+        expect((await viewOf(sourHouse(), {look: 'clay'}))._look()).toBe('clay');
+        expect((await viewOf(sourHouse(), {look: 'colors'}))._look()).toBe('colors');
+        for (const source of [undefined, {app: 'Sweet Home 3D'}]) {
+            const view = await viewOf(sourHouse({house: {source}}));
+            expect(isHouse(view.info.house)).toBe(true);
+            expect(view._look()).toBe('clay');
+            view.opts.look = 'natural';
+            expect(view._look()).toBe('natural');
+        }
+    });
+
+    it('is the same on the floor plan', () => {
+        const fills = (glb, look) => {
+            const div = document.createElement('div');
+            render(storeyPlan({plan: readPlan(glb), storey: 1, look, colors: {}}), div);
+            return [...div.querySelectorAll('.room .base')].map(p => p.getAttribute('style') || '');
+        };
+        expect(fills(sourHouse(), 'auto')[0]).toContain('fill:');
+        expect(fills(sourHouse(), undefined)[0]).toContain('fill:');
+        expect(fills(sourHouse(), 'clay')[0]).toBe('');
+        expect(fills(sourHouse({house: {source: {app: 'Sweet Home 3D'}}}), 'auto')[0]).toBe('');
     });
 });

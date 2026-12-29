@@ -175,7 +175,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                 {name: 'quality', type: 'select', options: ['device', 'low', 'medium', 'high'], default: 'device',
                     help: 'Rendering quality. "device": what was chosen on this device in the element\'s settings menu, else low. Low draws at pixel ratio 1 without anti-aliasing and suits cheap wall tablets.'},
                 {name: 'look', type: 'select', options: ['auto', 'clay', 'colors', 'natural'], default: 'auto',
-                    help: 'clay: one colour per part, from the theme; colors: the colours of the model; natural: the model\'s colours, a floor per room (wood, tiles, lawn … — see "floors"), white walls, a warm sun and a soft ground around the house; auto: clay for a house, the model\'s own materials for any other GLB.'},
+                    help: 'clay: one colour per part, from the theme; colors: the colours of the model; natural: the model\'s colours, a floor per room (wood, tiles, lawn … — see "floors"), white walls, a warm sun and a soft ground around the house; auto: natural for a house exported from SourHouse3D, clay for one imported from Sweet Home 3D, the model\'s own materials for any other GLB.'},
                 {name: 'floors', type: 'string', default: '',
                     help: 'The floors of the natural look, as JSON: {"storeys": {"<storey id>": "<floor>"}, "rooms": {"<room id>": "<floor>"}}. A floor is a kind (wood, planks, tile, stone, concrete, paving, grass, or auto: guessed from the room\'s name), optionally with a tone: "planks:dark", "tile:light", "auto:dark", "wood:#8a6a4a". A room\'s floor wins over its storey\'s. Set it in the inspector under "Floors".'},
                 {name: 'furniture', type: 'boolean', default: true, help: 'Show the furniture.'},
@@ -1935,7 +1935,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                 </details>
             </div>`;
         })}
-        <div class="hint">Shown in the look "natural". A storey's floor is for all its rooms indoors (a garden or terrace keeps its own); a room's choice wins. "by room name" guesses: tiles in bath, kitchen and hall, screed in the cellar and garage, wood elsewhere. Kept in the attribute floors.</div>`;
+        <div class="hint">Shown in the look "natural" (what "auto" is for a house exported from SourHouse3D). A storey's floor is for all its rooms indoors (a garden or terrace keeps its own); a room's choice wins. "by room name" guesses: tiles in bath, kitchen and hall, screed in the cellar and garage, wood elsewhere. Kept in the attribute floors.</div>`;
     }
 
     _select(name, options, dflt) {

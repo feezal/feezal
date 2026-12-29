@@ -18,6 +18,10 @@
 //                               it opens to the piece's front/back (a tilt leans that way). Without `turn`
 //                               (files before 0.4.1) the sash's swing is used.
 //
+// Optional extras, which SourHouse3D writes and the importer does not. A file without one is shown as it always was.
+//
+//   house   source.app 'SourHouse3D'   the look "auto" is then natural
+//
 // Every mesh hangs from a child node "<name>#mesh" that carries the quantization transform.
 // A piece's `ranges` are {opaque: [firstVertex, count], glass: [firstVertex, count]} in its merged mesh.
 export const HOUSE_FORMAT = 'feezal-house/1';
@@ -38,6 +42,15 @@ export const KIND = Object.freeze({
     window: 'window',
     leaf: 'leaf',
 });
+
+/**
+ * Does a house file come from SourHouse3D? Its exports know more than an imported .sh3d (the extras above marked so),
+ * and what they call a roof or a staircase is one.
+ */
+export const fromSourHouse = house => house?.source?.app === 'SourHouse3D';
+
+/** The look "auto" stands for: natural for a file that knows its floors and colours, clay for an imported plan. */
+export const autoLook = house => (fromSourHouse(house) ? 'natural' : 'clay');
 
 /** Is `extras` the root of a house file this runtime understands? */
 export function isHouse(extras) {

@@ -10,6 +10,7 @@ import {html, svg, nothing} from 'lit';
 import {FN, roomTints, nodesOf, isLight, lightState} from './bindings.js';
 import {storeyBounds} from './runtime/plan.js';
 import {roomFloor} from './runtime/floors.js';
+import {autoLook} from './format.js';
 
 const CM = 100; // the plan is drawn in centimetres: some browsers clamp font sizes below a pixel
 
@@ -101,7 +102,7 @@ export function storeyPlan(o) {
     for (const d of defs) for (const n of nodesOf(d)) byNode.set(n, [...(byNode.get(n) || []), d]);
     const tab = interactive ? '0' : '-1';
     // the natural look: the room's floor colour, and its name in an ink that reads on it
-    const natural = o.look === 'natural';
+    const natural = o.look === 'natural' || ((o.look || 'auto') === 'auto' && autoLook(plan.house) === 'natural');
     const storeyId = plan.storeys[storey]?.id ?? null;
     const floorOf = r => {
         if (!natural) return null;

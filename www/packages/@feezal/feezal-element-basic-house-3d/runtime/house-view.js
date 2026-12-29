@@ -10,7 +10,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {houseView, storeyView, roomView, roomCentre, interpolateView, easeInOutCubic, validView, groupStoreys} from './camera.js';
-import {isHouse, KIND} from '../format.js';
+import {isHouse, KIND, autoLook} from '../format.js';
 import {StateLayer} from './state-layer.js';
 import {TIERS, tierShadows} from './tiers.js';
 import {solarPosition, sunDirection, daylight, compassPlace} from './sun.js';
@@ -759,7 +759,7 @@ export class HouseView {
         const l = this.opts.look;
         if (l === 'clay' || l === 'colors') return l;
         if (l === 'natural' && this.info?.mode === 'house') return l;
-        return this.info?.mode === 'plain' ? 'original' : 'clay';
+        return this.info?.mode === 'plain' ? 'original' : autoLook(this.info?.house);
     }
 
     /** The material of a mesh of the house: by its role; a natural floor's by its kind, made when first asked for. */
