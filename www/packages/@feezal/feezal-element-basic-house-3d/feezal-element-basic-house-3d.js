@@ -165,7 +165,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             inspector: 'feezal-element-basic-house-3d-inspector',
             attributes: [
                 {name: 'src', type: 'asset', accept: ['glb'],
-                    help: 'The model: a house imported from Sweet Home 3D (use "Import" in the inspector) or any GLB file.'},
+                    help: 'The model: a house imported from Sweet Home 3D or SourHouse3D (use "Import" in the inspector) or any GLB file.'},
                 {name: 'start', type: 'string', default: 'house',
                     help: 'What to show first: "house", or the id of a storey.'},
                 {name: 'orbit', type: 'select', options: ['off', 'mouse', 'on'], default: 'off',
@@ -1958,8 +1958,8 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         return html`<div class="report">
             Imported ${r.counts.levels} levels, ${r.counts.rooms} rooms, ${r.counts.pieces} pieces
             (${r.counts.doors} doors, ${r.counts.windows} windows, ${r.counts.lights} lamps):
-            ${fmtInt(r.stats.triangles)} triangles (structure ${fmtInt(t.structure)}, furniture ${fmtInt(t.furniture + t.outdoor)},
-            doors and windows ${fmtInt(t.openings)}, lamps ${fmtInt(t.lights)}), ${r.stats.drawCalls} draw calls,
+            ${fmtInt(r.stats.triangles)} triangles${t ? html` (structure ${fmtInt(t.structure)}, furniture ${fmtInt(t.furniture + t.outdoor)},
+            doors and windows ${fmtInt(t.openings)}, lamps ${fmtInt(t.lights)})` : ''}, ${r.stats.drawCalls} draw calls,
             ${(r.stats.bytes / 1048576).toFixed(2)} MB.
             ${r.problems.length ? html`<ul>${r.problems.map(p => html`<li>${p}</li>`)}</ul>` : ''}
             ${this._demoCredits && r.source === 'demo' ? html`<div class="hint">${this._demoCredits}</div>` : ''}
@@ -1977,8 +1977,11 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                 <div class="sec-head">Model</div>
                 <div class="sec-body">
                     <div class="row">
-                        <sl-button size="small" variant="primary" ?disabled="${this._busy}" @click="${() => this.renderRoot.querySelector('input[type=file]').click()}">Import Sweet Home 3D file …</sl-button>
-                        <input type="file" accept=".sh3d" @change="${e => this._importFile(e.target.files[0])}">
+                        <sl-button size="small" variant="primary" ?disabled="${this._busy}" @click="${() => this.renderRoot.querySelector('input[type=file]').click()}">Import house (.sh3d, .glb) …</sl-button>
+                        <input type="file" accept=".sh3d,.glb" @change="${e => {
+                            this._importFile(e.target.files[0]);
+                            e.target.value = ''; // the same file, exported anew, can be chosen again
+                        }}">
                         <sl-button size="small" class="demo" ?disabled="${this._busy}" @click="${() => this._importDemo()}">Use the demo house</sl-button>
                     </div>
                     ${p ? html`<div class="hint">${PHASES[p.phase] || p.phase} …</div><progress max="${p.total || 1}" value="${p.done}"></progress>` : ''}
@@ -1989,7 +1992,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                         <sl-input size="small" autocomplete="off" placeholder="/assets/<site>/model.glb"
                             .value="${this._attr('src')}" @sl-change="${e => this._emit('src', e.target.value)}"></sl-input>
                     </div>
-                    <div class="hint">The import runs in this browser; nothing leaves it until the finished model is saved to the site's assets (folder house-3d). Any other GLB can be chosen here instead.</div>
+                    <div class="hint">A Sweet Home 3D file (.sh3d), or a house exported from SourHouse3D as "3D house for feezal" (.glb). The import runs in this browser; nothing leaves it until the finished model is saved to the site's assets (folder house-3d). Importing the same house again keeps the bindings. Any other GLB can be chosen under src instead.</div>
                 </div>
             </div>
 

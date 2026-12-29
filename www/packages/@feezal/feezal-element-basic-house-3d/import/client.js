@@ -1,4 +1,5 @@
 // Run the import in a Web Worker. Editor only: loaded on demand by the inspector.
+import {glbJson, readPlan} from '../runtime/plan.js';
 
 /**
  * @param {File|Blob|ArrayBuffer} file  the .sh3d
@@ -30,12 +31,40 @@ export function assetPath(fileName, now = Date.now()) {
     return `house-3d/${base}-${now.toString(36)}.glb`;
 }
 
+/** Is this the start of a GLB file ("glTF")? */
+const isGlb = bytes => bytes.length > 4 && bytes[0] === 0x67 && bytes[1] === 0x6c && bytes[2] === 0x54 && bytes[3] === 0x46;
+
 /**
- * Import a .sh3d in a worker and store the GLB in the site's assets.
+ * A house that is one already: a GLB in the house format, as SourHouse3D exports it. Nothing is converted; the report
+ * is read from the file, in the form the importer's has. Throws on a GLB that is no house.
+ */
+export function readHouseGlb(glb) {
+    const plan = readPlan(glb);
+    if (!plan) throw new Error('This GLB is not a house: it has no storeys and rooms. A plain model can be chosen under "src" instead.');
+    const json = glbJson(glb);
+    const primitives = (json.nodes || []).flatMap(n => (n.mesh == null ? [] : json.meshes[n.mesh].primitives));
+    const count = p => json.accessors[p.indices ?? p.attributes.POSITION].count / 3;
+    const pieces = plan.levels.flatMap(l => l.pieces);
+    const kind = k => pieces.filter(p => p.kind === k).length;
+    return {
+        source: 'house', app: plan.house.source?.app || '', problems: [],
+        counts: {
+            levels: plan.levels.length, rooms: plan.levels.reduce((n, l) => n + l.rooms.length, 0), pieces: pieces.length,
+            doors: kind('door'), windows: kind('window'), lights: kind('light'),
+        },
+        stats: {triangles: primitives.reduce((n, p) => n + count(p), 0), drawCalls: primitives.length, bytes: glb.byteLength},
+        plan: plan.levels.map(({id, name, elevation, rooms, pieces: list}) => ({id, name, elevation, rooms, pieces: list})),
+    };
+}
+
+/**
+ * Import a house and store its GLB in the site's assets: a .sh3d is converted in a worker, a GLB that is a house
+ * already (told by its content, not its name) is stored as it is.
  * @returns {Promise<{src: string, report: object}>}  `src` is the asset URL for the element
  */
 export async function importAndStore(file, {site = 'default', fetchFn = globalThis.fetch} = {}, onProgress = () => {}) {
-    const {glb, report} = await importInWorker(file, {sourceName: file.name}, onProgress);
+    const ready = isGlb(new Uint8Array(await file.slice(0, 8).arrayBuffer())) ? new Uint8Array(await file.arrayBuffer()) : null;
+    const {glb, report} = ready ? {glb: ready, report: readHouseGlb(ready)} : await importInWorker(file, {sourceName: file.name}, onProgress);
     const path = assetPath(file.name);
     const res = await fetchFn(`/api/assets/${encodeURIComponent(site)}?category=site&path=${encodeURIComponent(path)}`, {
         method: 'POST', headers: {'Content-Type': 'model/gltf-binary'}, body: glb,

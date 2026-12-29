@@ -551,7 +551,7 @@ class FeezalGenerateDialog extends LitElement {
             <div><b>${c.levels}</b> level${c.levels === 1 ? '' : 's'}${r.levels?.length ? html` (${r.levels.map(l => l.name || l.id).join(', ')})` : ''},
                 <b>${c.rooms}</b> room${c.rooms === 1 ? '' : 's'}, <b>${c.doors}</b> door${c.doors === 1 ? '' : 's'},
                 <b>${c.windows}</b> window${c.windows === 1 ? '' : 's'}, <b>${c.lights}</b> lamp${c.lights === 1 ? '' : 's'}.</div>
-            <div>${t.toLocaleString('en')} triangles, ${((r.stats?.bytes || 0) / 1048576).toFixed(2)} MB${scaled.length ? html` — over the budget: ${scaled.join(', ')}` : ' — within the budget'}.</div>
+            <div>${t.toLocaleString('en')} triangles, ${((r.stats?.bytes || 0) / 1048576).toFixed(2)} MB${scaled.length ? html` — over the budget: ${scaled.join(', ')}` : r.budget ? ' — within the budget' : ''}.</div>
             ${r.problems?.length ? html`<ul class="house-problems">${r.problems.map(p => html`<li>${p}</li>`)}</ul>` : ''}
         </div>`;
     }
@@ -563,14 +563,15 @@ class FeezalGenerateDialog extends LitElement {
             const p = h.progress;
             return html`
                 <div class="house-pick">
-                    <p>Choose a <b>Sweet Home 3D</b> file (<code>.sh3d</code>). It is converted in this browser, the model is saved in the
+                    <p>Choose a <b>Sweet Home 3D</b> file (<code>.sh3d</code>) or a house exported from <b>SourHouse3D</b>
+                        (<code>.glb</code>). It is read in this browser, the model is saved in the
                         site's assets, and the 3D house is placed on the current view. Rooms are then matched to the areas of your devices.</p>
-                    <input type="file" accept=".sh3d" hidden
+                    <input type="file" accept=".sh3d,.glb" hidden
                         @change="${e => { this._houseImport(e.target.files?.[0]); e.target.value = ''; }}">
                     ${h.phase === 'importing'
                         ? html`<div class="loading"><sl-spinner></sl-spinner> Importing ${h.file}${p ? ` — ${p.phase}${p.total > 1 ? ` ${p.done}/${p.total}` : ''}` : ''} …</div>`
                         : html`<sl-button variant="primary" class="house-file"
-                            @click="${() => this.renderRoot.querySelector('.house-pick input[type=file]').click()}">Choose .sh3d file …</sl-button>
+                            @click="${() => this.renderRoot.querySelector('.house-pick input[type=file]').click()}">Choose house file …</sl-button>
                             <sl-button variant="text" class="house-demo" @click="${this._houseDemo}">No plan at hand? Use the demo house</sl-button>`}
                     ${h.error ? html`<p class="newsite-err">${h.error}</p>` : ''}
                 </div>
