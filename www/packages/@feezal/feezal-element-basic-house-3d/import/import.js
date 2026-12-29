@@ -181,7 +181,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
         const size = [p.width * CM, p.height * CM, p.depth * CM];
         const fit = lib.fit(model, p.modelRotation);
         pieces.push({
-            p, model, kind, lv, room, isOutdoor, fit,
+            p, model, kind, lv, room, isOutdoor, fit, turned: lib.turnedBox(model, p, fit),
             stateful: kind !== KIND.furniture,
             item: {wanted: wantedBudget(size, budget), source: model.triangles, vegetation: kind === KIND.furniture && (looksLikeVegetation(p) || lib.isFoliage(model))},
         });
@@ -229,7 +229,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
 
     for (const x of pieces) {
         const {p, lv, room, variant} = x;
-        const {M, frac} = pieceTransform(p, x.fit);
+        const {M, frac} = pieceTransform(p, x.fit, x.turned);
         const colors = slotColors(p, x.model);
         // materials made invisible (dropped) or partly transparent (drawn as glass) in Sweet Home 3D
         const modes = slotModes(p, x.model);
@@ -251,7 +251,6 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
             extras.staircase = true;
             problems.add('Staircases do not cut a hole into the floor above yet.');
         }
-        if (p.pitch || p.roll) problems.add('Tilted pieces (pitch, roll) are placed as observed in Sweet Home 3D; check them by eye.');
         const target = x.kind === KIND.furniture ? (x.isOutdoor ? 'outdoor' : 'furniture') : x.kind === KIND.lights ? 'lights' : 'openings';
         const ranges = {};
         for (const g of variant.groups) {

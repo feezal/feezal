@@ -89,4 +89,19 @@ describe('tilted pieces', () => {
             expect(z).toBeCloseTo(0, 2);
         }
     });
+
+    it('centres and stands a tilted piece by its own turned vertices, not by its box', () => {
+        const at = {roll: [2, 3], both: [8, 3], wedge: [11, 3], 'wedge-mirrored': [14, 3], 'wedge-turned': [17, 3]};
+        for (const [id, [x, z]] of Object.entries(at)) {
+            const points = piece(scene, 'ground', id);
+            expect(range(points, 1)[0], `${id} stands on its elevation`).toBeCloseTo(TILT.bottom, 2);
+            if (id === 'wedge-turned') continue; // centred before it is turned on the plan: see below
+            expect((range(points, 0)[0] + range(points, 0)[1]) / 2, `${id} x`).toBeCloseTo(x, 2);
+            expect((range(points, 2)[0] + range(points, 2)[1]) / 2, `${id} z`).toBeCloseTo(z, 2);
+        }
+        // turned back by its angle, the piece is centred as well
+        const [cos, sin] = [Math.cos(1.2), Math.sin(1.2)];
+        const back = piece(scene, 'ground', 'wedge-turned').map(([x, , z]) => [(x - 17) * cos + (z - 3) * sin, (z - 3) * cos - (x - 17) * sin]);
+        for (const k of [0, 1]) expect(range(back, k)[0] + range(back, k)[1]).toBeCloseTo(0, 1);
+    });
 });
