@@ -41,7 +41,7 @@ async function show(attrs = {}) {
     el.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:240px';
     for (const [k, v] of Object.entries({src: houseUrl, sun: 'fixed', quality: 'medium', ...attrs})) el.setAttribute(k, v);
     document.body.append(el);
-    await until(() => ['ready', 'empty', 'error', 'nowebgl'].includes(el._status), {timeout: 20000});
+    if (el.getAttribute('src')) await until(() => ['ready', 'error', 'nowebgl'].includes(el._status), {timeout: 20000});
     await el.updateComplete;
     return el._view;
 }
@@ -99,4 +99,36 @@ describe('the import button', () => {
             globalThis.fetch = origFetch;
         }
     }, 30000);
+});
+
+/** The colour (0..255) drawn at a point of the house (world coordinates), with everything else as it is. */
+function pixelAt(view, p) {
+    view._probing = true;
+    view.renderer.shadowMap.needsUpdate = true;
+    view.camera.updateMatrixWorld(true);
+    view.renderer.render(view.scene, view.camera);
+    const r = view.renderer.domElement.getBoundingClientRect();
+    const [x, y] = view.screenPoint(p);
+    const gl = view.renderer.getContext();
+    const out = new Uint8Array(4);
+    gl.readPixels(Math.round(((x - r.left) / r.width) * gl.drawingBufferWidth), Math.round((1 - (y - r.top) / r.height) * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    return [...out];
+}
+const look = (view, position, target) => {
+    view._jumpTo({position, target, fov: 40});
+    view._usingDefault = false;
+};
+
+describe.runIf(hasWebgl2)('coloured walls', () => {
+    it('are drawn: brown timber to the south, light plaster to the east; clay shows neither', async () => {
+        const view = await show();
+        look(view, [14, 3, 14], [8, 1, 6]);
+        const timber = pixelAt(view, [6, 1.2, 6]), plaster = pixelAt(view, [8, 1.2, 3]);
+        expect(timber[0]).toBeGreaterThan(timber[2] * 1.6);
+        expect(Math.min(...plaster.slice(0, 3))).toBeGreaterThan(Math.max(...plaster.slice(0, 3)) * 0.8);
+        el.setAttribute('look', 'clay');
+        await el.updateComplete;
+        const clay = pixelAt(view, [6, 1.2, 6]);
+        expect(clay[0]).toBeLessThan(clay[2] * 1.3);
+    });
 });

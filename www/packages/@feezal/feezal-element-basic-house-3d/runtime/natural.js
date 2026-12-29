@@ -19,6 +19,7 @@ import {pointInPolygon} from '../bindings.js';
 export const NATURAL = Object.freeze({
     wall: '#f6f2ea',
     wallTop: 0.36, // the top of a wall (seen where a storey is open), as a share of the wall's colour
+    wallTopOwn: 0.07, // … and, where the file colours its walls, the lightest a top may be (linear)
     ceiling: '#f6f3ee',
     slab: '#a59d92',
     ground: '#b4bd9f',

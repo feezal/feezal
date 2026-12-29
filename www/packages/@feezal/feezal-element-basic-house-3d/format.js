@@ -21,6 +21,8 @@
 // Optional extras, which SourHouse3D writes and the importer does not. A file without one is shown as it always was.
 //
 //   house   source.app 'SourHouse3D'   the look "auto" is then natural
+//   walls, floors, slabs, ceilings   COLOR_0 on the merged mesh (linear): the colour of every wall side, floor and ceiling;
+//           the looks natural and colors draw them, clay does not
 //
 // Every mesh hangs from a child node "<name>#mesh" that carries the quantization transform.
 // A piece's `ranges` are {opaque: [firstVertex, count], glass: [firstVertex, count]} in its merged mesh.

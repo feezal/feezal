@@ -512,7 +512,10 @@ export class HouseView {
             if (o.isMesh) {
                 o.userData.originalMaterial = o.material;
                 const glass = !!(o.material?.transparent || o.material?.name === 'glass');
-                meshes.push({mesh: o, level: next.level ?? null, role: house ? (glass ? 'glass' : next.role || 'wall') : 'model', kind: next.kind ?? null});
+                const rec = {mesh: o, level: next.level ?? null, role: house ? (glass ? 'glass' : next.role || 'wall') : 'model', kind: next.kind ?? null};
+                // walls, floors, slabs and ceilings with colours of their own (the importer's have none)
+                if (STRUCTURE_ROLES.has(rec.role) && o.geometry.attributes.color) rec.painted = true;
+                meshes.push(rec);
             }
             for (const c of o.children) walk(c, next);
         };
@@ -714,6 +717,7 @@ export class HouseView {
                 glass: mk(0xffffff, {transparent: true, opacity: 0.3, depthWrite: false, vertexColors: true}),
             };
             set.wall.userData.fzTop = NATURAL.wallTop;
+            this._addPainted(set, own);
             this._materials.set(storey, set);
             return set;
         }
@@ -728,8 +732,20 @@ export class HouseView {
             opening: look === 'colors' ? mk(0xffffff, {vertexColors: true}) : mk(opening),
             glass: mk(look === 'colors' ? 0xffffff : wall.clone().lerp(accent, 0.3), {transparent: true, opacity: 0.3, depthWrite: false, vertexColors: look === 'colors'}),
         };
+        if (look === 'colors') this._addPainted(set, () => mk(0xffffff, {vertexColors: true}));
         this._materials.set(storey, set);
         return set;
+    }
+
+    /** The structure's materials in the file's own colours ("wall:own", …), where a mesh of the house has any. */
+    _addPainted(set, make) {
+        for (const role of new Set(this.info?.meshes.filter(m => m.painted).map(m => m.role))) {
+            const m = (set[`${role}:own`] = make());
+            // a file that has colours may have painted the tops dark itself: never lighter than this, but not darker twice
+            if (set[role].userData.fzTop) m.userData.fzTop = `min(diffuseColor.rgb, vec3(${NATURAL.wallTopOwn.toFixed(3)}))`;
+            // a roof lies on its walls: where both have the same plane but not the same colour, the roof is what shows
+            if (role === 'wall') Object.assign(m, {polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
+        }
     }
 
     /** Drop the material sets and the per-piece materials (a new look, tier or theme). */
@@ -771,7 +787,7 @@ export class HouseView {
             const more = {color: 0xffffff, side: DoubleSide, vertexColors: true, map};
             set[m.role] = tier.standard ? new MeshStandardMaterial({...more, roughness: 0.92, metalness: 0}) : new MeshLambertMaterial(more);
         }
-        return set[m.role] || set.wall;
+        return (m.painted && set[`${m.role}:own`]) || set[m.role] || set.wall;
     }
 
     /** The natural look's floors and ground: there in that look (built for the tier and the floors chosen), else gone. */
@@ -1100,7 +1116,7 @@ export class HouseView {
         const CUT = new Set(['wall', 'opening', 'glass']);
         const u = this._cutU;
         // `top` (natural look, walls): the top of a wall is drawn darker by this factor, so an open storey reads like
-        // a plan — the walls' tops are faces like any other, told apart by their normal
+        // a plan — the walls' tops are faces like any other, told apart by their normal (a string: the colour's GLSL)
         const inject = (shader, top = 0) => {
             Object.assign(shader.uniforms, u);
             shader.vertexShader = shader.vertexShader
@@ -1114,13 +1130,13 @@ export class HouseView {
                         float along = dot(q, fzD);
                         if (along > 0.0 && along < fzSmax && abs(q.x * fzD.y - q.y * fzD.x) < fzR) discard;
                     }`);
-            if (top > 0) {
+            if (typeof top === 'string' || top > 0) { // (without one, three.js passes its renderer here)
                 shader.vertexShader = shader.vertexShader
                     .replace('#include <common>', '#include <common>\nvarying float vFzUp;')
                     .replace('#include <project_vertex>', '#include <project_vertex>\nvFzUp = normal.y;');
                 shader.fragmentShader = shader.fragmentShader
                     .replace('#include <common>', '#include <common>\nvarying float vFzUp;')
-                    .replace('#include <color_fragment>', `#include <color_fragment>\nif (vFzUp > 0.9) diffuseColor.rgb *= ${top.toFixed(3)};`);
+                    .replace('#include <color_fragment>', `#include <color_fragment>\nif (vFzUp > 0.9) diffuseColor.rgb = ${typeof top === 'string' ? top : `diffuseColor.rgb * ${top.toFixed(3)}`};`);
             }
         };
         // a roof is cut at a height (see _applyStoreys); what is cut away throws no shadow either
@@ -1157,7 +1173,7 @@ export class HouseView {
         }
         for (const m of this.info.meshes) if (m.role === 'wall' || m.role === 'opening') m.mesh.customDepthMaterial = this._cutDepth;
         this.info.storeys.forEach((s, i) => {
-            const mats = Object.entries(this._materialSet(i)).filter(([role]) => CUT.has(role)).map(([, m]) => m);
+            const mats = Object.entries(this._materialSet(i)).filter(([role]) => CUT.has(role.split(':')[0])).map(([, m]) => m);
             for (const [key, m] of this._own.get(i) || []) if (key.startsWith('leaf:') || key.startsWith('blind:')) mats.push(m);
             for (const m of mats) {
                 if (m.userData.fzCut === u) continue;

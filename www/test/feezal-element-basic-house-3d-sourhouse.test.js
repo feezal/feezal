@@ -13,7 +13,7 @@ import {storeyPlan} from '../packages/@feezal/feezal-element-basic-house-3d/plan
 import {render} from 'lit';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {sourHouse} from './fixtures/house-3d/sourhouse.js';
-import {makeGlb, houseNode, levelNode, roomNode, piecesNode} from './fixtures/house-3d/glb.js';
+import {makeGlb, houseNode, levelNode, roomNode, piecesNode, structureNode, Shape} from './fixtures/house-3d/glb.js';
 
 const box = (min, max, colour) => s => s.box(min, max, colour);
 
@@ -107,5 +107,39 @@ describe('the look "auto"', () => {
         expect(fills(sourHouse(), undefined)[0]).toContain('fill:');
         expect(fills(sourHouse(), 'clay')[0]).toBe('');
         expect(fills(sourHouse({house: {source: {app: 'Sweet Home 3D'}}}), 'auto')[0]).toBe('');
+    });
+});
+
+describe('the colours of walls and ceilings', () => {
+    const wall = view => view.info.meshes.find(m => m.role === 'wall');
+    const materialOf = (view, role) => view._materialFor(view.info.meshes.find(m => m.role === role));
+
+    it.each(['natural', 'colors'])('are the file\'s own in the look %s', async look => {
+        const view = await viewOf(sourHouse(), {look});
+        for (const role of ['wall', 'ceiling', 'slab', 'floor']) {
+            expect(materialOf(view, role).vertexColors, role).toBe(true);
+            expect(materialOf(view, role).color.getHex(), role).toBe(0xffffff);
+        }
+        // the tops of the walls stay dark in the natural look
+        expect(!!materialOf(view, 'wall').userData.fzTop).toBe(look === 'natural');
+        // one material per role and storey, which fades and is cut with it
+        expect(view._materialFor(wall(view))).toBe(view._materialSet(wall(view).storey)['wall:own']);
+    });
+
+    it('are the theme\'s in the look clay', async () => {
+        const view = await viewOf(sourHouse(), {look: 'clay', colors: {wall: 'rgb(10, 20, 30)'}});
+        expect(materialOf(view, 'wall').vertexColors).toBe(false);
+        expect(materialOf(view, 'wall').color.getHexString()).toBe('0a141e');
+    });
+
+    it('make no difference to a file without them', async () => {
+        const glb = makeGlb(houseNode([levelNode('g', 0, [structureNode('walls', new Shape().box([0, 0, 0], [4, 2, 0.3]), false)])]));
+        for (const look of ['natural', 'colors', 'clay']) {
+            const view = await viewOf(glb, {look});
+            const m = view._materialFor(wall(view));
+            expect(m).toBe(view._materialSet(0).wall);
+            expect(m.vertexColors).toBe(false);
+            expect(Object.keys(view._materialSet(0)).some(k => k.endsWith(':own'))).toBe(false);
+        }
     });
 });
