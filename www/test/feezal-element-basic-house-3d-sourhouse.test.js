@@ -8,9 +8,10 @@ import {importAndStore, readHouseGlb} from '../packages/@feezal/feezal-element-b
 import {readPlan} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/plan.js';
 import {parseBindings, buildIndex, pointInPolygon} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
 import {autoLook, isHouse} from '../packages/@feezal/feezal-element-basic-house-3d/format.js';
-import {levelFloors} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/natural.js';
+import {levelFloors, groundGeometry} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/natural.js';
 import {FLOOR_KINDS, parseFloors, roomFloor} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/floors.js';
 import {laying, layTexels} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/laying.js';
+import {cutOut, groundHoles} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/ground.js';
 import {partOfRoof} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/roofs.js';
 import {roomTriangles, roomSurfaces, floorTriangles, levelRooms, edgeDistance} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/surfaces.js';
 import {StateLayer} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/state-layer.js';
@@ -402,5 +403,70 @@ describe('roofs and stairs are building', () => {
         expect(partOfRoof({roof: true})).toBe(true);
         expect(partOfRoof({catalogId: 'SourHouse3D#solar-panels', position: [0, 4.6, 0]}, 2.75)).toBe(true);
         expect(partOfRoof({catalogId: 'SourHouse3D#solar-panels', position: [0, 0.2, 0]}, 0)).toBe(false);
+    });
+});
+
+describe('the ground', () => {
+    const area = p => Math.abs(p.reduce((s, a, i) => s + a[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * a[1], 0)) / 2;
+    const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const sum = polys => polys.reduce((s, p) => s + area(p), 0);
+
+    it('holes are cut out of convex polygons, whichever way they turn and also where they overlap', () => {
+        const plot = [rect(0, 0, 10, 10)];
+        expect(sum(cutOut(plot, [rect(2, 2, 4, 5)]))).toBeCloseTo(94, 6);
+        expect(sum(cutOut(plot, [rect(2, 2, 4, 5).reverse()]))).toBeCloseTo(94, 6);
+        expect(sum(cutOut(plot, [rect(2, 2, 4, 5), rect(3, 3, 6, 4), rect(9, 9, 12, 12)]))).toBeCloseTo(94 - 2 - 1, 6);
+        expect(cutOut(plot, [rect(20, 20, 30, 30)])).toEqual(plot);
+        expect(sum(cutOut(plot, [rect(-1, -1, 11, 11)]))).toBe(0);
+    });
+
+    it('is open over the cellar and its light shaft, not beside them', async () => {
+        const view = await viewOf(sourHouse());
+        const holes = groundHoles(view.info, view.root, -0.15);
+        const open = (x, z) => holes.some(h => pointInPolygon([x, z], h));
+        expect(open(4.1, 3.2)).toBe(true);
+        expect(open(0.1, 0.13)).toBe(true); // under the outer wall
+        expect(open(2.5, -0.3)).toBe(true); // the shaft
+        expect(open(5, -0.3)).toBe(false);
+        expect(open(10, 3)).toBe(false);
+        // with the garden switched off there is no shaft
+        expect(groundHoles(view.info, view.root, -0.15, {outdoor: false}).some(h => pointInPolygon([2.5, -0.3], h))).toBe(false);
+    });
+
+    it('looks up, lies at the height given and is transparent only at its edge', () => {
+        const g = groundGeometry([0, 0, 8, 6], -0.16, {r: 0.1, g: 0.2, b: 0.05}, {holes: [rect(1, 1, 7, 5)], reach: 1.45});
+        const p = g.getAttribute('position'), c = g.getAttribute('color'), i = g.index.array;
+        const heights = new Set();
+        for (let k = 0; k < i.length; k += 3) {
+            const [a, b, d] = [i[k], i[k + 1], i[k + 2]];
+            const up = (p.getZ(b) - p.getZ(a)) * (p.getX(d) - p.getX(a)) - (p.getX(b) - p.getX(a)) * (p.getZ(d) - p.getZ(a));
+            expect(up).toBeGreaterThan(-1e-6);
+            heights.add(p.getY(a).toFixed(2));
+        }
+        expect([...heights].sort()).toEqual(['-0.16', '-0.26']);
+        for (let k = 0; k < p.count; k++) if (Math.abs(p.getX(k) - 4) <= 4 && Math.abs(p.getZ(k) - 3) <= 3) expect(c.getW(k)).toBeCloseTo(1, 5);
+    });
+});
+
+describe('what the camera and the shadows are made for', () => {
+    const frameOf = async o => {
+        const view = await viewOf(sourHouse(o));
+        view._findFrame();
+        return view.info;
+    };
+
+    it('is the building: a garden of 200 m changes nothing', async () => {
+        const small = await frameOf({garden: 40}), large = await frameOf({garden: 200});
+        expect(large.radius).toBe(small.radius);
+        expect(large.frame).toEqual(small.frame);
+        expect(large.radius).toBeLessThan(15);
+        // up to the ridge of the roof
+        expect(large.frame.max.y).toBeGreaterThan(6.7);
+    });
+
+    it('is everything where the file says nothing about the ground', async () => {
+        const info = await frameOf({garden: 40, house: {ground: undefined}});
+        expect(info.frame).toBe(info.all);
+        expect(info.radius).toBeGreaterThan(20);
     });
 });

@@ -381,7 +381,7 @@ export class HouseView {
     _updateSun() {
         clearTimeout(this._sunTimer);
         if (!this.info) return;
-        const c = this.info.all.getCenter(new Vector3());
+        const c = this.info.frame.getCenter(new Vector3());
         const radius = this.info.radius;
         const place = compassPlace(this.info.house?.compass);
         const mode = this.opts.sun === 'fixed' || !place ? 'fixed' : 'real';
@@ -588,9 +588,29 @@ export class HouseView {
         };
     }
 
+    /**
+     * What the camera's range, the sun and its shadows are made for (`info.frame`): everything there is — or, where the
+     * file tells the garden from the house (it has a `ground`), the building with some of the garden around it. A
+     * meadow of eighty metres would otherwise blur the shadows and push the middle out of the house.
+     */
+    _findFrame() {
+        const {info} = this;
+        info.frame = info.all;
+        if (!Number.isFinite(info.house?.ground?.elevation)) return;
+        const b = new Box3();
+        for (const m of info.meshes) if (m.storey >= 0 && ['wall', 'slab', 'ceiling'].includes(m.role)) b.expandByObject(m.mesh);
+        if (b.isEmpty()) return;
+        for (const s of info.storeys) if (s.roof) b.max.y = Math.max(b.max.y, s.roof.top);
+        info.frame = b;
+        info.radius = Math.min(info.radius, (b.getSize(new Vector3()).length() / 2) * 1.6);
+        // in the house view one sees what stands above the ground
+        info.ground = info.house.ground.elevation;
+    }
+
     _fitScene() {
-        const {all: box, radius} = this.info;
-        const c = box.getCenter(new Vector3());
+        this._findFrame();
+        const {frame, radius} = this.info;
+        const c = frame.getCenter(new Vector3());
         this.camera.near = Math.max(0.01, radius / 200);
         this.camera.far = radius * 40;
         this.camera.updateProjectionMatrix();
@@ -918,6 +938,7 @@ export class HouseView {
             else if (m.kind === KIND.furniture) m.mesh.visible = !!this.opts.furniture;
             else if (m.kind === KIND.outdoor) m.mesh.visible = !!this.opts.furniture && !!this.opts.outdoor;
         }
+        this._natural?.syncGround();
         this.requestRender();
     }
 
@@ -963,7 +984,11 @@ export class HouseView {
         const room = this._room(key);
         if (room) return roomView(room.polygon, room.floorElevation || 0, aspect);
         const i = this._storeyIndex(key);
-        if (i < 0) return houseView({min: this.info.box.min.toArray(), max: this.info.box.max.toArray()}, aspect);
+        if (i < 0) {
+            const {min, max} = this.info.box;
+            const low = this.info.ground === undefined ? min.y : Math.min(Math.max(min.y, this.info.ground), max.y);
+            return houseView({min: [min.x, low, min.z], max: max.toArray()}, aspect);
+        }
         const s = this.info.storeys[i];
         return storeyView({min: s.box.min.toArray(), max: s.box.max.toArray()}, s.elevation, aspect);
     }
@@ -1386,7 +1411,9 @@ export class HouseView {
             if (this._cutH === null) return true;
             return !(rec && CUT_ROLES.has(rec.role) && this._isCut(h.point));
         });
-        if (!hit) return {storey: null, piece: null, room: null};
+        // a solid ground hides the cellar beside its opening
+        const ground = this._natural?.ground?.userData.solid ? ray.intersectObject(this._natural.ground, false)[0] : null;
+        if (!hit || (ground && ground.distance < hit.distance - 0.02)) return {storey: null, piece: null, room: null};
         const m = this.info.meshes.find(x => x.mesh === hit.object);
         const layer = this.stateLayer;
         const piece = layer ? layer.pieceAt(hit) : null;

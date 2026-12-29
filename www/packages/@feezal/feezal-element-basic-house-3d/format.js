@@ -21,6 +21,9 @@
 // Optional extras, which SourHouse3D writes and the importer does not. A file without one is shown as it always was.
 //
 //   house   source.app 'SourHouse3D'   the look "auto" is then natural
+//           ground {elevation, color, kind}   where the ground lies (m) and its colour: the natural look lays it there, open over
+//           a cellar, light shafts (catalogId SourHouse3D#light-shaft) and ponds (zone 'water'); camera range and shadows
+//           are then made for the building, not for the garden
 //   walls, floors, slabs, ceilings   COLOR_0 on the merged mesh (linear): the colour of every wall side, floor and ceiling;
 //           the looks natural and colors draw them, clay does not
 //   room    holes [[[x, z]…]…]   rings cut out of the polygon (an island of walls, a room around another)

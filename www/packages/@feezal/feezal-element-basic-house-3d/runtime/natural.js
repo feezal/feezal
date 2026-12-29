@@ -14,6 +14,7 @@ import {
 import {KIND} from '../format.js';
 import {FLOOR_KINDS, roomFloor} from './floors.js';
 import {levelRooms, roomTriangles} from './surfaces.js';
+import {cutOut, groundHoles} from './ground.js';
 import {laying, layTexels} from './laying.js';
 import {pointInPolygon} from '../bindings.js';
 
@@ -291,14 +292,15 @@ export function levelFloors(rooms, {patterns = true, floors = null, storeyId = n
 
 /**
  * The ground: an ellipse around the footprint ([minX, minZ, maxX, maxZ]) at height y, opaque under the house and
- * fading to nothing at its edge (the alpha is in the vertex colours — no texture).
+ * fading to nothing at its edge (the alpha is in the vertex colours — no texture). `holes`: convex polygons [[x, z] …]
+ * left open in it; `reach`: how far the opaque part goes beyond the footprint.
  */
-export function groundGeometry([minX, minZ, maxX, maxZ], y, colour, {opacity = 1} = {}) {
+export function groundGeometry([minX, minZ, maxX, maxZ], y, colour, {opacity = 1, holes = [], reach = 1.25} = {}) {
     const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
     const hx = (maxX - minX) / 2, hz = (maxZ - minZ) / 2;
     // the footprint's corners lie inside the opaque part; the fade is wider around a larger house
     const margin = Math.max(2, Math.min(hx, hz) * 0.9);
-    const inner = [hx * 1.25, hz * 1.25];
+    const inner = [hx * reach, hz * reach];
     const RINGS = [0, 0.2, 0.4, 0.6, 0.8, 1], SEG = 48;
     const position = [cx, y, cz], color = [colour.r, colour.g, colour.b, opacity], index = [];
     RINGS.forEach((t, ri) => {
@@ -312,6 +314,25 @@ export function groundGeometry([minX, minZ, maxX, maxZ], y, colour, {opacity = 1
             else index.push(i - SEG, j - SEG, j, i - SEG, j, i);
         }
     });
+    if (holes.length) {
+        // the opaque part in one piece (it is convex), then the rings
+        const at = i => [position[i * 3], position[i * 3 + 2], color[i * 4 + 3]];
+        const polys = [Array.from({length: SEG}, (_, s) => at(SEG - s))];
+        for (let i = SEG * 3; i < index.length; i += 3) polys.push([at(index[i]), at(index[i + 1]), at(index[i + 2])]);
+        position.length = color.length = index.length = 0;
+        const cut = cutOut(polys, holes);
+        // The opaque part lies there twice, 10 cm apart: where the pieces of the upper one meet, a pixel may be missed,
+        // and along a cellar's walls one looks a little under its edge.
+        const under = cut.filter(poly => poly.every(p => p[2] > opacity - 1e-6));
+        for (const [poly, h] of [...under.map(p => [p, y - 0.1]), ...cut.map(p => [p, y])]) {
+            const first = position.length / 3;
+            for (const [x, z, alpha] of poly) {
+                position.push(x, h, z);
+                color.push(colour.r, colour.g, colour.b, alpha);
+            }
+            for (let i = 1; i + 1 < poly.length; i++) index.push(first, first + i, first + i + 1);
+        }
+    }
     const g = new BufferGeometry();
     const n = position.length / 3;
     g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
@@ -394,16 +415,39 @@ export class NaturalLook {
         });
     }
 
+    /** The garden was switched on or off: a ground with holes for its ponds is built anew. */
+    syncGround() {
+        if (!this.ground?.userData.solid || this.ground.userData.outdoor === this._outdoorShown()) return;
+        const {receiveShadow} = this.ground;
+        this._clearGround();
+        this._buildGround(this.patterns);
+        this.ground.receiveShadow = receiveShadow;
+    }
+
+    _outdoorShown() {
+        const {furniture, outdoor} = this.view.opts;
+        return !!furniture && !!outdoor;
+    }
+
     _buildGround(patterns) {
         const {info, root} = this.view;
+        // Where the file says where the ground is: there, in its colour, solid — one does not look through it at the
+        // cellar — and open where something is dug into it.
+        const own = info.house?.ground;
+        const solid = Number.isFinite(own?.elevation);
         const b = info.all;
         if (b.isEmpty()) return;
-        const g = groundGeometry([b.min.x, b.min.z, b.max.x, b.max.z], b.min.y - 0.01, new Color(NATURAL.ground), {opacity: 0.75});
+        const outdoor = this._outdoorShown();
+        const foot = [b.min.x, b.min.z, b.max.x, b.max.z];
+        const g = solid
+            ? groundGeometry(foot, own.elevation - 0.01, new Color(/^#[0-9a-f]{6}$/i.test(own.color) ? own.color : NATURAL.ground), {holes: groundHoles(info, root, own.elevation, {outdoor}), reach: 1.45})
+            : groundGeometry(foot, b.min.y - 0.01, new Color(NATURAL.ground), {opacity: 0.75});
         // where the sun can cast shadows the ground takes them; on the low tier it needs no light at all
         const Mat = patterns ? MeshLambertMaterial : MeshBasicMaterial;
-        const material = new Mat({color: 0xffffff, vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
+        const material = new Mat({color: 0xffffff, vertexColors: true, transparent: true, depthWrite: solid, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1});
         const mesh = new Mesh(g, material);
         mesh.name = 'natural-ground';
+        mesh.userData = {solid, outdoor};
         mesh.renderOrder = -1; // before the glass and the state layer's overlays
         root.add(mesh);
         this.ground = mesh;
@@ -421,15 +465,18 @@ export class NaturalLook {
         this.hidden = [];
     }
 
+    _clearGround() {
+        if (!this.ground) return;
+        this.ground.removeFromParent();
+        this.ground.geometry.dispose();
+        this.ground.material.dispose();
+        this.ground = null;
+    }
+
     /** Take the floors and the ground away again; the level's plain floors come back. */
     clear() {
         this._clearFloors();
-        if (this.ground) {
-            this.ground.removeFromParent();
-            this.ground.geometry.dispose();
-            this.ground.material.dispose();
-            this.ground = null;
-        }
+        this._clearGround();
         for (const t of this._textures.values()) t.dispose();
         this._textures.clear();
         this.patterns = null;

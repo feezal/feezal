@@ -261,3 +261,49 @@ describe.runIf(hasWebgl2)('roofs one by one', () => {
         expect(lit[0]).toBeGreaterThan((lit[1] + lit[2]) * 1.2);
     });
 });
+
+describe.runIf(hasWebgl2)('the ground', () => {
+    const go = async (view, state) => {
+        view.setState(state, {animate: false});
+        await el.updateComplete;
+    };
+    const green = ([r, g, b]) => g > r * 1.1 && g > b * 1.5;
+
+    it('hides the cellar from outside, and is open over it in its storey view', async () => {
+        const view = await show({outdoor: 'false'});
+        const ground = view._natural.ground;
+        ground.geometry.computeBoundingBox();
+        expect(ground.geometry.boundingBox.max.y).toBeCloseTo(-0.16, 5);
+        look(view, [20, 6, 12], [8, -1, 3]);
+        // the cellar's outer wall, and the ground in front of it
+        expect(green(pixelAt(view, [8, -1.5, 3]))).toBe(true);
+        expect(view.pick(...view.screenPoint([8, -1.5, 3]))).toEqual({storey: null, piece: null, room: null});
+        await go(view, 'cellar');
+        look(view, [4, 14, 3.2], [4, -2.75, 3]);
+        expect(green(pixelAt(view, [6, -2.75, 3]))).toBe(false);
+        expect(green(pixelAt(view, [8.5, -0.16, 3]))).toBe(true);
+        expect(view.pick(...view.screenPoint([6, -2.75, 3])).room).toBe('store');
+    });
+
+    it('has a hole for the light shaft only while the garden is shown', async () => {
+        const view = await show();
+        const vertices = () => view._natural.ground.geometry.attributes.position.count;
+        const open = vertices(), {ground} = view._natural;
+        el.setAttribute('outdoor', 'false');
+        await el.updateComplete;
+        expect(vertices()).toBeLessThan(open);
+        expect(view._natural.ground).not.toBe(ground);
+        expect(view._natural.ground.receiveShadow).toBe(ground.receiveShadow);
+    });
+
+    it('a large garden leaves the default view as it is', async () => {
+        const camera = async garden => {
+            const src = urlOf(sourHouse({garden}));
+            const view = await show({src});
+            const seen = {...view.getCamera(), near: view.camera.near, far: view.camera.far, shadow: view.sun.shadow.camera.right};
+            el.remove();
+            return seen;
+        };
+        expect(await camera(150)).toEqual(await camera(20));
+    });
+});
