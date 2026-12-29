@@ -11,7 +11,7 @@ import {
     AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, DoubleSide, Quaternion, Vector3,
 } from 'three';
 import {KIND} from '../format.js';
-import {roomTriangles, edgeDistance} from './surfaces.js';
+import {roomTriangles, edgeDistance, trianglesDistance} from './surfaces.js';
 import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
@@ -370,7 +370,10 @@ export class StateLayer {
             const inside = room && room.polygon.length >= 3 && pointInPolygon([x, z], room.polygon, room.holes) ? room : null;
             const wall = inside ? edgeDistance(inside, x, z) : Infinity;
             const glow = new Sprite(new SpriteMaterial({map: this._spotTex(), color: c, transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.9 * level}));
-            const size = Math.min(Math.max(0.35, (s.diameter || 0.3) * 2.5), Math.max(0.1, 2 * wall * 0.9));
+            let size = Math.min(Math.max(0.35, (s.diameter || 0.3) * 2.5), Math.max(0.1, 2 * wall * 0.9));
+            // under a roof it ends at the slope, too
+            const slope = inside && this.view.info.slopes?.get(inside.id);
+            if (slope) size = Math.min(size, Math.max(0.2, 1.8 * trianglesDistance(slope.position, s.position)));
             glow.scale.set(size, size, 1);
             glow.position.set(x, y, z);
             glow.name = 'glow';

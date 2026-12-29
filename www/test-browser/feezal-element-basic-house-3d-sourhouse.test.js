@@ -307,3 +307,44 @@ describe.runIf(hasWebgl2)('the ground', () => {
         expect(await camera(150)).toEqual(await camera(20));
     });
 });
+
+describe.runIf(hasWebgl2)('a room under the roof', () => {
+    const enter = async attrs => {
+        const view = await show(attrs);
+        view.setState('room:loft', {animate: false});
+        await el.updateComplete;
+        // from the south, low enough to look up at the northern slope
+        look(view, [4, 5.2, 13], [4, 4.6, 0]);
+        return view;
+    };
+
+    it('shows the slope opposite the camera, not the one in front of it', async () => {
+        const view = await enter();
+        const north = [2.5, 5.2, 1.4], at = view.pick(...view.screenPoint(north));
+        expect(at).toMatchObject({kind: 'ceilings', room: 'loft', storey: 'attic'});
+        expect(at.point[2]).toBeLessThan(3);
+        const [r, g, b] = pixelAt(view, north);
+        // (the background is transparent here: the slope is drawn, and nearly white)
+        expect(Math.min(r, g, b)).toBeGreaterThan(90);
+        // from above nothing of it is in the way
+        look(view, [4, 16, 3.5], [4, 2.75, 3]);
+        expect(view.pick(...view.screenPoint([2.5, 2.75, 1]))).toMatchObject({kind: 'floors', room: 'loft'});
+        view.setState('attic', {animate: false});
+        expect(view._slope).toBeNull();
+    });
+
+    it('not on the tier low', async () => {
+        const view = await enter({quality: 'low'});
+        expect(view._slope || null).toBeNull();
+    });
+
+    it('a lamp glows up to the slope and no further', async () => {
+        const view = await enter();
+        const {stateLayer: layer} = view;
+        layer._pools(layer.index.piece('slope-lamp'), 'loft', view.sun.color, 1);
+        const glow = layer.overlays.find(o => o.name === 'glow');
+        // 0.3 m of a lamp would glow 0.75 m wide; the slope is about 17 cm away
+        expect(glow.scale.x).toBeLessThan(0.45);
+        expect(glow.scale.x).toBeGreaterThanOrEqual(0.2);
+    });
+});

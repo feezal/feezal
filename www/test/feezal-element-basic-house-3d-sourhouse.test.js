@@ -13,7 +13,7 @@ import {FLOOR_KINDS, parseFloors, roomFloor} from '../packages/@feezal/feezal-el
 import {laying, layTexels} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/laying.js';
 import {cutOut, groundHoles} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/ground.js';
 import {partOfRoof} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/roofs.js';
-import {roomTriangles, roomSurfaces, floorTriangles, levelRooms, edgeDistance} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/surfaces.js';
+import {trianglesDistance, roomTriangles, roomSurfaces, floorTriangles, levelRooms, edgeDistance} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/surfaces.js';
 import {StateLayer} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/state-layer.js';
 import {HouseView} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/house-view.js';
 import {storeyPlan} from '../packages/@feezal/feezal-element-basic-house-3d/plan-view.js';
@@ -468,5 +468,26 @@ describe('what the camera and the shadows are made for', () => {
         const info = await frameOf({garden: 40, house: {ground: undefined}});
         expect(info.frame).toBe(info.all);
         expect(info.radius).toBeGreaterThan(20);
+    });
+});
+
+describe('sloped ceilings', () => {
+    it('are found per room, looking down, in their colour; flat ones are none', async () => {
+        const view = await viewOf(sourHouse());
+        expect([...view.info.slopes.keys()]).toEqual(['loft']);
+        const {position, color} = view.info.slopes.get('loft');
+        expect(position).toHaveLength(4 * 9);
+        expect(color.slice(0, 3)).toEqual([0.95, 0.94, 0.9].map(v => expect.closeTo(v, 2)));
+        for (let i = 0; i < position.length; i += 9) {
+            const [ax, , az, bx, , bz, cx, , cz] = position.slice(i, i + 9);
+            expect((bz - az) * (cx - ax) - (bx - ax) * (cz - az)).toBeLessThan(0);
+        }
+        expect((await viewOf(sourHouse({house: {source: {app: 'Sweet Home 3D'}}}))).info.slopes.size).toBe(0);
+    });
+
+    it('end the glow of a lamp under them', () => {
+        const slope = [0, 0, 0, 0, 4, 4, 4, 0, 0]; // y = z
+        expect(trianglesDistance(slope, [1, 0, 1])).toBeCloseTo(Math.SQRT1_2, 6);
+        expect(trianglesDistance([], [0, 0, 0])).toBe(Infinity);
     });
 });

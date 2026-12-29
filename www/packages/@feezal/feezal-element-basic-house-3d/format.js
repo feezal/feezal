@@ -34,6 +34,7 @@
 //           outdoor   whether it lies under the open sky (else told by its floor's kind)
 //   floors  the mesh may be smaller than the rooms' polygons (a stair well) and lie in the doorways between them: the
 //           natural floors, tints and pools of light follow it
+//   ceilings   may be sloped: in a room view the slope opposite the camera is shown, and a lamp's glow ends at it
 //   piece   zone   a lawn, a deck, a pond …; if it has a name there is a room with the same id, which needs no floor then
 //           roof, staircase   building, no furniture: they stay when the furniture is switched off
 //           eave   a roof's lower edge (m, absolute): it is drawn as a whole, no slit at its ridge is looked for.

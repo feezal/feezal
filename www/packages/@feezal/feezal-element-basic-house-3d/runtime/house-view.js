@@ -3,7 +3,7 @@
 // look changes — a wall panel showing a still house draws nothing.
 import {
     WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Color, Box3, Vector3, Vector2,
-    MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, PCFShadowMap, MeshDepthMaterial, RGBADepthPacking,
+    MeshLambertMaterial, MeshStandardMaterial, Raycaster, DoubleSide, FrontSide, PCFShadowMap, MeshDepthMaterial, RGBADepthPacking,
     NoToneMapping, NeutralToneMapping, BufferGeometry, BufferAttribute, Mesh,
 } from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -17,7 +17,7 @@ import {solarPosition, sunDirection, daylight, compassPlace} from './sun.js';
 import {fetchModel, webgl2Available} from './plan.js';
 import {NaturalLook, NATURAL} from './natural.js';
 import {parseFloors} from './floors.js';
-import {levelRooms, floorTriangles, roomSurfaces} from './surfaces.js';
+import {levelRooms, floorTriangles, roomSurfaces, roomSlopes} from './surfaces.js';
 import {isRoof, partOfRoof, roofShape, findRidges, ridgeCap} from './roofs.js';
 
 export {TIERS, tierShadows, webgl2Available};
@@ -500,6 +500,8 @@ export class HouseView {
         this._natural = null;
         this.stateLayer?.dispose();
         this.stateLayer = null;
+        this._slope?.geometry.dispose();
+        this._slope = null;
         for (const s of this.info?.storeys || []) s.roofDepth?.dispose();
         this.scene.remove(this.root);
         this.root.traverse(o => {
@@ -766,10 +768,12 @@ export class HouseView {
      */
     _findSurfaces() {
         this.info.surfaces = new Map();
+        this.info.slopes = new Map(); // room id → the slopes over it, from a file that has them
         for (const node of this.info.storeys.flatMap(s => s.nodes)) {
             const rooms = levelRooms(node).filter(r => !r.drawn).map(r => r.room);
             const colourOf = r => new Color(r.floor?.color || r.floorColor || '#ffffff').toArray();
             for (const [id, s] of roomSurfaces(rooms, floorTriangles(node), colourOf)) this.info.surfaces.set(id, s);
+            if (fromSourHouse(this.info.house)) for (const [id, s] of roomSlopes(rooms, node)) this.info.slopes.set(id, s);
         }
         for (const room of this.stateLayer?.index.rooms || []) {
             const cut = this.info.surfaces.get(room.id)?.cut;
@@ -1160,6 +1164,39 @@ export class HouseView {
             else if (m.pane) m.mesh.visible = this._buildingShown(m);
         }
         this._applyCut(e, from, state, sel);
+        this._syncSlope(this._room(state));
+    }
+
+    /**
+     * In a room view under the roof the slopes over the room are there, seen from inside only: the one opposite the camera
+     * closes the room, the one the camera looks over (or down on) is not drawn and hides nothing. Not on the tier low.
+     */
+    _syncSlope(room) {
+        const tier = TIERS[this.opts.quality] || TIERS.low;
+        const slope = room && tier.standard ? this.info.slopes?.get(room.id) : null;
+        if (this._slope && this._slope.userData.slope !== slope) {
+            this._slope.removeFromParent();
+            this._slope.geometry.dispose();
+            this._slope = null;
+        }
+        if (!slope) return;
+        if (!this._slope) {
+            const g = new BufferGeometry();
+            g.setAttribute('position', new BufferAttribute(new Float32Array(slope.position), 3));
+            const color = slope.color?.flatMap((_, i) => (i % 3 ? [] : [0, 1, 2].flatMap(() => slope.color.slice(i, i + 3))));
+            if (color) g.setAttribute('color', new BufferAttribute(new Float32Array(color), 3));
+            g.computeVertexNormals();
+            this._slope = new Mesh(g);
+            this._slope.name = `slope:${room.id}`;
+            this._slope.userData = {slope, room: room.id, level: room.level};
+            this.info.storeys[room.storey].nodes.find(n => n.userData.id === room.level)?.add(this._slope);
+        }
+        this._slope.material = this._ownMaterial(room.storey, 'slope', () => {
+            const set = this._materialSet(room.storey);
+            const m = (slope.color && set['ceiling:own'] || set.ceiling).clone();
+            m.side = FrontSide;
+            return m;
+        });
     }
 
     /**
@@ -1395,6 +1432,7 @@ export class HouseView {
         ray.setFromCamera(ndc, this.camera);
         // glass is see-through, except where it belongs to a bound piece (a lamp's shade)
         const targets = this.info.meshes.filter(m => m.mesh.visible && (m.role !== 'glass' || m.piece) && this._shown(m.mesh)).map(m => m.mesh);
+        if (this._slope) targets.push(this._slope);
         const panes = (this.stateLayer?.overlays || []).filter(o => o.isMesh && o.userData.pieceId && this._shown(o));
         // the parts of walls, doors and windows cut away in a room view are not there to be hit
         const CUT_ROLES = new Set(['wall', 'opening', 'glass']);
@@ -1414,6 +1452,10 @@ export class HouseView {
         // a solid ground hides the cellar beside its opening
         const ground = this._natural?.ground?.userData.solid ? ray.intersectObject(this._natural.ground, false)[0] : null;
         if (!hit || (ground && ground.distance < hit.distance - 0.02)) return {storey: null, piece: null, room: null};
+        if (hit.object === this._slope) {
+            const {room, level} = this._slope.userData;
+            return {storey: this.info.storeys.find(s => s.levels.includes(level)).id, level, kind: KIND.ceilings, point: hit.point.toArray(), piece: null, room};
+        }
         const m = this.info.meshes.find(x => x.mesh === hit.object);
         const layer = this.stateLayer;
         const piece = layer ? layer.pieceAt(hit) : null;

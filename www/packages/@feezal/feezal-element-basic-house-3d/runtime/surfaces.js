@@ -1,7 +1,7 @@
 // Where a room really has a floor. Its polygon says how far the room reaches; the rings in `holes` are not part of it
 // (an island of walls, a room around another), and a stair well is cut only out of the file's own floor mesh. What the
 // view builds from the polygons — natural floors, tints, pools of light — takes its triangles from here.
-import {Matrix4, ShapeUtils, Vector2, Vector3} from 'three';
+import {Matrix4, ShapeUtils, Triangle, Vector2, Vector3} from 'three';
 import {KIND} from '../format.js';
 import {pointInPolygon} from '../bindings.js';
 
@@ -28,13 +28,50 @@ function roomArea({polygon, holes}) {
 }
 
 /** The triangles of a level's own floors that look up: {position: nine numbers each, in the level's frame, color: three each | null}. */
-export function floorTriangles(levelNode) {
+export const floorTriangles = levelNode => trianglesOf(levelNode, KIND.floors, up => up > 0.9);
+
+/**
+ * The slopes over the rooms of a level: room id → {position, color} (as floorTriangles), the triangles of its ceilings that
+ * are neither flat nor upright, all looking down into the room.
+ */
+export function roomSlopes(rooms, levelNode) {
+    const {position, color} = trianglesOf(levelNode, KIND.ceilings, up => Math.abs(up) > 0.1 && Math.abs(up) < 0.95);
+    const out = new Map();
+    for (let i = 0; i < position.length; i += 9) {
+        const t = [0, 3, 6].map(k => position.slice(i + k, i + k + 3));
+        const c = [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][2] + t[1][2] + t[2][2]) / 3];
+        const room = rooms.find(r => !r.outdoor && r.polygon?.length >= 3 && pointInPolygon(c, r.polygon, r.holes));
+        if (!room) continue;
+        const up = (t[1][2] - t[0][2]) * (t[2][0] - t[0][0]) - (t[1][0] - t[0][0]) * (t[2][2] - t[0][2]);
+        if (!out.has(room.id)) out.set(room.id, {position: [], color: color ? [] : null});
+        const s = out.get(room.id);
+        s.position.push(...(up > 0 ? [t[0], t[2], t[1]] : t).flat());
+        s.color?.push(...color.slice(i / 3, i / 3 + 3));
+    }
+    return out;
+}
+
+/** The distance from a point [x, y, z] to the nearest of some triangles (nine numbers each); Infinity without any. */
+export function trianglesDistance(position, [x, y, z]) {
+    const p = new Vector3(x, y, z), q = new Vector3(), t = new Triangle();
+    let d = Infinity;
+    for (let i = 0; i + 8 < position.length; i += 9) {
+        t.a.fromArray(position, i);
+        t.b.fromArray(position, i + 3);
+        t.c.fromArray(position, i + 6);
+        d = Math.min(d, t.closestPointToPoint(p, q).distanceTo(p));
+    }
+    return d;
+}
+
+/** The triangles of a level's meshes of one kind whose normal's vertical share (`up`, −1..1) is `wanted`. */
+function trianglesOf(levelNode, kind, wanted) {
     const position = [], color = [];
     const v = [new Vector3(), new Vector3(), new Vector3()];
     const m = new Matrix4();
     let coloured = false;
     for (const node of levelNode.children) {
-        if (node.userData?.kind !== KIND.floors) continue;
+        if (node.userData?.kind !== kind) continue;
         node.traverse(o => {
             const pos = o.isMesh && o.geometry.attributes.position;
             if (!pos) return;
@@ -50,7 +87,7 @@ export function floorTriangles(levelNode) {
                 const at = [0, 1, 2].map(k => (index ? index.getX(i + k) : i + k));
                 at.forEach((a, k) => v[k].fromBufferAttribute(pos, a).applyMatrix4(m));
                 const e = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0]));
-                if (e.y <= 0.9 * e.length()) continue;
+                if (!(e.lengthSq() > 0) || !wanted(e.y / e.length())) continue;
                 position.push(...v.flatMap(p => p.toArray()));
                 color.push(...(col ? [col.getX(at[0]), col.getY(at[0]), col.getZ(at[0])] : [1, 1, 1]));
             }
