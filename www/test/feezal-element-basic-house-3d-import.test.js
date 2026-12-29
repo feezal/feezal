@@ -77,4 +77,16 @@ describe('tilted pieces', () => {
         const [back, front] = ends(piece(scene, 'ground', 'pitch'), 2);
         expect(front - back).toBeCloseTo(TILT.depth * Math.sin(TILT.pitch), 1);
     });
+
+    it('pitches first and rolls after: the width stays in the plane it was drawn in', () => {
+        const points = piece(scene, 'ground', 'both');
+        // the edges along the width: the only pairs of corners 2 m apart
+        const edges = points.flatMap(a => points.map(b => b.map((v, k) => v - a[k]))).filter(d => d[0] > 0 && Math.abs(Math.hypot(...d) - TILT.width) < 0.005);
+        expect(edges.length).toBeGreaterThan(0);
+        for (const [x, y, z] of edges) {
+            expect(x).toBeCloseTo(TILT.width * Math.cos(TILT.roll), 2);
+            expect(y).toBeCloseTo(-TILT.width * Math.sin(TILT.roll), 2);
+            expect(z).toBeCloseTo(0, 2);
+        }
+    });
 });
