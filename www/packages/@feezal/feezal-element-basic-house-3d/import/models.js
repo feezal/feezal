@@ -184,6 +184,27 @@ function simplify(m, maxTris, error) {
 }
 
 /**
+ * The bounding box {min, max} of a model's parts, under the matrix M. `moves` (a door saved open): the matrix each
+ * leaf is moved by first, in the model's own space.
+ */
+function boundsOf(parts, M, moves = null) {
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (const p of parts) {
+        const leaf = moves && LEAF_GROUP.exec(p.group);
+        const move = leaf && moves.get(`sweethome3d_${leaf[1]}_${leaf[2]}`);
+        const T = move ? mat4.mul(M, move) : M;
+        for (let i = 0; i < p.positions.length; i += 3) {
+            const v = mat4.apply(T, p.positions[i], p.positions[i + 1], p.positions[i + 2]);
+            for (let k = 0; k < 3; k++) {
+                if (v[k] < min[k]) min[k] = v[k];
+                if (v[k] > max[k]) max[k] = v[k];
+            }
+        }
+    }
+    return {min, max};
+}
+
+/**
  * The models of one archive. `get(name)` parses a model once; `variant(name, {split, budget})` gives its
  * groups (the frame, and for doors and windows each leaf apart) simplified to the budget, cached by budget
  * bucket; `release()` drops what the import no longer needs.
@@ -235,25 +256,30 @@ export class ModelLibrary {
         return model;
     }
 
-    /** Bounding box of the model under its modelRotation — from the full model, so simplification never moves the fit. */
-    fit(model, rotation) {
-        const key = rotation ? rotation.join(',') : '';
+    /**
+     * Bounding box of the model under its modelRotation — from the full model, so simplification never moves the fit.
+     * `transformations`: a door or window saved with its leaves moved; its size in the file is that of the open one,
+     * so it is measured open. The leaves themselves stay as the model has them.
+     */
+    fit(model, rotation, transformations = []) {
+        const key = [rotation ?? [], ...transformations.map(t => [t.name, ...t.matrix])].join('|');
         let f = model.fits.get(key);
         if (f) return f;
         const R = rotation ? mat4.fromRows3(rotation) : mat4.identity();
-        const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-        for (const p of model.parts) {
-            for (let i = 0; i < p.positions.length; i += 3) {
-                const v = mat4.apply(R, p.positions[i], p.positions[i + 1], p.positions[i + 2]);
-                for (let k = 0; k < 3; k++) {
-                    if (v[k] < min[k]) min[k] = v[k];
-                    if (v[k] > max[k]) max[k] = v[k];
-                }
-            }
-        }
-        f = {R, min, max};
+        const moves = transformations.length ? new Map(transformations.map(({name, matrix: m}) => [name, [m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1]])) : null;
+        f = {R, ...boundsOf(model.parts, R, moves)};
         model.fits.set(key, f);
         return f;
+    }
+
+    /**
+     * What a tilted piece's model covers after its pitch and roll: {min, max} in cm around the centre of its upright
+     * box, over every vertex of the full model (a turned box reaches further than a model that does not fill it).
+     * Null for an upright piece.
+     */
+    turnedBox(model, piece, fit) {
+        const tilt = pieceTilt(piece);
+        return tilt && boundsOf(model.parts, mat4.mul(tilt, intoBox(piece, fit)));
     }
 
     /** True when the model is foliage-like: a great many loose islands (leaves). Checked once. */
@@ -327,32 +353,42 @@ function slotColors(piece, model) {
     });
 }
 
+/** The turn of a piece about its horizontal axes, or null for an upright one. */
+function pieceTilt(piece) {
+    if (!piece.pitch && !piece.roll) return null;
+    // a positive pitch raises the front, a positive roll lowers the right side; pitch comes first
+    const pitch = mat4.rotX(-piece.pitch);
+    return piece.roll ? mat4.mul(mat4.rotZ(-piece.roll), pitch) : pitch;
+}
+
+/** Model space → the piece's upright box, centred at the origin (cm). */
+function intoBox(piece, fit) {
+    const size = [fit.max[0] - fit.min[0] || 1, fit.max[1] - fit.min[1] || 1, fit.max[2] - fit.min[2] || 1];
+    const centre = [(fit.max[0] + fit.min[0]) / 2, (fit.max[1] + fit.min[1]) / 2, (fit.max[2] + fit.min[2]) / 2];
+    const M = mat4.mul(mat4.scale(piece.width / size[0], piece.height / size[1], piece.depth / size[2]), mat4.mul(mat4.translate(-centre[0], -centre[1], -centre[2]), fit.R));
+    return piece.modelMirrored ? mat4.mul(mat4.scale(-1, 1, 1), M) : M;
+}
+
 /**
  * The transform of a piece: model space → world (metres), and the helper mapping fractions of the piece's box
  * (0..1 in width, depth, height — how Home.xml gives hinge axes and light sources) to world points.
+ * `turned` is ModelLibrary.turnedBox() of a tilted piece.
  */
-export function pieceTransform(piece, fit) {
-    const size = [fit.max[0] - fit.min[0] || 1, fit.max[1] - fit.min[1] || 1, fit.max[2] - fit.min[2] || 1];
-    const centre = [(fit.max[0] + fit.min[0]) / 2, (fit.max[1] + fit.min[1]) / 2, (fit.max[2] + fit.min[2]) / 2];
-    let M = mat4.mul(mat4.scale(piece.width / size[0], piece.height / size[1], piece.depth / size[2]), mat4.mul(mat4.translate(-centre[0], -centre[1], -centre[2]), fit.R));
-    if (piece.modelMirrored) M = mat4.mul(mat4.scale(-1, 1, 1), M);
-    // pitch about the width axis (negated: observed on pitched roof pieces), roll about the depth axis
-    let tilt = mat4.identity();
-    if (piece.roll) tilt = mat4.mul(mat4.rotZ(piece.roll), tilt);
-    if (piece.pitch) tilt = mat4.mul(mat4.rotX(-piece.pitch), tilt);
-    M = mat4.mul(tilt, M);
-    // the box's bottom after the tilt sits on the elevation
+export function pieceTransform(piece, fit, turned = null) {
+    let M = intoBox(piece, fit);
+    // a tilted piece is centred on its place and stands on its elevation by what its turned model really covers
     let lift = piece.height / 2;
-    if (piece.pitch || piece.roll) {
-        const hw = piece.width / 2, hh = piece.height / 2, hd = piece.depth / 2;
-        let minY = Infinity;
-        for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) minY = Math.min(minY, mat4.apply(tilt, sx * hw, sy * hh, sz * hd)[1]);
-        lift = -minY;
+    let tilt = pieceTilt(piece);
+    if (tilt) {
+        const {min, max} = turned;
+        lift = (max[1] - min[1]) / 2;
+        tilt = mat4.mul(mat4.translate(...min.map((v, k) => -(v + max[k]) / 2)), tilt);
+        M = mat4.mul(tilt, M);
     }
     // the plan angle turns clockwise in the plan (y down)
     const place = mat4.mul(mat4.translate(piece.x, piece.level.elevation + piece.elevation + lift, piece.y), mat4.rotY(-piece.angle));
     const toWorld = mat4.mul(mat4.scale(CM, CM, CM), place);
-    const boxToWorld = mat4.mul(toWorld, tilt);
+    const boxToWorld = tilt ? mat4.mul(toWorld, tilt) : toWorld;
     const frac = (fx, fy, fz) => mat4.apply(boxToWorld, (fx - 0.5) * piece.width, fz * piece.height - piece.height / 2, (fy - 0.5) * piece.depth);
     return {M: mat4.mul(toWorld, M), frac};
 }

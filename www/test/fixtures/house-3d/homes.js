@@ -15,6 +15,16 @@
 // - offsetHome(): a two-storey house drawn far from the plan's origin (x 12…20 m, y 8…14 m), as many Sweet Home 3D
 //   plans are, with a garden drawn as a room on a level of its own reaching far to one side — where the camera
 //   turns about.
+// - tiltedHome(): pieces turned about their horizontal axes (pitch, roll, both, mirrored, a model that does not
+//   fill its box) — where they lean and stand.
+// - shelfHome(): a shelf unit (Sweet Home 3D 7.2's own element for a piece with boards to put things on) in a
+//   furniture group and on its own, with a vase on a board.
+// - gableHome(): an attic whose gable walls rise to a ridge — a room along the ridge, one with a flat ceiling, one
+//   with its points in another order — over a storey with sloping walls as well.
+// - stairHome(): two storeys joined by staircases — a straight one, a mirrored and turned one with a cut corner, one
+//   that ends below the ceiling, one marked not to cut — and a third storey none of them reaches.
+// - cutOutHome(): openings that are not their whole box — an arched window, a slanted one as drawn, mirrored and
+//   turned, one not quite in line with its wall, and a door saved open, whose box is wider than its hole.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -361,4 +371,146 @@ export function roofHomeXml({gap = 30, names = ['Roof', 'Rotes Schieferdach']} =
 /** The house with a roof as .sh3d bytes. */
 export function roofHome(o) {
     return zip({'Home.xml': roofHomeXml(o), 'models/parts.mtl': MTL, 'models/slope.obj': slopeObj(), 'models/chair.obj': chairObj()});
+}
+
+/** A flat triangle, 0.1 thick, in a 1×0.1×1 box: tilted, it reaches less far than its box would. */
+function wedgeObj() {
+    const l = ['mtllib parts.mtl', 'g wedge', 'usemtl wood'];
+    for (const y of [0, 0.1]) for (const [x, z] of [[0, 0], [1, 0], [0, 1]]) l.push(`v ${x} ${y} ${z}`);
+    l.push('f 1 2 3', 'f 4 6 5', 'f 1 4 5 2', 'f 2 5 6 3', 'f 3 6 4 1');
+    return l.join('\n');
+}
+
+/** Pieces of 200 × 100 × 20 cm (width × depth × height), 50 cm above the floor, turned about their horizontal axes. */
+export const TILT = {pitch: 0.3, roll: 0.5, width: 2, depth: 1, height: 0.2, bottom: 0.5};
+export function tiltedHomeXml() {
+    const piece = (id, model, x, attrs) => `<pieceOfFurniture id='${id}' level='ground' name='Board' model='models/${model}.obj' x='${x}' y='300' elevation='50' width='200' depth='100' height='20' ${attrs}/>`;
+    const {pitch, roll} = TILT;
+    return `<?xml version='1.0'?>
+<home version='7200' name='tilted.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${room("id='room-inside' level='ground' name='Inside'", [0, 0], [2000, 600])}
+  ${piece('roll', 'box', 200, `roll='${roll}'`)}
+  ${piece('pitch', 'box', 500, `pitch='${pitch}'`)}
+  ${piece('both', 'box', 800, `pitch='${pitch}' roll='${roll}'`)}
+  ${piece('wedge', 'wedge', 1100, `roll='${roll}'`)}
+  ${piece('wedge-mirrored', 'wedge', 1400, `roll='${roll}' modelMirrored='true'`)}
+  ${piece('wedge-turned', 'wedge', 1700, `pitch='${pitch}' roll='${roll}' angle='1.2'`)}
+</home>`;
+}
+
+/** The tilted pieces' house as .sh3d bytes. */
+export function tiltedHome() {
+    return zip({'Home.xml': tiltedHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/wedge.obj': wedgeObj()});
+}
+
+/** Two shelf units, one of them in a group, and a box on a board of the first. */
+export function shelfHomeXml() {
+    return `<?xml version='1.0'?>
+<home version='7200' name='shelf.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${room("id='room-inside' level='ground' name='Inside'", [0, 0], [600, 400])}
+  <pieceOfFurniture id='vase' level='ground' name='Vase' model='models/box.obj' x='100' y='50' elevation='90' width='10' depth='10' height='20'/>
+  <shelfUnit id='shelf' level='ground' name='Shelf' model='models/chair.obj' x='100' y='50' angle='0' width='80' depth='30' height='180' color='FF3366CC'>
+    <shelf elevation='0.5'/>
+    <shelf xLower='0.05' yLower='0.0' zLower='0.55' xUpper='0.95' yUpper='1.0' zUpper='0.95'/>
+  </shelfUnit>
+  <furnitureGroup id='group-wall' level='ground' name='Wall' x='400' y='50' width='80' depth='30' height='180'>
+    <shelfUnit id='shelf-grouped' name='Shelf' model='models/chair.obj' x='400' y='50' width='80' depth='30' height='180'/>
+  </furnitureGroup>
+</home>`;
+}
+
+/** The shelves' house as .sh3d bytes. */
+export function shelfHome() {
+    return zip({'Home.xml': shelfHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/chair.obj': chairObj()});
+}
+
+/**
+ * A gable house, x 0…800, y 0…600 cm: the attic's side walls are 100 cm high, the gables rise to 300 cm at y 300,
+ * its level is 250 cm high. The rooms' points stand on the walls' inner faces, with one at each end of the ridge.
+ */
+export const GABLE = {attic: 262, knee: 100, ridge: 300, ridgeY: 300};
+export function gableHomeXml() {
+    const {attic, knee, ridge, ridgeY} = GABLE;
+    // clockwise from the back left corner, the gables (x = 800 and x = 0) as two walls each
+    const pts = [[0, 0, knee], [800, 0, knee], [800, ridgeY, ridge], [800, 600, knee], [0, 600, knee], [0, ridgeY, ridge]];
+    const walls = (prefix, level, share) => pts.map(([x, y, h], i) => {
+        const [x2, y2, h2] = pts[(i + 1) % 6];
+        return `<wall id='${prefix}-${i}' level='${level}' wallAtStart='${prefix}-${(i + 5) % 6}' wallAtEnd='${prefix}-${(i + 1) % 6}' xStart='${x}' yStart='${y}' xEnd='${x2}' yEnd='${y2}' height='${h * share}' heightAtEnd='${h2 * share}' thickness='20'/>`;
+    }).join('\n  ');
+    const poly = (attrs, points) => `<room ${attrs}>${points.map(([x, y]) => `<point x='${x}' y='${y}'/>`).join('')}</room>`;
+    const outline = [[10, 10], [790, 10], [790, 300], [790, 590], [10, 590], [10, 300]];
+    return `<?xml version='1.0'?>
+<home version='7200' name='gable.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  <level id='attic' name='Attic' elevation='${attic}' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${walls('wg', 'ground', 0.8)}
+  ${walls('wa', 'attic', 1)}
+  ${poly("id='room-below' level='ground' name='Below'", outline)}
+  ${poly("id='room-ridge' level='attic' name='Ridge'", outline)}
+  ${poly("id='room-ridge-turned' level='attic' name='Turned'", [...outline.slice(2), ...outline.slice(0, 2)].reverse())}
+  ${poly("id='room-flat' level='attic' name='Flat' ceilingFlat='true'", outline)}
+</home>`;
+}
+
+/** The gable house as .sh3d bytes, or the one room of it alone on its level. */
+export function gableHome(only = null) {
+    const xml = only ? gableHomeXml().replace(/<room id='([^']+)'.*?<\/room>/g, (m, id) => (id === only ? m : '')) : gableHomeXml();
+    return zip({'Home.xml': xml});
+}
+
+/**
+ * Three storeys, rooms of x 0…1000, y 0…600 cm; on the upper floor a second room, x 1000…1400. The straight stairs
+ * stand free in the room, the bent ones across the border of the two rooms above.
+ */
+export function stairHomeXml() {
+    const level = (id, i) => `<level id='${id}' name='${id}' elevation='${i * 262}' floorThickness='12.0' height='250.0' elevationIndex='0'/>`;
+    const stairs = (id, x, y, height, attrs) => `<pieceOfFurniture id='${id}' level='ground' name='Stairs' model='models/box.obj' x='${x}' y='${y}' width='100' depth='300' height='${height}' ${attrs}/>`;
+    return `<?xml version='1.0'?>
+<home version='7200' name='stairs.sh3d' wallHeight='250.0'>
+  ${['ground', 'upper', 'top'].map(level).join('')}
+  ${stairs('straight', 200, 300, 262, "staircaseCutOutShape='M0,0 v1 h1 v-1 z'")}
+  ${stairs('bent', 1000, 300, 250, "angle='1.5707964' modelMirrored='true' staircaseCutOutShape='M0,0 v1 h1 v-0.5 h-0.5 v-0.5 z'")}
+  ${stairs('low', 500, 300, 240, "staircaseCutOutShape='M0,0 v1 h1 v-1 z'")}
+  ${stairs('uncut', 650, 300, 262, "staircaseCutOutShape='false'")}
+  ${room("id='room-ground' level='ground' name='Down'", [0, 0], [1400, 600])}
+  ${room("id='room-upper' level='upper' name='Up'", [0, 0], [1000, 600])}
+  ${room("id='room-beside' level='upper' name='Beside'", [1000, 0], [1400, 600])}
+  ${room("id='room-top' level='top' name='Top'", [0, 0], [1000, 600])}
+</home>`;
+}
+
+/** The stairs' house as .sh3d bytes. */
+export function stairHome() {
+    return zip({'Home.xml': stairHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj()});
+}
+
+/**
+ * Windows of 100 × 100 cm, 80 cm up, in a wall along y = 400 (x 0…1200, 20 thick): what each is about is in its id.
+ * The door is 90 × 200 in its frame, from x 955; its leaf, hinged on the left, was saved turned by 180°, so its box
+ * in the file reaches 63 cm further to the left.
+ */
+export function cutOutHomeXml() {
+    const opening = (id, x, attrs) => `<doorOrWindow id='${id}' level='ground' name='Window' model='models/box.obj' x='${x}' y='400' elevation='80' width='100' depth='10' height='100' ${attrs}/>`;
+    const slant = "cutOutShape='M0,0 L0,1 L1,1 z'";
+    return `<?xml version='1.0'?>
+<home version='7200' name='cut-outs.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${rectWalls('w', 'ground', [0, 0], [1200, 400], true)}
+  ${opening('arch', 150, "cutOutShape='M0,1 v-0.5 a0.5,0.5 0 0,1 1,0 v0.5 z'")}
+  ${opening('slant', 350, slant)}
+  ${opening('slant-mirrored', 550, `${slant} modelMirrored='true'`)}
+  ${opening('slant-turned', 750, `${slant} angle='3.1415927'`)}
+  ${opening('slant-askew', 1130, `${slant} angle='0.03'`)}
+  <doorOrWindow id='door-open' level='ground' name='Door' model='models/pane-door.obj' x='968.5' y='403' elevation='0' width='153' depth='16' height='200' cutOutShape='M0,0 v1 h1 v-1 z' wallThickness='0.625' wallDistance='0' wallWidth='0.588235' wallLeft='0.411765' wallHeight='1' wallTop='0'>
+    <sash xAxis='0.470588' yAxis='0.625' width='0.470588' startAngle='0.0' endAngle='-1.5707964'/>
+    <transformation name='sweethome3d_hinge_1' matrix='-1 0 0 0.2 0 1 0 0 0 0 -1 0.2'/>
+  </doorOrWindow>
+</home>`;
+}
+
+/** The cut-outs' house as .sh3d bytes. */
+export function cutOutHome() {
+    return zip({'Home.xml': cutOutHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/pane-door.obj': paneDoorObj()});
 }
