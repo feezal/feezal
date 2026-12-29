@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {Vector3} from 'three';
 import {importSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
-import {tiltedHome, TILT} from './fixtures/house-3d/homes.js';
+import {tiltedHome, TILT, shelfHome} from './fixtures/house-3d/homes.js';
 
 async function importHome(bytes) {
     const {glb, report} = await importSh3d(bytes);
@@ -103,5 +103,17 @@ describe('tilted pieces', () => {
         const [cos, sin] = [Math.cos(1.2), Math.sin(1.2)];
         const back = piece(scene, 'ground', 'wedge-turned').map(([x, , z]) => [(x - 17) * cos + (z - 3) * sin, (z - 3) * cos - (x - 17) * sin]);
         for (const k of [0, 1]) expect(range(back, k)[0] + range(back, k)[1]).toBeCloseTo(0, 1);
+    });
+});
+
+describe('shelf units', () => {
+    it('are furniture like any other piece, alone and in a group', async () => {
+        const {scene, report} = await importHome(shelfHome());
+        const pieces = nodeOf(scene, 'ground', 'furniture').userData.pieces;
+        expect(pieces.map(p => p.id).sort()).toEqual(['shelf', 'shelf-grouped', 'vase']);
+        expect(pieces.find(p => p.id === 'shelf')).toMatchObject({kind: 'furniture', name: 'Shelf', room: 'room-inside', size: [0.8, 1.8, 0.3]});
+        expect(pieces.find(p => p.id === 'shelf-grouped').group).toBe('Wall');
+        expect(range(piece(scene, 'ground', 'shelf'), 1)[1]).toBeCloseTo(1.8, 2);
+        expect(report.counts.pieces).toBe(3);
     });
 });

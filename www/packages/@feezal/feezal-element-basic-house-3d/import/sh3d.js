@@ -152,10 +152,10 @@ export function parseHomeXml(xml) {
         };
     });
 
-    // pieceOfFurniture, doorOrWindow and light; furnitureGroup nests them (children carry absolute coordinates).
+    // pieceOfFurniture, doorOrWindow, light and shelfUnit; furnitureGroup nests them (children carry absolute coordinates).
     const pieces = [];
     const walk = (node, groupPath, inheritedLevel, groupVisible) => {
-        for (const tag of ['pieceOfFurniture', 'doorOrWindow', 'light']) {
+        for (const tag of ['pieceOfFurniture', 'doorOrWindow', 'light', 'shelfUnit']) {
             for (const p of node[tag] || []) {
                 const level = levelOf(p.level || inheritedLevel);
                 if (!p.id) idsGenerated.piece++;

@@ -17,6 +17,8 @@
 //   turns about.
 // - tiltedHome(): pieces turned about their horizontal axes (pitch, roll, both, mirrored, a model that does not
 //   fill its box) — where they lean and stand.
+// - shelfHome(): a shelf unit (Sweet Home 3D 7.2's own element for a piece with boards to put things on) in a
+//   furniture group and on its own, with a vase on a board.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -394,4 +396,26 @@ export function tiltedHomeXml() {
 /** The tilted pieces' house as .sh3d bytes. */
 export function tiltedHome() {
     return zip({'Home.xml': tiltedHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/wedge.obj': wedgeObj()});
+}
+
+/** Two shelf units, one of them in a group, and a box on a board of the first. */
+export function shelfHomeXml() {
+    return `<?xml version='1.0'?>
+<home version='7200' name='shelf.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${room("id='room-inside' level='ground' name='Inside'", [0, 0], [600, 400])}
+  <pieceOfFurniture id='vase' level='ground' name='Vase' model='models/box.obj' x='100' y='50' elevation='90' width='10' depth='10' height='20'/>
+  <shelfUnit id='shelf' level='ground' name='Shelf' model='models/chair.obj' x='100' y='50' angle='0' width='80' depth='30' height='180' color='FF3366CC'>
+    <shelf elevation='0.5'/>
+    <shelf xLower='0.05' yLower='0.0' zLower='0.55' xUpper='0.95' yUpper='1.0' zUpper='0.95'/>
+  </shelfUnit>
+  <furnitureGroup id='group-wall' level='ground' name='Wall' x='400' y='50' width='80' depth='30' height='180'>
+    <shelfUnit id='shelf-grouped' name='Shelf' model='models/chair.obj' x='400' y='50' width='80' depth='30' height='180'/>
+  </furnitureGroup>
+</home>`;
+}
+
+/** The shelves' house as .sh3d bytes. */
+export function shelfHome() {
+    return zip({'Home.xml': shelfHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/chair.obj': chairObj()});
 }
