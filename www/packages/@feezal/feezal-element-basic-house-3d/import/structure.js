@@ -1,7 +1,8 @@
 // Walls, floors, ceilings and slab edges built from the plan in Home.xml — our own construction from the
 // data: each wall is a prism along its axis; its two sides are mitred against the walls it is joined to
 // (wallAtStart / wallAtEnd); doors and windows standing in it cut rectangular openings; floors and ceilings
-// are the room polygons, triangulated.
+// are the room polygons, triangulated; under the roof a ceiling follows the walls' heights.
+import earcut from 'earcut';
 import {MeshBuf, toGl, polygonArea} from './geom.js';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -164,7 +165,7 @@ function subtract(lo, hi, cuts) {
     return parts.filter(([p, q]) => q - p > 0.01);
 }
 
-/** Build all walls. Returns {byLevel: Map<level, MeshBuf>, wallIds: Map<level, id[]>, cuts}. */
+/** Build all walls. Returns {byLevel: Map<level, MeshBuf>, wallIds: Map<level, id[]>, cuts, segments} (segments: for ceilings()). */
 export function buildWalls(home, problems) {
     const segs = segmentWalls(home.walls, problems);
     const doors = home.pieces.filter(p => p.tag === 'doorOrWindow' && p.visible && Number.isFinite(p.width));
@@ -236,14 +237,104 @@ export function buildWalls(home, problems) {
         if (!s.next) mesh.addQuad(toGl(c.A.end[0], c.A.end[1], baseZ), toGl(c.B.end[0], c.B.end[1], baseZ), toGl(c.B.end[0], c.B.end[1], top1), toGl(c.A.end[0], c.A.end[1], top1), capN(1));
     }
     if (shapedCuts) problems.add(`${shapedCuts} doors or windows with a non-rectangular shape are cut out as rectangles.`);
-    return {byLevel, wallIds: new Map([...wallIds].map(([k, v]) => [k, [...v]])), cuts};
+    return {byLevel, wallIds: new Map([...wallIds].map(([k, v]) => [k, [...v]])), cuts, segments: segs};
 }
 
-/** Add a room's floor, slab edge and ceiling to the level's meshes. */
-export function addRoom(room, meshes) {
+/** Does a wall stand on a level, or reach up into it from below? */
+function wallAtLevel(wall, level) {
+    const own = wall.level;
+    if (own === level) return true;
+    if (own.elevation === level.elevation) return own.elevationIndex < level.elevationIndex;
+    return own.elevation < level.elevation && own.elevation + Math.max(wall.height ?? 0, wall.heightAtEnd ?? 0) > level.elevation;
+}
+
+/**
+ * How high the ceilings of the top level are (cm, absolute); below it a ceiling is flat at its level's height. Like
+ * Sweet Home 3D: a room whose ceiling is not flat takes, at each of its points, the height of the wall corner
+ * nearest to it, so its ceiling follows gables and sloping walls; a flat one lies as high as the highest wall.
+ * `segments` are buildWalls()'s. Returns room → (x, y) → elevation, or null for the level's own height.
+ */
+export function topCeilings(home, segments) {
+    const top = home.levels[home.levels.length - 1];
+    const near = segments.filter(s => s.wall.level.viewable && wallAtLevel(s.wall, top));
+    if (!near.length) return () => null;
+    const heights = near.filter(s => s.wall.height !== undefined).flatMap(s => [s.h0, s.h1].map(h => s.wall.level.elevation + h));
+    const highest = heights.length ? Math.max(...heights) : null;
+    const points = near.flatMap(s => {
+        const {A, B} = corners(s), e = s.wall.level.elevation;
+        return [[B.start, s.h0], [B.end, s.h1], [A.end, s.h1], [A.start, s.h0]].map(([p, h]) => [p[0], p[1], e + h]);
+    });
+    const nearest = (x, y) => {
+        let best = null, d2 = Infinity;
+        for (const p of points) {
+            const d = (p[0] - x) ** 2 + (p[1] - y) ** 2;
+            if (d < d2 - 1e-6) [best, d2] = [p, d]; // corners that meet: the first wall's
+        }
+        return best[2];
+    };
+    return room => {
+        if (room.level !== top) return null;
+        if (!room.ceilingFlat) return nearest;
+        return highest === null ? null : () => highest;
+    };
+}
+
+/**
+ * Triangles of a plan polygon whose points have heights [[x, y, z], …]. How to span a surface between points that
+ * lie in no plane is open; of two ways across four of them this takes the higher one, so a ridge or a hip stays a
+ * ridge and no ceiling sags across the room.
+ */
+function spanHeights(pts) {
+    const idx = earcut(pts.flatMap(([x, y]) => [x, y]), [], 2);
+    const tris = [];
+    for (let i = 0; i < idx.length; i += 3) tris.push([idx[i], idx[i + 1], idx[i + 2]]);
+    const turn = (a, b, c) => cross(sub(pts[b], pts[a]), sub(pts[c], pts[a]));
+    for (let again = true, rounds = 0; again && rounds < 100; rounds++) {
+        again = false;
+        for (let i = 0; i < tris.length; i++) {
+            for (let j = i + 1; j < tris.length; j++) {
+                const shared = tris[i].filter(v => tris[j].includes(v));
+                if (shared.length !== 2) continue;
+                const [a, b] = shared;
+                const c = tris[i].find(v => !shared.includes(v)), d = tris[j].find(v => !shared.includes(v));
+                // the other diagonal c–d must cross a–b well inside
+                const ta = turn(c, d, a), tb = turn(c, d, b);
+                if (Math.abs(ta) < 1 || Math.abs(tb) < 1 || ta > 0 === tb > 0) continue;
+                const t = ta / (ta - tb);
+                const den = turn(a, b, c) - turn(a, b, d);
+                const u = turn(a, b, c) / den;
+                const ab = pts[a][2] + (pts[b][2] - pts[a][2]) * t, cd = pts[c][2] + (pts[d][2] - pts[c][2]) * u;
+                if (cd <= ab + 0.01) continue;
+                tris[i] = [c, d, a];
+                tris[j] = [c, d, b];
+                again = true;
+            }
+        }
+    }
+    return tris;
+}
+
+/** A ceiling between points of different heights, each triangle with its own normal, facing down. */
+function addSlopedCeiling(mesh, pts) {
+    for (const t of spanHeights(pts)) {
+        const [a, b, c] = t.map(i => pts[i]);
+        const u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]);
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const len = Math.hypot(...n) * (n[2] > 0 ? -1 : 1);
+        if (Math.abs(len) < 1e-6) continue;
+        mesh.addPolygon([a, b, c].map(p => toGl(...p)), [n[0] / len, n[2] / len, n[1] / len]);
+    }
+}
+
+/**
+ * Add a room's floor, slab edge and ceiling to the level's meshes. `ceilingAt` is what topCeilings() has for the
+ * room. Returns the height of the ceiling's highest point above the floor (cm; the level's height without a
+ * ceiling).
+ */
+export function addRoom(room, meshes, ceilingAt = null) {
     const lvl = room.level;
     const pts = room.points;
-    if (pts.length < 3) return;
+    if (pts.length < 3) return lvl.height;
     if (room.floorVisible) {
         meshes.floors.addPolygon(pts.map(([x, y]) => toGl(x, y, lvl.elevation)), [0, 1, 0]);
         // the slab edge: visible when a storey is lifted away from the one below
@@ -258,7 +349,9 @@ export function addRoom(room, meshes) {
             meshes.slabs.addQuad(toGl(a[0], a[1], z0), toGl(b[0], b[1], z0), toGl(b[0], b[1], z1), toGl(a[0], a[1], z1), unit(toGl(nPlan[0], nPlan[1], 0)));
         }
     }
-    if (room.ceilingVisible) {
-        meshes.ceilings.addPolygon(pts.map(([x, y]) => toGl(x, y, lvl.elevation + lvl.height)), [0, -1, 0]);
-    }
+    if (!room.ceilingVisible) return lvl.height;
+    const tops = pts.map(([x, y]) => (ceilingAt ? ceilingAt(x, y) : lvl.elevation + lvl.height));
+    if (tops.every(z => Math.abs(z - tops[0]) < 0.01)) meshes.ceilings.addPolygon(pts.map(([x, y]) => toGl(x, y, tops[0])), [0, -1, 0]);
+    else addSlopedCeiling(meshes.ceilings, pts.map(([x, y], i) => [x, y, tops[i]]));
+    return Math.max(...tops) - lvl.elevation;
 }

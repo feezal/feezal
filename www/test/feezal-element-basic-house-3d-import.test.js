@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {Vector3} from 'three';
 import {importSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
-import {tiltedHome, TILT, shelfHome} from './fixtures/house-3d/homes.js';
+import {tiltedHome, TILT, shelfHome, gableHome, GABLE} from './fixtures/house-3d/homes.js';
 
 async function importHome(bytes) {
     const {glb, report} = await importSh3d(bytes);
@@ -115,5 +115,53 @@ describe('shelf units', () => {
         expect(pieces.find(p => p.id === 'shelf-grouped').group).toBe('Wall');
         expect(range(piece(scene, 'ground', 'shelf'), 1)[1]).toBeCloseTo(1.8, 2);
         expect(report.counts.pieces).toBe(3);
+    });
+});
+
+/** The height (world y) at a plan point of the triangles that cover it, seen from above. */
+function heightsAt(triangles, x, z) {
+    const out = [];
+    for (const [a, b, c] of triangles) {
+        const den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+        if (Math.abs(den) < 1e-9) continue;
+        const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / den;
+        const v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / den;
+        if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) out.push(u * a[1] + v * b[1] + (1 - u - v) * c[1]);
+    }
+    return out;
+}
+
+describe('ceilings under the roof', () => {
+    const {attic, knee, ridge} = GABLE;
+    const ceiling = async (id, level = 'attic') => {
+        const {scene} = await importHome(gableHome(id));
+        return {...meshOf(nodeOf(scene, level, 'ceilings')), room: nodeOf(scene, level, 'room').userData};
+    };
+
+    it('follow the gable and the low walls, whatever point the room starts with', async () => {
+        for (const id of ['room-ridge', 'room-ridge-turned']) {
+            const {triangles, room} = await ceiling(id);
+            expect(triangles, id).toHaveLength(4);
+            // along the ridge, on the low walls, and half way down each slope
+            for (const x of [1, 4, 7]) {
+                for (const [z, h] of [[3, ridge], [0.11, knee], [5.89, knee], [1.55, (knee + ridge) / 2], [4.45, (knee + ridge) / 2]]) {
+                    for (const y of heightsAt(triangles, x + 0.01, z)) expect(y, `${id} at ${x}, ${z}`).toBeCloseTo((attic + h) / 100, 1);
+                }
+            }
+            expect(room.ceilingHeight).toBe(ridge / 100);
+        }
+    });
+
+    it('are flat as high as the highest wall when the room says so', async () => {
+        const {vertices, room} = await ceiling('room-flat');
+        for (const v of vertices) expect(v[1]).toBeCloseTo((attic + ridge) / 100, 2);
+        expect(room.ceilingHeight).toBe(ridge / 100);
+    });
+
+    it('stay flat at the level\'s height below the top level', async () => {
+        const {vertices, room} = await ceiling('room-below', 'ground');
+        expect(vertices).toHaveLength(6);
+        for (const v of vertices) expect(v[1]).toBeCloseTo(2.5, 2);
+        expect(room.ceilingHeight).toBe(2.5);
     });
 });

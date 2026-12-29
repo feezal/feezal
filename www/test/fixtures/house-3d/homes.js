@@ -19,6 +19,8 @@
 //   fill its box) — where they lean and stand.
 // - shelfHome(): a shelf unit (Sweet Home 3D 7.2's own element for a piece with boards to put things on) in a
 //   furniture group and on its own, with a vase on a board.
+// - gableHome(): an attic whose gable walls rise to a ridge — a room along the ridge, one with a flat ceiling, one
+//   with its points in another order — over a storey with sloping walls as well.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -418,4 +420,38 @@ export function shelfHomeXml() {
 /** The shelves' house as .sh3d bytes. */
 export function shelfHome() {
     return zip({'Home.xml': shelfHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/chair.obj': chairObj()});
+}
+
+/**
+ * A gable house, x 0…800, y 0…600 cm: the attic's side walls are 100 cm high, the gables rise to 300 cm at y 300,
+ * its level is 250 cm high. The rooms' points stand on the walls' inner faces, with one at each end of the ridge.
+ */
+export const GABLE = {attic: 262, knee: 100, ridge: 300, ridgeY: 300};
+export function gableHomeXml() {
+    const {attic, knee, ridge, ridgeY} = GABLE;
+    // clockwise from the back left corner, the gables (x = 800 and x = 0) as two walls each
+    const pts = [[0, 0, knee], [800, 0, knee], [800, ridgeY, ridge], [800, 600, knee], [0, 600, knee], [0, ridgeY, ridge]];
+    const walls = (prefix, level, share) => pts.map(([x, y, h], i) => {
+        const [x2, y2, h2] = pts[(i + 1) % 6];
+        return `<wall id='${prefix}-${i}' level='${level}' wallAtStart='${prefix}-${(i + 5) % 6}' wallAtEnd='${prefix}-${(i + 1) % 6}' xStart='${x}' yStart='${y}' xEnd='${x2}' yEnd='${y2}' height='${h * share}' heightAtEnd='${h2 * share}' thickness='20'/>`;
+    }).join('\n  ');
+    const poly = (attrs, points) => `<room ${attrs}>${points.map(([x, y]) => `<point x='${x}' y='${y}'/>`).join('')}</room>`;
+    const outline = [[10, 10], [790, 10], [790, 300], [790, 590], [10, 590], [10, 300]];
+    return `<?xml version='1.0'?>
+<home version='7200' name='gable.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  <level id='attic' name='Attic' elevation='${attic}' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${walls('wg', 'ground', 0.8)}
+  ${walls('wa', 'attic', 1)}
+  ${poly("id='room-below' level='ground' name='Below'", outline)}
+  ${poly("id='room-ridge' level='attic' name='Ridge'", outline)}
+  ${poly("id='room-ridge-turned' level='attic' name='Turned'", [...outline.slice(2), ...outline.slice(0, 2)].reverse())}
+  ${poly("id='room-flat' level='attic' name='Flat' ceilingFlat='true'", outline)}
+</home>`;
+}
+
+/** The gable house as .sh3d bytes, or the one room of it alone on its level. */
+export function gableHome(only = null) {
+    const xml = only ? gableHomeXml().replace(/<room id='([^']+)'.*?<\/room>/g, (m, id) => (id === only ? m : '')) : gableHomeXml();
+    return zip({'Home.xml': xml});
 }
