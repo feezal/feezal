@@ -186,6 +186,7 @@ export function parseHomeXml(xml) {
                     power: num(p.power),
                     lightSources: (p.lightSource || []).map(s => ({x: num(s.x), y: num(s.y), z: num(s.z), color: argb(s.color), diameter: num(s.diameter)})),
                     staircase: !!p.staircaseCutOutShape,
+                    staircaseCutOutShape: p.staircaseCutOutShape ?? null,
                     properties: Object.fromEntries((p.property || []).map(pr => [pr.name, pr.value])),
                 });
             }

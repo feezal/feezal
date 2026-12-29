@@ -21,6 +21,8 @@
 //   furniture group and on its own, with a vase on a board.
 // - gableHome(): an attic whose gable walls rise to a ridge — a room along the ridge, one with a flat ceiling, one
 //   with its points in another order — over a storey with sloping walls as well.
+// - stairHome(): two storeys joined by staircases — a straight one, a mirrored and turned one with a cut corner, one
+//   that ends below the ceiling, one marked not to cut — and a third storey none of them reaches.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -454,4 +456,30 @@ export function gableHomeXml() {
 export function gableHome(only = null) {
     const xml = only ? gableHomeXml().replace(/<room id='([^']+)'.*?<\/room>/g, (m, id) => (id === only ? m : '')) : gableHomeXml();
     return zip({'Home.xml': xml});
+}
+
+/**
+ * Three storeys, rooms of x 0…1000, y 0…600 cm; on the upper floor a second room, x 1000…1400. The straight stairs
+ * stand free in the room, the bent ones across the border of the two rooms above.
+ */
+export function stairHomeXml() {
+    const level = (id, i) => `<level id='${id}' name='${id}' elevation='${i * 262}' floorThickness='12.0' height='250.0' elevationIndex='0'/>`;
+    const stairs = (id, x, y, height, attrs) => `<pieceOfFurniture id='${id}' level='ground' name='Stairs' model='models/box.obj' x='${x}' y='${y}' width='100' depth='300' height='${height}' ${attrs}/>`;
+    return `<?xml version='1.0'?>
+<home version='7200' name='stairs.sh3d' wallHeight='250.0'>
+  ${['ground', 'upper', 'top'].map(level).join('')}
+  ${stairs('straight', 200, 300, 262, "staircaseCutOutShape='M0,0 v1 h1 v-1 z'")}
+  ${stairs('bent', 1000, 300, 250, "angle='1.5707964' modelMirrored='true' staircaseCutOutShape='M0,0 v1 h1 v-0.5 h-0.5 v-0.5 z'")}
+  ${stairs('low', 500, 300, 240, "staircaseCutOutShape='M0,0 v1 h1 v-1 z'")}
+  ${stairs('uncut', 650, 300, 262, "staircaseCutOutShape='false'")}
+  ${room("id='room-ground' level='ground' name='Down'", [0, 0], [1400, 600])}
+  ${room("id='room-upper' level='upper' name='Up'", [0, 0], [1000, 600])}
+  ${room("id='room-beside' level='upper' name='Beside'", [1000, 0], [1400, 600])}
+  ${room("id='room-top' level='top' name='Top'", [0, 0], [1000, 600])}
+</home>`;
+}
+
+/** The stairs' house as .sh3d bytes. */
+export function stairHome() {
+    return zip({'Home.xml': stairHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj()});
 }

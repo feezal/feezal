@@ -1,9 +1,11 @@
 // Walls, floors, ceilings and slab edges built from the plan in Home.xml — our own construction from the
 // data: each wall is a prism along its axis; its two sides are mitred against the walls it is joined to
 // (wallAtStart / wallAtEnd); doors and windows standing in it cut rectangular openings; floors and ceilings
-// are the room polygons, triangulated; under the roof a ceiling follows the walls' heights.
+// are the room polygons, triangulated; under the roof a ceiling follows the walls' heights, and
+// staircases cut their wells.
 import earcut from 'earcut';
 import {MeshBuf, toGl, polygonArea} from './geom.js';
+import {cutOut, region} from './plane.js';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
@@ -326,32 +328,82 @@ function addSlopedCeiling(mesh, pts) {
     }
 }
 
+/** What a staircase cuts out of floors and ceilings, on the plan (cm): its cut-out, given in its own unit square. */
+function stairRings(p) {
+    const c = Math.cos(p.angle), s = Math.sin(p.angle);
+    return cutOut(p.staircaseCutOutShape, 1 / Math.max(p.width, p.depth)).map(ring => ring.map(([u, v]) => {
+        const x = ((p.modelMirrored ? 1 - u : u) - 0.5) * p.width, y = (v - 0.5) * p.depth;
+        return [p.x + c * x - s * y, p.y + s * x + c * y];
+    }));
+}
+
+/**
+ * The stair wells: level → {floor, ceiling}, the shapes (lists of rings, cm) that staircases cut out of the rooms'
+ * floors and ceilings there. A staircase, whatever level it is drawn on, opens a floor when it starts below the floor
+ * and reaches the underside of its slab, and a ceiling when it starts below it and reaches it; the ceilings of the top
+ * level stay whole.
+ */
+export function stairWells(home) {
+    const stairs = home.implicitLevel ? [] : home.pieces
+        .filter(p => p.staircaseCutOutShape && !/^false$/i.test(p.staircaseCutOutShape) && p.visible && p.level.visible && p.level.viewable)
+        .filter(p => [p.x, p.y, p.width, p.depth, p.height].every(Number.isFinite))
+        .map(p => ({rings: stairRings(p), from: p.level.elevation + p.elevation, to: p.level.elevation + p.elevation + p.height}));
+    const top = home.levels[home.levels.length - 1];
+    return new Map(home.levels.map(l => {
+        const slab = l.elevation === home.levels[0].elevation ? 0 : l.floorThickness, ceiling = l.elevation + l.height;
+        const cut = (at, reach) => stairs.filter(s => s.from < at && s.to >= reach - 0.001).map(s => s.rings);
+        return [l, {floor: cut(l.elevation, l.elevation - slab), ceiling: l === top ? [] : cut(ceiling, ceiling)}];
+    }));
+}
+
+/** A room's polygon without the shapes cut out of it: {parts, holes} as region() gives them; null when none meets it. */
+function cutRoom(pts, shapes) {
+    if (!shapes.length) return null;
+    const holes = region([[pts], ...shapes], (room, ...cut) => room && cut.some(Boolean));
+    return holes.length ? {parts: region([[pts], ...shapes], (room, ...cut) => room && !cut.some(Boolean)), holes} : null;
+}
+
 /**
  * Add a room's floor, slab edge and ceiling to the level's meshes. `ceilingAt` is what topCeilings() has for the
- * room. Returns the height of the ceiling's highest point above the floor (cm; the level's height without a
- * ceiling).
+ * room, `wells` what stairWells() has for its level. Returns {ceilingHeight, holes}: the height of the ceiling's
+ * highest point above the floor (cm; the level's height without a ceiling), and the rings cut out of the floor.
  */
-export function addRoom(room, meshes, ceilingAt = null) {
+export function addRoom(room, meshes, {ceilingAt = null, wells = {floor: [], ceiling: []}} = {}) {
     const lvl = room.level;
     const pts = room.points;
-    if (pts.length < 3) return lvl.height;
+    if (pts.length < 3) return {ceilingHeight: lvl.height, holes: []};
+    const floor = cutRoom(pts, wells.floor);
     if (room.floorVisible) {
-        meshes.floors.addPolygon(pts.map(([x, y]) => toGl(x, y, lvl.elevation)), [0, 1, 0]);
-        // the slab edge: visible when a storey is lifted away from the one below
-        const ccw = polygonArea(pts) > 0;
         const z0 = lvl.elevation - lvl.floorThickness, z1 = lvl.elevation;
-        for (let i = 0; i < pts.length; i++) {
-            const a = pts[i], b = pts[(i + 1) % pts.length];
-            const e = sub(b, a);
-            const len = Math.hypot(...e);
-            if (len < 0.01) continue;
-            const nPlan = ccw ? [e[1] / len, -e[0] / len] : [-e[1] / len, e[0] / len];
-            meshes.slabs.addQuad(toGl(a[0], a[1], z0), toGl(b[0], b[1], z0), toGl(b[0], b[1], z1), toGl(a[0], a[1], z1), unit(toGl(nPlan[0], nPlan[1], 0)));
+        const at = z => ([x, y]) => toGl(x, y, z);
+        // the slab edge: visible when a storey is lifted away from the one below, and in a stair well
+        const edge = (ring, ccw) => {
+            for (let i = 0; i < ring.length; i++) {
+                const a = ring[i], b = ring[(i + 1) % ring.length];
+                const e = sub(b, a);
+                const len = Math.hypot(...e);
+                if (len < 0.01) continue;
+                const nPlan = ccw ? [e[1] / len, -e[0] / len] : [-e[1] / len, e[0] / len];
+                meshes.slabs.addQuad(at(z0)(a), at(z0)(b), at(z1)(b), at(z1)(a), unit(toGl(nPlan[0], nPlan[1], 0)));
+            }
+        };
+        if (!floor) {
+            meshes.floors.addPolygon(pts.map(at(z1)), [0, 1, 0]);
+            edge(pts, polygonArea(pts) > 0);
+        } else {
+            for (const {outer, holes} of floor.parts) {
+                meshes.floors.addPolygon(outer.map(at(z1)), [0, 1, 0], holes.map(h => h.map(at(z1))));
+                for (const ring of [outer, ...holes]) edge(ring, true); // the floor lies on the left of each
+            }
         }
     }
-    if (!room.ceilingVisible) return lvl.height;
+    const holes = floor ? floor.holes.map(h => h.outer) : [];
+    if (!room.ceilingVisible) return {ceilingHeight: lvl.height, holes};
     const tops = pts.map(([x, y]) => (ceilingAt ? ceilingAt(x, y) : lvl.elevation + lvl.height));
-    if (tops.every(z => Math.abs(z - tops[0]) < 0.01)) meshes.ceilings.addPolygon(pts.map(([x, y]) => toGl(x, y, tops[0])), [0, -1, 0]);
+    const flat = ring => ring.map(([x, y]) => toGl(x, y, tops[0]));
+    const ceiling = cutRoom(pts, wells.ceiling);
+    if (ceiling) for (const p of ceiling.parts) meshes.ceilings.addPolygon(flat(p.outer), [0, -1, 0], p.holes.map(flat));
+    else if (tops.every(z => Math.abs(z - tops[0]) < 0.01)) meshes.ceilings.addPolygon(flat(pts), [0, -1, 0]);
     else addSlopedCeiling(meshes.ceilings, pts.map(([x, y], i) => [x, y, tops[i]]));
-    return Math.max(...tops) - lvl.elevation;
+    return {ceilingHeight: Math.max(...tops) - lvl.elevation, holes};
 }

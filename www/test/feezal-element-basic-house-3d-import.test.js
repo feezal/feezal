@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {Vector3} from 'three';
 import {importSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
-import {tiltedHome, TILT, shelfHome, gableHome, GABLE} from './fixtures/house-3d/homes.js';
+import {tiltedHome, TILT, shelfHome, gableHome, GABLE, stairHome} from './fixtures/house-3d/homes.js';
 
 async function importHome(bytes) {
     const {glb, report} = await importSh3d(bytes);
@@ -163,5 +163,73 @@ describe('ceilings under the roof', () => {
         expect(vertices).toHaveLength(6);
         for (const v of vertices) expect(v[1]).toBeCloseTo(2.5, 2);
         expect(room.ceilingHeight).toBe(2.5);
+    });
+});
+
+describe('stair wells', () => {
+    let scene;
+    beforeAll(async () => {
+        ({scene} = await importHome(stairHome()));
+    });
+    const rooms = level => {
+        const out = {};
+        scene.traverse(o => {
+            if (o.userData.kind === 'room' && o.userData.level === level) out[o.userData.id] = o.userData;
+        });
+        return out;
+    };
+    const covered = (level, kind, x, z) => heightsAt(meshOf(nodeOf(scene, level, kind)).triangles, x, z).length > 0;
+    // a point in the straight stairs' well, one in each part of the bent ones' (turned by 90°, mirrored: x 850…1150,
+    // y 250…350, without the quarter at x > 1000, y < 300), and some where the floor stays
+    const open = [[2.1, 2], [1.6, 4.4], [9.5, 2.7], [9.5, 3.3]];
+    const closed = [[1.4, 3], [2.6, 3], [2.1, 4.6], [5.1, 3.1], [6.4, 3.1], [8.4, 3.1], [9.5, 3.6]];
+
+    it('cut the floor above and the ceiling below', () => {
+        for (const [x, z] of open) {
+            expect(covered('upper', 'floors', x, z), `floor at ${x}, ${z}`).toBe(false);
+            expect(covered('ground', 'ceilings', x, z), `ceiling at ${x}, ${z}`).toBe(false);
+        }
+        for (const [x, z] of closed) {
+            expect(covered('upper', 'floors', x, z), `floor at ${x}, ${z}`).toBe(true);
+            expect(covered('ground', 'ceilings', x, z), `ceiling at ${x}, ${z}`).toBe(true);
+        }
+        // half of the bent stairs lies in the room beside, with the quarter that is not cut out
+        expect([covered('upper', 'floors', 11, 2.7), covered('upper', 'floors', 11, 3.3)]).toEqual([true, false]);
+    });
+
+    it('leave the floor the stairs stand on and the storey above the next alone', () => {
+        for (const [x, z] of open) {
+            expect(covered('ground', 'floors', x, z)).toBe(true);
+            expect(covered('upper', 'ceilings', x, z)).toBe(true);
+            expect(covered('top', 'floors', x, z)).toBe(true);
+        }
+        expect(rooms('ground')['room-ground'].holes).toBeUndefined();
+        expect(rooms('top')['room-top'].holes).toBeUndefined();
+    });
+
+    it('are named in the rooms, each room with its own part', () => {
+        const {'room-upper': upper, 'room-beside': beside} = rooms('upper');
+        expect(upper.polygon).toEqual([[0, 0], [10, 0], [10, 6], [0, 6]]);
+        expect(upper.holes).toHaveLength(2);
+        const box = ring => [...range(ring, 0), ...range(ring, 1)];
+        const [straight, bent] = [...upper.holes].sort((a, b) => a[0][0] - b[0][0]);
+        expect(box(straight)).toEqual([1.5, 2.5, 1.5, 4.5]);
+        expect(box(bent)).toEqual([8.5, 10, 2.5, 3.5]);
+        expect(beside.holes).toHaveLength(1);
+        expect(range(beside.holes[0], 0)).toEqual([10, 11.5]);
+    });
+
+    it('show the edge of the slab all around', () => {
+        // the straight stairs' well: a wall of the slab's thickness that faces into it on each side
+        const {triangles} = meshOf(nodeOf(scene, 'upper', 'slabs'));
+        for (const [axis, at, into] of [[0, 1.5, 1], [0, 2.5, -1], [2, 1.5, 1], [2, 4.5, -1]]) {
+            const side = triangles.filter(t => t.every(p => Math.abs(p[axis] - at) < 0.005 && p[0] > 1.4 && p[0] < 2.6));
+            expect(side, `${axis} ${at}`).toHaveLength(2);
+            for (const [a, b, c] of side) {
+                const [o, q] = axis === 0 ? [1, 2] : [0, 1];
+                const n = (b[o] - a[o]) * (c[q] - a[q]) - (b[q] - a[q]) * (c[o] - a[o]);
+                expect(Math.sign(n)).toBe(into);
+            }
+        }
     });
 });

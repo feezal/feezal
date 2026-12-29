@@ -2,7 +2,7 @@
 // house GLB and a report out. Runs in a Web Worker in the editor (see worker.js) and in Node for the tests.
 import {MeshoptSimplifier} from 'meshoptimizer';
 import {openSh3d, parseHomeXml} from './sh3d.js';
-import {buildWalls, addRoom, topCeilings} from './structure.js';
+import {buildWalls, addRoom, topCeilings, stairWells} from './structure.js';
 import {ModelLibrary, pieceTransform, placeGroup, slotColors, slotModes} from './models.js';
 import {DEFAULT_BUDGET, wantedBudget, looksLikeVegetation, allocate} from './budget.js';
 import {MeshBuf, CM, toGl, round3, polygonArea, pointInPolygon, mat4} from './geom.js';
@@ -112,7 +112,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
     // --- structure ---
     onProgress('structure', 0, 1);
     const {byLevel: wallsByLevel, wallIds, cuts, segments} = buildWalls(home, problems);
-    const ceilingOf = topCeilings(home, segments);
+    const ceilingOf = topCeilings(home, segments), wells = stairWells(home);
     const levels = home.levels.map(level => ({
         level,
         walls: wallsByLevel.get(level) || new MeshBuf(),
@@ -131,7 +131,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
     for (const r of home.rooms) {
         if (r.points.length < 3 || !r.points.every(p => p.every(Number.isFinite))) continue;
         const lv = L(r.level);
-        const ceilingHeight = addRoom(r, lv, ceilingOf(r));
+        const {ceilingHeight, holes} = addRoom(r, lv, {ceilingAt: ceilingOf(r), wells: wells.get(r.level)});
         const pts = r.points;
         let cx = 0, cy = 0;
         for (const [x, y] of pts) [cx, cy] = [cx + x, cy + y];
@@ -141,6 +141,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
                 kind: KIND.room, id: r.id, idSource: r.idSource, name: r.name, level: r.level.id,
                 area: Math.round((Math.abs(polygonArea(pts)) / 10000) * 100) / 100,
                 polygon: pts.map(([x, y]) => [round3(x * CM), round3(y * CM)]),
+                ...(holes.length ? {holes: holes.map(h => h.map(([x, y]) => [round3(x * CM), round3(y * CM)]))} : {}),
                 centre: toGl(cx / pts.length, cy / pts.length, r.level.elevation).map(round3),
                 floorElevation: round3(r.level.elevation * CM), ceilingHeight: round3(ceilingHeight * CM),
                 floorVisible: r.floorVisible, ceilingVisible: r.ceilingVisible,
@@ -248,10 +249,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
         if (p.creator) extras.creator = p.creator;
         if (p.license) extras.license = p.license;
         if (Object.keys(p.properties).length) extras.properties = p.properties;
-        if (p.staircase) {
-            extras.staircase = true;
-            problems.add('Staircases do not cut a hole into the floor above yet.');
-        }
+        if (p.staircase) extras.staircase = true;
         const target = x.kind === KIND.furniture ? (x.isOutdoor ? 'outdoor' : 'furniture') : x.kind === KIND.lights ? 'lights' : 'openings';
         const ranges = {};
         for (const g of variant.groups) {
