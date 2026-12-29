@@ -181,7 +181,11 @@ export function storeyPlan(o) {
             }
             if (!bound && !attrs) return svg`<rect class="furniture" transform="${fp.transform}" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>`;
             if ((st.switch || st.device)?.on) cls.push('on');
-            mark = svg`<rect class="mark" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>`;
+            // furniture that moves: an open wardrobe, a curtain as far as it is drawn
+            if (st.contact?.contact === 'open' || st.contact?.contact === 'tilted') cls.push('open');
+            const drawn = Number.isFinite(st.blind?.position) ? 1 - Math.max(0, Math.min(100, st.blind.position)) / 100 : 0;
+            mark = svg`<rect class="mark" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>
+                ${drawn > 0.01 ? svg`<rect class="blind" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w * drawn}" height="${fp.d}"></rect>` : nothing}`;
             return pieceG(p, cls, fp.transform, mark, attrs);
         })}
     </svg>`;

@@ -4,6 +4,7 @@
 import {KIND, isHouse} from '../format.js';
 import {groupStoreys} from './camera.js';
 import {buildIndex} from '../bindings.js';
+import {withMoves} from './moving.js';
 
 /** Can this browser draw the 3D house (three.js needs WebGL 2)? */
 export function webgl2Available() {
@@ -72,15 +73,16 @@ export function readPlan(buffer) {
         const lx = extras(li);
         if (lx.kind !== KIND.level) continue;
         const rooms = [];
-        const pieces = [];
+        const pieces = [], parts = [];
         for (const ci of nodes[li].children || []) {
             const cx = extras(ci);
             if (cx.kind === KIND.room && Array.isArray(cx.polygon)) rooms.push(cx);
+            for (const i of nodes[ci].children || []) if (extras(i).kind === KIND.moving) parts.push(extras(i));
             if (Array.isArray(cx.pieces)) {
                 for (const p of cx.pieces) if (p?.id) pieces.push({...p, kind: p.kind === 'lights' ? 'light' : p.kind, group: cx.kind});
             }
         }
-        levels.push({...lx, rooms, pieces});
+        levels.push({...lx, rooms, pieces: withMoves(pieces, parts)});
     }
     levels.sort((a, b) => a.elevation - b.elevation || (a.elevationIndex ?? 0) - (b.elevationIndex ?? 0));
     const storeys = groupStoreys(levels);

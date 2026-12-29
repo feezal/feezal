@@ -522,6 +522,11 @@ export class HouseView {
         const house = houseNode && isHouse(houseNode.userData) ? houseNode.userData : null;
         const meshes = [];
         const levelNodes = new Map();
+        // a part that moves belongs with its piece: indoor furniture, the garden, a lamp
+        const kindOfPiece = new Map();
+        root.traverse(o => {
+            for (const p of Array.isArray(o.userData?.pieces) ? o.userData.pieces : []) if (p?.id && ROLE_OF_KIND[o.userData.kind]) kindOfPiece.set(p.id, o.userData.kind);
+        });
         const walk = (o, ctx) => {
             const ud = o.userData || {};
             let next = ctx;
@@ -530,6 +535,9 @@ export class HouseView {
                 next = {...ctx, level: ud.id};
             } else if (ROLE_OF_KIND[ud.kind]) {
                 next = {...ctx, role: ROLE_OF_KIND[ud.kind], kind: ud.kind};
+            } else if (ud.kind === KIND.moving) {
+                const kind = kindOfPiece.get(ud.piece) ?? KIND.furniture;
+                next = {...ctx, role: ROLE_OF_KIND[kind], kind};
             }
             if (o.isMesh) {
                 o.userData.originalMaterial = o.material;
@@ -943,6 +951,7 @@ export class HouseView {
             else if (m.kind === KIND.outdoor) m.mesh.visible = !!this.opts.furniture && !!this.opts.outdoor;
         }
         this._natural?.syncGround();
+        this.stateLayer?.syncPictures();
         this.requestRender();
     }
 
@@ -1447,7 +1456,7 @@ export class HouseView {
                 } else if (u?.fzRoofOn.value && h.point.y > u.fzRoofY.value) return false;
             }
             if (this._cutH === null) return true;
-            return !(rec && CUT_ROLES.has(rec.role) && this._isCut(h.point));
+            return !((rec ? CUT_ROLES.has(rec.role) : h.object.name.startsWith('pane:')) && this._isCut(h.point));
         });
         // a solid ground hides the cellar beside its opening
         const ground = this._natural?.ground?.userData.solid ? ray.intersectObject(this._natural.ground, false)[0] : null;
