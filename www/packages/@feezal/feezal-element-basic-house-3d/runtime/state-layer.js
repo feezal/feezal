@@ -11,7 +11,7 @@ import {
     AdditiveBlending, PlaneGeometry, BoxGeometry, Vector2, ShapeUtils, DoubleSide, Quaternion, Vector3,
 } from 'three';
 import {KIND} from '../format.js';
-import {hasCurtain, curtainPlane, curtainGeometry} from './shutter.js';
+import {hasCurtain, curtainPlane, curtainGeometry, roofPane} from './shutter.js';
 import {motionOf, drawnState, setRest, turnAt, applyMotion} from './motion.js';
 import {withMoves} from './moving.js';
 import {hasPicture, visiblePicture, pictureGeometry, pictureTexture} from './projection.js';
@@ -759,7 +759,7 @@ export class StateLayer {
             const plane = curtainPlane(piece);
             const length = plane.length * Math.max(0, Math.min(1, closed));
             if (length < 0.01 || !node) return;
-            const mesh = new Mesh(curtainGeometry(piece.shutter.kind, {width: plane.width, length, out: plane.out, fine}));
+            const mesh = new Mesh(curtainGeometry(piece.shutter.kind, {width: plane.width, length, out: plane.out, fine, cheeks: Number.isFinite(piece.tilt) ? 0.1 : 0}));
             mesh.position.copy(plane.top);
             mesh.quaternion.copy(plane.quaternion);
             mesh.name = `pane:${piece.id}`;
@@ -785,7 +785,8 @@ export class StateLayer {
         if (position === null || position === undefined) return;
         const closed = 1 - Math.max(0, Math.min(100, position)) / 100;
         const [w, h, d] = piece.size || [1, 1, 0.2];
-        const height = h * closed;
+        const roof = Number.isFinite(piece.tilt) ? roofPane(piece) : null; // in the roof's plane
+        const height = (roof ? roof.length : h) * closed;
         if (height < 0.01) return;
         const a = piece.angle || 0;
         const [x, y, z] = piece.position || [0, 0, 0];
@@ -798,6 +799,10 @@ export class StateLayer {
         }));
         mesh.position.set(x + n[0] * side, y + h - height / 2, z + n[1] * side);
         mesh.rotation.y = -a;
+        if (roof) {
+            mesh.position.copy(roof.top).addScaledVector(roof.up, -height / 2);
+            mesh.quaternion.copy(roof.quaternion);
+        }
         mesh.name = `pane:${piece.id}`;
         mesh.userData.pieceId = piece.id;
         mesh.userData.overlay = true;

@@ -16,6 +16,8 @@
 //                             [width, height, depth] of the closed curtain's box, in the opening's frame, motion:
 //                             {type: 'roll', by}}` — `by` points from the lowered end to where it is wound up. The curtain has
 //                             no mesh; the view draws it, let down from the top as far as its device says (else `closed`)
+//                             a roof window (optional, SourHouse3D) has `tilt`, the roof's pitch from the horizontal in
+//                             radians; its `angle` as ever, its front looks into the room; its box is upright
 //       lights                {kind:'lights', pieces:[…]}    lamps, merged; ranges let a lamp be tinted alone
 //       door:<name> / window:<name>   {kind, id, sashes, mirrored, …}  no mesh of their own (the frame is in `openings`)
 //         leaf:hinge_N / leaf:rail_N  {kind:'leaf', type, index, turn, side}  translation = the hinge; the mesh

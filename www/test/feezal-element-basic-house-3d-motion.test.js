@@ -380,3 +380,49 @@ describe('binding devices to furniture that moves', () => {
         expect(pick('contact', 'Wardrobe', '')).toBe('wardrobe');
     });
 });
+
+describe('roof windows', () => {
+    const TILT = 0.7, up = new Vector3(0, Math.sin(TILT), Math.cos(TILT)), out = new Vector3(0, Math.cos(TILT), -Math.sin(TILT));
+    // a sash 1.2 m long and 0.12 m thick around (3, 3.475, 1), in the roof's plane
+    const box = {size: [0.8, 1.2 * up.y + 0.12 * up.z, 1.2 * up.z + 0.12 * up.y]};
+    const roofwin = p => Object.assign(p.roofwin, {size: box.size, position: [3, 3.475 - box.size[1] / 2, 1]});
+    const middle = new Vector3(3, 3.475, 1);
+    /** Of a pane: how far its corners lie outside the sash's middle plane, and along the roof. */
+    const lies = o => {
+        o.updateWorldMatrix(true, false);
+        const p = o.geometry.attributes.position, v = new Vector3(), d = [], s = [];
+        for (let i = 0; i < p.count; i++) {
+            v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).sub(middle);
+            d.push(v.dot(out));
+            s.push(v.dot(up));
+        }
+        return {near: Math.min(...d), far: Math.max(...d), low: Math.min(...s), high: Math.max(...s)};
+    };
+
+    it('the blind lies on the sash, in the roof’s plane, and comes down from its upper end', () => {
+        const view = show(roofwin);
+        apply(view, device('blind', 'roofwin', {position: 0}));
+        const closed = lies(pane(view, 'roofwin'));
+        expect(closed.near).toBeCloseTo(0.065, 3);
+        expect(closed.far).toBeCloseTo(0.095, 3);
+        expect(closed.low).toBeCloseTo(-0.6, 3);
+        expect(closed.high).toBeCloseTo(0.6, 3);
+        apply(view, device('blind', 'roofwin', {position: 50}));
+        const half = lies(pane(view, 'roofwin'));
+        expect(half.low).toBeCloseTo(0, 3);
+        expect(half.high).toBeCloseTo(0.6, 3);
+    });
+
+    it('its shutter hangs where the file says, along the roof', () => {
+        const view = show(p => {
+            roofwin(p);
+            const m = middle.clone().addScaledVector(out, 0.1), h = 1.2 * up.y + 0.015 * up.z;
+            p.roofwin.shutter = {kind: 'roller', color: '#333333', closed: 1, position: [m.x, m.y - h / 2, m.z], size: [0.78, h, 1.2 * up.z + 0.015 * up.y], motion: {type: 'roll', by: up.toArray()}};
+        });
+        const l = lies(pane(view, 'roofwin'));
+        expect(l.near).toBeGreaterThan(-0.005); // its sides reach back to the frame
+        expect(l.far).toBeLessThan(0.12);
+        expect(l.low).toBeCloseTo(-0.6, 2);
+        expect(l.high).toBeCloseTo(0.6, 2);
+    });
+});

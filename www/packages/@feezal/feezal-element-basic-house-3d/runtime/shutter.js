@@ -50,12 +50,22 @@ export function curtainPlane(piece) {
     return {...plane, out: to.sub(from).dot(plane.front) > 0 ? 1 : -1};
 }
 
+const FRAME = 0.12; // m: about how thick the frame of a roof window is, across the roof
+
+/** The plane just outside a roof window (`tilt`) whose file knows no shutter: where the plain pane of its blind lies. */
+export function roofPane(piece) {
+    const plane = hang({position: piece.position || [0, 0, 0], size: piece.size || [1, 1, 0.2], angle: piece.angle || 0, up: slope(piece), thickness: FRAME});
+    plane.top.addScaledVector(plane.front, -(FRAME / 2 + 0.02));
+    return plane;
+}
+
 /**
  * The geometry of a curtain that is let down by `length`, hanging from the origin along −y (z: to the front). The slats
  * are counted from the lower end, so they travel with it. Vertex colours darken the joints; the material needs
- * both sides. `fine`: slats with a profile the light plays on; without it one face per slat.
+ * both sides. `fine`: slats with a profile the light plays on; without it one face per slat. `cheeks`: how far the
+ * sides reach back to the pane, inside the guide rails (over a roof window the sun would shine in between).
  */
-export function curtainGeometry(kind, {width, length, out = -1, fine = true}) {
+export function curtainGeometry(kind, {width, length, out = -1, fine = true, cheeks = 0}) {
     const position = [], normal = [], color = [], index = [];
     const w = width / 2;
     // a face over the whole width between two points of the section ([height above the lower end, outwards, shade])
@@ -94,6 +104,21 @@ export function curtainGeometry(kind, {width, length, out = -1, fine = true}) {
         for (let y = rail; y < length - 1e-6; y += VENETIAN_SLAT) strip([[y, run, 1], [y + rise, -run, JOINT + 0.1]]);
     } else {
         strip([[rail, 0, 1], [length, 0, 1]]);
+    }
+    if (cheeks > 0) {
+        const back = (y0, y1, ...xs) => {
+            const n = position.length / 3;
+            for (const [x, y, z] of [[xs[0], y0, 0], [xs[1], y1, 0], [xs[1], y1, 1], [xs[0], y0, 1]]) {
+                position.push(x, y, -z * cheeks * out);
+                normal.push(...(y0 === y1 ? [0, 1, 0] : [Math.sign(x), 0, 0]));
+                color.push(JOINT, JOINT, JOINT);
+            }
+            index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+        };
+        back(-length, 0, -w, -w);
+        back(-length, 0, w, w);
+        back(0, 0, -w, w);
+        back(-length, -length, -w, w);
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
