@@ -183,12 +183,18 @@ function simplify(m, maxTris, error) {
     return compact(m, out);
 }
 
-/** The bounding box {min, max} of a model's parts, under the matrix M. */
-function boundsOf(parts, M) {
+/**
+ * The bounding box {min, max} of a model's parts, under the matrix M. `moves` (a door saved open): the matrix each
+ * leaf is moved by first, in the model's own space.
+ */
+function boundsOf(parts, M, moves = null) {
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     for (const p of parts) {
+        const leaf = moves && LEAF_GROUP.exec(p.group);
+        const move = leaf && moves.get(`sweethome3d_${leaf[1]}_${leaf[2]}`);
+        const T = move ? mat4.mul(M, move) : M;
         for (let i = 0; i < p.positions.length; i += 3) {
-            const v = mat4.apply(M, p.positions[i], p.positions[i + 1], p.positions[i + 2]);
+            const v = mat4.apply(T, p.positions[i], p.positions[i + 1], p.positions[i + 2]);
             for (let k = 0; k < 3; k++) {
                 if (v[k] < min[k]) min[k] = v[k];
                 if (v[k] > max[k]) max[k] = v[k];
@@ -250,13 +256,18 @@ export class ModelLibrary {
         return model;
     }
 
-    /** Bounding box of the model under its modelRotation — from the full model, so simplification never moves the fit. */
-    fit(model, rotation) {
-        const key = rotation ? rotation.join(',') : '';
+    /**
+     * Bounding box of the model under its modelRotation — from the full model, so simplification never moves the fit.
+     * `transformations`: a door or window saved with its leaves moved; its size in the file is that of the open one,
+     * so it is measured open. The leaves themselves stay as the model has them.
+     */
+    fit(model, rotation, transformations = []) {
+        const key = [rotation ?? [], ...transformations.map(t => [t.name, ...t.matrix])].join('|');
         let f = model.fits.get(key);
         if (f) return f;
         const R = rotation ? mat4.fromRows3(rotation) : mat4.identity();
-        f = {R, ...boundsOf(model.parts, R)};
+        const moves = transformations.length ? new Map(transformations.map(({name, matrix: m}) => [name, [m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1]])) : null;
+        f = {R, ...boundsOf(model.parts, R, moves)};
         model.fits.set(key, f);
         return f;
     }

@@ -181,7 +181,7 @@ export async function importSh3d(bytes, {budget: budgetOverrides = {}, outdoor =
             continue;
         }
         const size = [p.width * CM, p.height * CM, p.depth * CM];
-        const fit = lib.fit(model, p.modelRotation);
+        const fit = lib.fit(model, p.modelRotation, p.tag === 'doorOrWindow' ? p.transformations : []);
         pieces.push({
             p, model, kind, lv, room, isOutdoor, fit, turned: lib.turnedBox(model, p, fit),
             stateful: kind !== KIND.furniture,

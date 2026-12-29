@@ -1,6 +1,6 @@
 // Walls, floors, ceilings and slab edges built from the plan in Home.xml — our own construction from the
 // data: each wall is a prism along its axis; its two sides are mitred against the walls it is joined to
-// (wallAtStart / wallAtEnd); doors and windows standing in it cut rectangular openings; floors and ceilings
+// (wallAtStart / wallAtEnd); doors and windows standing in it cut openings of their shape; floors and ceilings
 // are the room polygons, triangulated; under the roof a ceiling follows the walls' heights, and
 // staircases cut their wells.
 import earcut from 'earcut';
@@ -131,23 +131,59 @@ function corners(s) {
     return {L, d, n, A: side(1), B: side(-1)};
 }
 
-/** Openings in a segment from the doors and windows of its level: [{u0, u1, z0, z1}] in cm along the axis. */
+const NEARLY = Math.sin(Math.PI / 720); // a quarter of a degree
+
+/**
+ * Openings in a segment from the doors and windows of its level: [{u0, u1, z0, z1, rings}] in cm along the axis and
+ * up. `rings` is the outline of a hole that is not the whole rectangle, else null. Like Sweet Home 3D, an opening has
+ * its shape in a straight wall in line with it only, and its part in the wall counts when its leaves were moved (the
+ * box is then larger than the hole); otherwise it is the box.
+ */
 function openingsFor(s, doors, baseZ) {
     const {L, d, n} = frame(s);
     const out = [];
     for (const dw of doors) {
         if (dw.level !== s.wall.level) continue;
         const dir = [Math.cos(dw.angle), Math.sin(dw.angle)];
-        if (Math.abs(cross(d, dir)) > Math.sin((15 * Math.PI) / 180)) continue; // not parallel to this wall
+        const off = Math.abs(cross(d, dir));
+        if (off > Math.sin((15 * Math.PI) / 180)) continue; // not parallel to this wall
         const rel = sub([dw.x, dw.y], s.S);
         const u = dot(rel, d);
         if (Math.abs(dot(rel, n)) > s.t / 2 + dw.depth / 2 + 1) continue;
-        const u0 = u - dw.width / 2, u1 = u + dw.width / 2;
-        if (u1 <= 0 || u0 >= L) continue;
-        const z0 = dw.level.elevation + dw.elevation;
-        out.push({u0, u1, z0: Math.max(z0, baseZ), z1: z0 + dw.height, shaped: !!dw.cutOutShape && dw.cutOutShape !== 'M0,0 v1 h1 v-1 z'});
+        const z = dw.level.elevation + dw.elevation;
+        let o = {u0: u - dw.width / 2, u1: u + dw.width / 2, z0: z, z1: z + dw.height, rings: null};
+        if (!s.wall.arcExtent && off < NEARLY) {
+            const {part, rings} = holeOf(dw);
+            // from the box's unit square (x to the piece's right, y down) to the wall
+            const flip = dw.modelMirrored !== dot(d, dir) < 0 ? -1 : 1;
+            const at = ([x, y]) => [u + flip * (x - 0.5) * dw.width, z + (1 - y) * dw.height];
+            if (part) {
+                const [a, b] = [at([part.left, part.top + part.height]), at([part.left + part.width, part.top])];
+                o = {u0: Math.min(a[0], b[0]), u1: Math.max(a[0], b[0]), z0: a[1], z1: b[1], rings: null};
+            }
+            if (rings) o.rings = rings.map(r => r.map(at));
+        }
+        if (o.u1 <= 0 || o.u0 >= L) continue;
+        out.push({...o, z0: Math.max(o.z0, baseZ)});
     }
     return out;
+}
+
+/**
+ * The hole a door or window makes in its wall, in the unit square of its box: {part, rings}. `part` is the rectangle
+ * in the wall when that is not the box; `rings` the cut-out within it when that is no rectangle.
+ */
+function holeOf(dw) {
+    const w = dw.wallPart;
+    const part = dw.transformations.length && w.width > 0 && w.height > 0 && (w.left || w.top || w.width !== 1 || w.height !== 1) ? w : null;
+    let rings = null;
+    if (dw.cutOutShape) {
+        const shape = cutOut(dw.cutOutShape, 0.5 / Math.max(dw.width, dw.height));
+        const whole = shape.length === 1 && Math.abs(polygonArea(shape[0])) > 0.9999 && shape[0].every(p => p.every(v => v > -1e-4 && v < 1.0001));
+        const {left, top, width, height} = part ?? {left: 0, top: 0, width: 1, height: 1};
+        if (!whole) rings = shape.map(r => r.map(([x, y]) => [left + x * width, top + y * height]));
+    }
+    return {part, rings};
 }
 
 /** Solid intervals of [lo, hi] minus the given intervals. */
@@ -167,14 +203,14 @@ function subtract(lo, hi, cuts) {
     return parts.filter(([p, q]) => q - p > 0.01);
 }
 
-/** Build all walls. Returns {byLevel: Map<level, MeshBuf>, wallIds: Map<level, id[]>, cuts, segments} (segments: for ceilings()). */
+/** Build all walls. Returns {byLevel: Map<level, MeshBuf>, wallIds: Map<level, id[]>, cuts, segments} (segments: for topCeilings()). */
 export function buildWalls(home, problems) {
     const segs = segmentWalls(home.walls, problems);
     const doors = home.pieces.filter(p => p.tag === 'doorOrWindow' && p.visible && Number.isFinite(p.width));
     const lowest = home.levels[0];
     const byLevel = new Map();
     const wallIds = new Map();
-    let cuts = 0, shapedCuts = 0;
+    let cuts = 0;
     for (const s of segs) {
         const lvl = s.wall.level;
         // walls of upper storeys reach down through the floor, so the slab edge is closed
@@ -195,7 +231,8 @@ export function buildWalls(home, problems) {
         wallIds.get(lvl).add(s.wall.id);
         const ops = openingsFor(s, doors, baseZ);
         cuts += ops.length;
-        shapedCuts += ops.filter(o => o.shaped).length;
+        const face = (u0, u1) => [[[u0, baseZ], [u1, baseZ], [u1, topAt(u1)], [u0, topAt(u0)]]];
+        const box = o => [[[o.u0, o.z0], [o.u1, o.z0], [o.u1, o.z1], [o.u0, o.z1]]];
         // the two sides, as columns between the openings' edges
         for (const side of [c.A, c.B]) {
             const nrm = unit(toGl(c.n[0] * Math.sign(side.off), c.n[1] * Math.sign(side.off), 0));
@@ -209,7 +246,15 @@ export function buildWalls(home, problems) {
             for (let i = 0; i + 1 < us.length; i++) {
                 const ua = us[i], ub = us[i + 1];
                 const mid = (ua + ub) / 2;
-                const holes = ops.filter(o => o.u0 <= mid && o.u1 >= mid).map(o => [o.z0, o.z1]);
+                const here = ops.filter(o => o.u0 <= mid && o.u1 >= mid);
+                if (here.some(o => o.rings)) {
+                    // one of another shape: this column in one piece, without the holes in it
+                    const at = ring => ring.map(([u, z]) => P(u, side.off, z));
+                    const parts = region([face(ua, ub), ...here.flatMap(o => [box(o), o.rings ?? box(o)])], (inFace, ...hole) => inFace && !here.some((_, k) => hole[2 * k] && hole[2 * k + 1]));
+                    for (const p of parts) mesh.addPolygon(at(p.outer), nrm, p.holes.map(at));
+                    continue;
+                }
+                const holes = here.map(o => [o.z0, o.z1]);
                 const topMid = Math.max(topAt(ua), topAt(ub));
                 for (const [za, zb] of subtract(baseZ, topMid, holes)) {
                     const zbA = zb >= topMid - 0.01 ? topAt(ua) : zb;
@@ -218,8 +263,25 @@ export function buildWalls(home, problems) {
                 }
             }
         }
-        // the reveals of the openings: jambs, lintel, sill
-        for (const o of ops) {
+        // the reveals of the openings: along the outline of one of another shape …
+        for (const o of ops.filter(x => x.rings)) {
+            for (const {outer, holes} of region([face(0, c.L), box(o), o.rings], (...all) => all.every(Boolean))) {
+                for (const ring of [outer, ...holes]) {
+                    ring.forEach(([u, z], i) => {
+                        const [u2, z2] = ring[(i + 1) % ring.length];
+                        const len = Math.hypot(u2 - u, z2 - z);
+                        // not where the hole runs out of the wall
+                        const on = f => f(u, z) && f(u2, z2);
+                        if (on(x => x < 0.01) || on(x => x > c.L - 0.01) || on((x, y) => y < baseZ + 0.01) || on((x, y) => y > topAt(x) - 0.01)) return;
+                        // the hole lies on the left of its outline
+                        const [nu, nz] = [-(z2 - z) / len, (u2 - u) / len];
+                        mesh.addQuad(P(u, c.A.off, z), P(u, c.B.off, z), P(u2, c.B.off, z2), P(u2, c.A.off, z2), unit(toGl(c.d[0] * nu, c.d[1] * nu, nz)));
+                    });
+                }
+            }
+        }
+        // … and jambs, lintel, sill of a rectangle
+        for (const o of ops.filter(x => !x.rings)) {
             const u0 = Math.max(o.u0, 0), u1 = Math.min(o.u1, c.L);
             const z1 = Math.min(o.z1, Math.min(topAt(u0), topAt(u1)));
             const hA = c.A.off, hB = c.B.off;
@@ -238,7 +300,6 @@ export function buildWalls(home, problems) {
         if (!s.prev) mesh.addQuad(toGl(c.A.start[0], c.A.start[1], baseZ), toGl(c.B.start[0], c.B.start[1], baseZ), toGl(c.B.start[0], c.B.start[1], top0), toGl(c.A.start[0], c.A.start[1], top0), capN(-1));
         if (!s.next) mesh.addQuad(toGl(c.A.end[0], c.A.end[1], baseZ), toGl(c.B.end[0], c.B.end[1], baseZ), toGl(c.B.end[0], c.B.end[1], top1), toGl(c.A.end[0], c.A.end[1], top1), capN(1));
     }
-    if (shapedCuts) problems.add(`${shapedCuts} doors or windows with a non-rectangular shape are cut out as rectangles.`);
     return {byLevel, wallIds: new Map([...wallIds].map(([k, v]) => [k, [...v]])), cuts, segments: segs};
 }
 

@@ -182,6 +182,10 @@ export function parseHomeXml(xml) {
                     color: argb(p.color),
                     materials: (p.material || []).map(m => ({name: m.name, key: m.key, color: argb(m.color), alpha: alphaOf(m.color)})),
                     cutOutShape: p.cutOutShape ?? null,
+                    // a door or window saved open: how its leaves are moved, and the part of the box that is in the wall
+                    transformations: (p.transformation || []).map(t => ({name: t.name, matrix: String(t.matrix).trim().split(/\s+/).map(Number)}))
+                        .filter(t => t.matrix.length === 12 && t.matrix.every(Number.isFinite)),
+                    wallPart: {left: num(p.wallLeft, 0), top: num(p.wallTop, 0), width: num(p.wallWidth, 1), height: num(p.wallHeight, 1)},
                     sashes: (p.sash || []).map(s => ({xAxis: num(s.xAxis), yAxis: num(s.yAxis), width: num(s.width), startAngle: num(s.startAngle), endAngle: num(s.endAngle)})),
                     power: num(p.power),
                     lightSources: (p.lightSource || []).map(s => ({x: num(s.x), y: num(s.y), z: num(s.z), color: argb(s.color), diameter: num(s.diameter)})),

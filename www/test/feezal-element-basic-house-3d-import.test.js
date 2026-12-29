@@ -8,7 +8,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {Vector3} from 'three';
 import {importSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
-import {tiltedHome, TILT, shelfHome, gableHome, GABLE, stairHome} from './fixtures/house-3d/homes.js';
+import {tiltedHome, TILT, shelfHome, gableHome, GABLE, stairHome, cutOutHome} from './fixtures/house-3d/homes.js';
 
 async function importHome(bytes) {
     const {glb, report} = await importSh3d(bytes);
@@ -231,5 +231,62 @@ describe('stair wells', () => {
                 expect(Math.sign(n)).toBe(into);
             }
         }
+    });
+});
+
+describe('openings that are not their whole box', () => {
+    let scene, faces, walls;
+    beforeAll(async () => {
+        ({scene} = await importHome(cutOutHome()));
+        walls = meshOf(nodeOf(scene, 'ground', 'walls')).triangles.filter(t => t.every(p => p[2] > 3.5));
+        // seen from the front: across the wall and up; the depth in place of the height
+        faces = walls.map(t => t.map(([x, y, z]) => [x, z, y]));
+    });
+    /** Is there wall at this point of its two faces (true), or none on either (false)? */
+    const wallAt = (x, y) => {
+        const depths = heightsAt(faces, x, y).map(z => Math.round(z * 100));
+        expect([[], [390, 410]], `both faces alike at ${x}, ${y}`).toContainEqual(depths.sort());
+        return depths.length > 0;
+    };
+
+    it('have the shape of the cut-out, mirrored and turned with the piece', () => {
+        // the arch: open up to its round head, closed in the corners beside it
+        for (const [x, y, wall] of [[1.5, 0.85, false], [1.05, 1.25, false], [1.5, 1.75, false], [1.05, 1.75, true], [1.95, 1.75, true], [1.5, 1.85, true]]) {
+            expect(wallAt(x, y), `arch at ${x}, ${y}`).toBe(wall);
+        }
+        // the slanted ones are open at the bottom and along one side
+        for (const [id, x, side] of [['drawn', 3.5, -1], ['mirrored', 5.5, 1], ['turned', 7.5, 1]]) {
+            expect(wallAt(x + side * 0.4, 1.6), `${id}, open side`).toBe(false);
+            expect(wallAt(x - side * 0.4, 1.6), `${id}, closed side`).toBe(true);
+            expect(wallAt(x - side * 0.4, 0.85), `${id}, bottom`).toBe(false);
+        }
+    });
+
+    it('line the hole along its outline, facing into it', () => {
+        // the slope of the slanted window: from the top left (3, 1.8) to the bottom right (4, 0.8)
+        const lining = walls.filter(t => t.every(([x, y]) => x > 2.99 && x < 4.01 && Math.abs(x - 3 + (y - 1.8)) < 0.005));
+        expect(lining).toHaveLength(2);
+        for (const [a, b, c] of lining) {
+            const n = new Vector3(...b).sub(new Vector3(...a)).cross(new Vector3(...c).sub(new Vector3(...a))).normalize();
+            expect(n.x).toBeCloseTo(-Math.SQRT1_2, 1);
+            expect(n.y).toBeCloseTo(-Math.SQRT1_2, 1);
+        }
+    });
+
+    it('stay rectangular in a wall they are not in line with', () => {
+        expect(wallAt(11.7, 1.7)).toBe(false);
+        expect(wallAt(11.7, 1.85)).toBe(true);
+    });
+
+    it('are as wide as the part in the wall for a door saved open, and the closed door fills them', () => {
+        for (const [x, wall] of [[9, true], [9.5, true], [9.6, false], [10.4, false], [10.5, true]]) expect(wallAt(x, 1), `door at ${x}`).toBe(wall);
+        const openings = nodeOf(scene, 'ground', 'openings');
+        const door = openings.userData.pieces.find(p => p.id === 'door-open');
+        const [first, count] = door.ranges.opaque;
+        const frame = meshOf(openings).vertices.slice(first, first + count);
+        expect(range(frame, 0).map(v => +v.toFixed(2))).toEqual([9.55, 10.45]);
+        expect(range(frame, 2).map(v => +v.toFixed(2))).toEqual([3.95, 4.05]);
+        const leaf = meshOf(nodeOf(scene, 'ground', 'leaf')).vertices;
+        expect(range(leaf, 0).map(v => +v.toFixed(2))).toEqual([9.64, 10.36]);
     });
 });

@@ -23,6 +23,8 @@
 //   with its points in another order — over a storey with sloping walls as well.
 // - stairHome(): two storeys joined by staircases — a straight one, a mirrored and turned one with a cut corner, one
 //   that ends below the ceiling, one marked not to cut — and a third storey none of them reaches.
+// - cutOutHome(): openings that are not their whole box — an arched window, a slanted one as drawn, mirrored and
+//   turned, one not quite in line with its wall, and a door saved open, whose box is wider than its hole.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -482,4 +484,33 @@ export function stairHomeXml() {
 /** The stairs' house as .sh3d bytes. */
 export function stairHome() {
     return zip({'Home.xml': stairHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj()});
+}
+
+/**
+ * Windows of 100 × 100 cm, 80 cm up, in a wall along y = 400 (x 0…1200, 20 thick): what each is about is in its id.
+ * The door is 90 × 200 in its frame, from x 955; its leaf, hinged on the left, was saved turned by 180°, so its box
+ * in the file reaches 63 cm further to the left.
+ */
+export function cutOutHomeXml() {
+    const opening = (id, x, attrs) => `<doorOrWindow id='${id}' level='ground' name='Window' model='models/box.obj' x='${x}' y='400' elevation='80' width='100' depth='10' height='100' ${attrs}/>`;
+    const slant = "cutOutShape='M0,0 L0,1 L1,1 z'";
+    return `<?xml version='1.0'?>
+<home version='7200' name='cut-outs.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${rectWalls('w', 'ground', [0, 0], [1200, 400], true)}
+  ${opening('arch', 150, "cutOutShape='M0,1 v-0.5 a0.5,0.5 0 0,1 1,0 v0.5 z'")}
+  ${opening('slant', 350, slant)}
+  ${opening('slant-mirrored', 550, `${slant} modelMirrored='true'`)}
+  ${opening('slant-turned', 750, `${slant} angle='3.1415927'`)}
+  ${opening('slant-askew', 1130, `${slant} angle='0.03'`)}
+  <doorOrWindow id='door-open' level='ground' name='Door' model='models/pane-door.obj' x='968.5' y='403' elevation='0' width='153' depth='16' height='200' cutOutShape='M0,0 v1 h1 v-1 z' wallThickness='0.625' wallDistance='0' wallWidth='0.588235' wallLeft='0.411765' wallHeight='1' wallTop='0'>
+    <sash xAxis='0.470588' yAxis='0.625' width='0.470588' startAngle='0.0' endAngle='-1.5707964'/>
+    <transformation name='sweethome3d_hinge_1' matrix='-1 0 0 0.2 0 1 0 0 0 0 -1 0.2'/>
+  </doorOrWindow>
+</home>`;
+}
+
+/** The cut-outs' house as .sh3d bytes. */
+export function cutOutHome() {
+    return zip({'Home.xml': cutOutHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/pane-door.obj': paneDoorObj()});
 }
