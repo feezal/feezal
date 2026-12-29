@@ -1,0 +1,80 @@
+/**
+ * feezal-element-basic-house-3d — the import follows Sweet Home 3D 7.5 where a plan does more than stand pieces
+ * upright on flat storeys. One small hand-written house per subject (test/fixtures/house-3d/homes.js), imported and
+ * read back with three.js; expected positions are worked out here, in metres.
+ */
+import {describe, it, expect, beforeAll} from 'vitest';
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import {Vector3} from 'three';
+import {importSh3d} from '../packages/@feezal/feezal-element-basic-house-3d/import/import.js';
+import {tiltedHome, TILT} from './fixtures/house-3d/homes.js';
+
+async function importHome(bytes) {
+    const {glb, report} = await importSh3d(bytes);
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const buf = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
+    const {scene} = await new Promise((resolve, reject) => loader.parse(buf, '', resolve, reject));
+    scene.updateMatrixWorld(true);
+    return {scene, report};
+}
+
+/** The node of a kind on a level. */
+function nodeOf(scene, level, kind) {
+    let lv = null, hit = null;
+    scene.traverse(o => {
+        if (o.userData.kind === 'level' && o.userData.id === level) lv = o;
+    });
+    lv.traverse(o => {
+        if (!hit && o.userData.kind === kind) hit = o;
+    });
+    return hit;
+}
+
+/** The first mesh below a node, as world vertices [[x, y, z], …] and triangles of them. */
+function meshOf(node) {
+    let mesh = null;
+    node.traverse(o => {
+        if (!mesh && o.isMesh) mesh = o;
+    });
+    if (!mesh) return {vertices: [], triangles: []};
+    const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
+    const vertices = Array.from({length: pos.count}, (_, i) => new Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).toArray());
+    const triangles = [];
+    for (let i = 0; i < idx.count; i += 3) triangles.push([0, 1, 2].map(k => vertices[idx.getX(i + k)]));
+    return {vertices, triangles};
+}
+
+/** The vertices of one furniture piece. */
+function piece(scene, level, id) {
+    const node = nodeOf(scene, level, 'furniture');
+    const p = node.userData.pieces.find(x => x.id === id);
+    const [first, count] = p.ranges.opaque;
+    return meshOf(node).vertices.slice(first, first + count);
+}
+
+const range = (points, k) => [Math.min(...points.map(p => p[k])), Math.max(...points.map(p => p[k]))];
+/** The mean height of the points at the low and at the high end of an axis. */
+function ends(points, axis, height = 1) {
+    const [lo, hi] = range(points, axis);
+    const mean = at => {
+        const near = points.filter(p => Math.abs(p[axis] - at) < (hi - lo) * 0.2);
+        return near.reduce((s, p) => s + p[height], 0) / near.length;
+    };
+    return [mean(lo), mean(hi)];
+}
+
+describe('tilted pieces', () => {
+    let scene;
+    beforeAll(async () => {
+        ({scene} = await importHome(tiltedHome()));
+    });
+
+    it('rolls a piece with its right side down, and pitches it with its front up', () => {
+        const [left, right] = ends(piece(scene, 'ground', 'roll'), 0);
+        expect(left - right).toBeCloseTo(TILT.width * Math.sin(TILT.roll), 1);
+        const [back, front] = ends(piece(scene, 'ground', 'pitch'), 2);
+        expect(front - back).toBeCloseTo(TILT.depth * Math.sin(TILT.pitch), 1);
+    });
+});

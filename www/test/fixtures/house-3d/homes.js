@@ -15,6 +15,8 @@
 // - offsetHome(): a two-storey house drawn far from the plan's origin (x 12…20 m, y 8…14 m), as many Sweet Home 3D
 //   plans are, with a garden drawn as a room on a level of its own reaching far to one side — where the camera
 //   turns about.
+// - tiltedHome(): pieces turned about their horizontal axes (pitch, roll, both, mirrored, a model that does not
+//   fill its box) — where they lean and stand.
 // - userGuideHome(xml): the Home.xml of Sweet Home 3D's user guide example (see README.md for its credit and
 //   licence) with every model replaced by a plain box, so the structure is real and the models are ours.
 import {zipSync, strToU8} from 'fflate';
@@ -361,4 +363,35 @@ export function roofHomeXml({gap = 30, names = ['Roof', 'Rotes Schieferdach']} =
 /** The house with a roof as .sh3d bytes. */
 export function roofHome(o) {
     return zip({'Home.xml': roofHomeXml(o), 'models/parts.mtl': MTL, 'models/slope.obj': slopeObj(), 'models/chair.obj': chairObj()});
+}
+
+/** A flat triangle, 0.1 thick, in a 1×0.1×1 box: tilted, it reaches less far than its box would. */
+function wedgeObj() {
+    const l = ['mtllib parts.mtl', 'g wedge', 'usemtl wood'];
+    for (const y of [0, 0.1]) for (const [x, z] of [[0, 0], [1, 0], [0, 1]]) l.push(`v ${x} ${y} ${z}`);
+    l.push('f 1 2 3', 'f 4 6 5', 'f 1 4 5 2', 'f 2 5 6 3', 'f 3 6 4 1');
+    return l.join('\n');
+}
+
+/** Pieces of 200 × 100 × 20 cm (width × depth × height), 50 cm above the floor, turned about their horizontal axes. */
+export const TILT = {pitch: 0.3, roll: 0.5, width: 2, depth: 1, height: 0.2, bottom: 0.5};
+export function tiltedHomeXml() {
+    const piece = (id, model, x, attrs) => `<pieceOfFurniture id='${id}' level='ground' name='Board' model='models/${model}.obj' x='${x}' y='300' elevation='50' width='200' depth='100' height='20' ${attrs}/>`;
+    const {pitch, roll} = TILT;
+    return `<?xml version='1.0'?>
+<home version='7200' name='tilted.sh3d' wallHeight='250.0'>
+  <level id='ground' name='Ground floor' elevation='0.0' floorThickness='12.0' height='250.0' elevationIndex='0'/>
+  ${room("id='room-inside' level='ground' name='Inside'", [0, 0], [2000, 600])}
+  ${piece('roll', 'box', 200, `roll='${roll}'`)}
+  ${piece('pitch', 'box', 500, `pitch='${pitch}'`)}
+  ${piece('both', 'box', 800, `pitch='${pitch}' roll='${roll}'`)}
+  ${piece('wedge', 'wedge', 1100, `roll='${roll}'`)}
+  ${piece('wedge-mirrored', 'wedge', 1400, `roll='${roll}' modelMirrored='true'`)}
+  ${piece('wedge-turned', 'wedge', 1700, `pitch='${pitch}' roll='${roll}' angle='1.2'`)}
+</home>`;
+}
+
+/** The tilted pieces' house as .sh3d bytes. */
+export function tiltedHome() {
+    return zip({'Home.xml': tiltedHomeXml(), 'models/parts.mtl': MTL, 'models/box.obj': boxObj(), 'models/wedge.obj': wedgeObj()});
 }

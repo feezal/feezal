@@ -336,9 +336,9 @@ export function pieceTransform(piece, fit) {
     const centre = [(fit.max[0] + fit.min[0]) / 2, (fit.max[1] + fit.min[1]) / 2, (fit.max[2] + fit.min[2]) / 2];
     let M = mat4.mul(mat4.scale(piece.width / size[0], piece.height / size[1], piece.depth / size[2]), mat4.mul(mat4.translate(-centre[0], -centre[1], -centre[2]), fit.R));
     if (piece.modelMirrored) M = mat4.mul(mat4.scale(-1, 1, 1), M);
-    // pitch about the width axis (negated: observed on pitched roof pieces), roll about the depth axis
+    // a positive pitch raises the front, a positive roll lowers the right side
     let tilt = mat4.identity();
-    if (piece.roll) tilt = mat4.mul(mat4.rotZ(piece.roll), tilt);
+    if (piece.roll) tilt = mat4.mul(mat4.rotZ(-piece.roll), tilt);
     if (piece.pitch) tilt = mat4.mul(mat4.rotX(-piece.pitch), tilt);
     M = mat4.mul(tilt, M);
     // the box's bottom after the tilt sits on the elevation
