@@ -7,3 +7,4 @@
   — <https://www.sweethome3d.com/examples/userGuideExample.sh3d>. It is unchanged. Only this file is used: the
   3D models of the original archive are not included; the tests replace every model with a plain box
   (`homeWithBoxes()` in `homes.js`).
+- `railing.js`: a railing whose front is one outline around all its gaps, as an OBJ text. Written here.

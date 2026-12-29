@@ -8,6 +8,7 @@ import {MeshoptSimplifier} from 'meshoptimizer';
 import {Vector3} from 'three';
 import {ConvexHull} from 'three/examples/jsm/math/ConvexHull.js';
 import {parseObj, parseMtl, guessMaterial} from './obj.js';
+import {gapLoss} from './gaps.js';
 import {mat4, CM, toGl} from './geom.js';
 
 // the moving parts of a door or window: the leaf, and its glass and mirror, on hinge or rail N
@@ -165,8 +166,14 @@ function hullProxy(m, maxTris) {
     return out;
 }
 
-/** Simplify a slot mesh to at most about `maxTris` triangles (meshoptimizer; sloppy as the fallback). */
-function simplify(m, maxTris, error) {
+// what a model one looks through may keep, whatever its budget, so that its gaps stay open
+const GAP_TRIANGLES = 4000;
+
+/**
+ * Simplify a slot mesh to at most about `maxTris` triangles (meshoptimizer; sloppy as the fallback). `gaps`: the axes along
+ * which one looks through it: its gaps stay open, for more triangles than asked where need be.
+ */
+function simplify(m, maxTris, error, gaps = []) {
     if (!m || triangles(m) <= maxTris) return m;
     const target = Math.max(3, maxTris * 3);
     // The simplifier that keeps the shape (edge collapses bounded by an error relative to the piece's size),
@@ -180,6 +187,18 @@ function simplify(m, maxTris, error) {
         if (out.length <= target * 1.2) break;
     }
     if (out.length > target * 4) [out] = MeshoptSimplifier.simplifySloppy(m.idx, m.pos, 3, null, target, 0.25);
+    if (gaps.length) {
+        const loss = gapLoss(m, gaps);
+        const most = Math.max(target, GAP_TRIANGLES * 3);
+        let least = loss({pos: m.pos, idx: out});
+        for (let e = error / 2; least > 0 && e > 5e-4; e /= 2) {
+            const [finer] = MeshoptSimplifier.simplify(m.idx, m.pos, 3, target, e, []);
+            if (finer.length > most) break;
+            const l = loss({pos: m.pos, idx: finer});
+            if (l < least) [out, least] = [finer, l];
+        }
+        if (least > 0 && m.idx.length <= most) return m;
+    }
     return compact(m, out);
 }
 
@@ -324,7 +343,7 @@ export class ModelLibrary {
                     if (triangles(r) > share * 1.5) r = simplify(r, share, 0.1);
                     this.stats.hulls++;
                 } else {
-                    r = simplify(m, share, this.error);
+                    r = simplify(m, share, this.error, [...new Set(g[kind].flatMap(p => p.gaps))]);
                     if (r !== m) this.stats.simplified++;
                 }
                 res[kind] = r;

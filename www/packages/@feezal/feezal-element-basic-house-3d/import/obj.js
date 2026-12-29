@@ -1,10 +1,11 @@
-// A small Wavefront OBJ/MTL reader: positions, normals, faces (fan-triangulated), groups and materials.
+// A small Wavefront OBJ/MTL reader: positions, normals, faces (as triangles, see faces.js), groups and materials.
 // Texture coordinates are dropped (the single-colour look does not need them).
+import {faceTriangles} from './faces.js';
 
 /**
  * @returns {{parts: Array<{group: string, material: string, positions: Float32Array, normals: Float32Array|null,
- *   indices: Uint32Array}>, mtllibs: string[]}} — one part per (group, material) pair, vertices deduplicated per
- *   OBJ index triple.
+ *   indices: Uint32Array, gaps: number[]}>, mtllibs: string[]}} — one part per (group, material) pair, vertices
+ *   deduplicated per OBJ index triple. `gaps`: the axes (0…2) its faces with notches or holes look along.
  */
 export function parseObj(text) {
     const v = [];
@@ -18,7 +19,7 @@ export function parseObj(text) {
         const key = group + '\u0000' + material;
         let p = parts.get(key);
         if (!p) {
-            p = {group, material, positions: [], normals: [], hasNormals: true, indices: [], map: new Map()};
+            p = {group, material, positions: [], normals: [], hasNormals: true, indices: [], gaps: new Set(), map: new Map()};
             parts.set(key, p);
         }
         return p;
@@ -79,7 +80,9 @@ export function parseObj(text) {
                     }
                     idx.push(p);
                 }
-                for (let i = 1; i + 1 < idx.length; i++) part.indices.push(idx[0], idx[i], idx[i + 1]);
+                const {triangles, axis} = faceTriangles(part.positions, idx);
+                for (const i of triangles) part.indices.push(i);
+                if (axis >= 0) part.gaps.add(axis);
                 break;
             }
             default:
@@ -96,6 +99,7 @@ export function parseObj(text) {
             positions: new Float32Array(p.positions),
             normals: p.hasNormals ? new Float32Array(p.normals) : null,
             indices: new Uint32Array(p.indices),
+            gaps: [...p.gaps],
         });
     }
     return {parts: out, mtllibs};
