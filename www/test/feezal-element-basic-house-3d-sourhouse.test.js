@@ -9,6 +9,8 @@ import {readPlan} from '../packages/@feezal/feezal-element-basic-house-3d/runtim
 import {parseBindings, buildIndex, pointInPolygon} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
 import {autoLook, isHouse} from '../packages/@feezal/feezal-element-basic-house-3d/format.js';
 import {levelFloors} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/natural.js';
+import {FLOOR_KINDS, parseFloors, roomFloor} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/floors.js';
+import {laying, layTexels} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/laying.js';
 import {roomTriangles, roomSurfaces, floorTriangles, levelRooms, edgeDistance} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/surfaces.js';
 import {StateLayer} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/state-layer.js';
 import {HouseView} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/house-view.js';
@@ -244,5 +246,108 @@ describe('a garden that is a room', () => {
         const view = await viewOf(sourHouse());
         const rooms = levelRooms(view.info.storeys[1].nodes[0]);
         expect(rooms.map(r => [r.room.id, r.drawn])).toEqual([['hall', false], ['lawn', true]]);
+    });
+});
+
+describe('floors as drawn', () => {
+    const quad = {id: 'hall', name: 'Hall', polygon: [[0, 0], [4, 0], [4, 3], [0, 3]], floorElevation: 0, area: 12};
+    const parquet = {kind: 'wood', color: '#806040', angle: 0.5, size: [0.6, 0.12], pattern: 'herringbone', material: 'oak'};
+    const angleBetween = (g, p, q) => {
+        const uv = g.getAttribute('uv');
+        return Math.atan2(uv.getY(q) - uv.getY(p), uv.getX(q) - uv.getX(p));
+    };
+
+    it('the drawn floor wins over the texture and the name, a chosen floor over both', () => {
+        const room = {...quad, name: 'Bath', floorTexture: 'grass', floorColor: '#111111', floor: parquet};
+        expect(roomFloor(room)).toEqual({kind: 'wood', color: '#806040', chosen: false, laid: {angle: 0.5, size: [0.6, 0.12], pattern: 'herringbone'}});
+        const own = parseFloors(JSON.stringify({rooms: {hall: 'stone'}}));
+        expect(roomFloor(room, own)).toEqual({kind: 'stone', color: FLOOR_KINDS.stone.tones[FLOOR_KINDS.stone.tone], chosen: true});
+        expect(roomFloor(room, parseFloors(JSON.stringify({storeys: {ground: 'concrete'}})), 'ground').kind).toBe('concrete');
+        // the same kind in another tone stays laid as it was
+        expect(roomFloor(room, parseFloors(JSON.stringify({rooms: {hall: 'wood:dark'}})))).toMatchObject({color: FLOOR_KINDS.wood.tones.dark, laid: {pattern: 'herringbone'}});
+    });
+
+    it('every kind of the file is reachable; one that is not known is its plain colour', () => {
+        for (const kind of ['wood', 'planks', 'tile', 'stone', 'paving', 'concrete', 'carpet', 'grass', 'gravel', 'soil', 'water', 'plain']) {
+            expect(roomFloor({...quad, floor: {kind, color: '#123456', angle: 0}})).toMatchObject({kind, color: '#123456'});
+        }
+        expect(roomFloor({...quad, floor: {kind: 'lava', color: '#aa2200', angle: 0}})).toMatchObject({kind: 'plain', color: '#aa2200'});
+        expect(roomFloor({...quad, floor: {kind: 'constructor', color: '#aa2200', angle: 0}}).kind).toBe('plain');
+    });
+
+    it('a storey\'s choice leaves out what the file says is outdoors, whatever its floor', () => {
+        const floors = parseFloors(JSON.stringify({storeys: {ground: 'tile'}}));
+        const terrace = {...quad, outdoor: true, floor: {kind: 'planks', color: '#806040', angle: 0}};
+        expect(roomFloor(terrace, floors, 'ground').kind).toBe('planks');
+        expect(roomFloor({...terrace, outdoor: false}, floors, 'ground').kind).toBe('tile');
+        // a paved hall is indoors
+        expect(roomFloor({...quad, outdoor: false, floor: {kind: 'paving', color: '#888888', angle: 0}}, floors, 'ground').kind).toBe('tile');
+    });
+
+    it('runs in the drawn direction, in metres', () => {
+        const [{kind, geometry, lay}] = levelFloors([{...quad, floor: parquet}], {patterns: true});
+        expect(kind).toBe('wood/herringbone/600x120');
+        // from (0,0) to (4,0): turned back by the angle of the laying, in repeats of the pattern
+        const pos = geometry.getAttribute('position'), uv = geometry.getAttribute('uv');
+        const at = (x, z) => [...Array(pos.count).keys()].find(i => pos.getX(i) === x && pos.getZ(i) === z);
+        const a = at(0, 0), b = at(4, 0), d = [(uv.getX(b) - uv.getX(a)) * lay.size[0], (uv.getY(b) - uv.getY(a)) * lay.size[1]];
+        expect(Math.hypot(...d)).toBeCloseTo(4, 4);
+        expect(Math.atan2(d[1], d[0])).toBeCloseTo(-0.5, 4);
+        // without a size the kind's own pattern, still turned
+        const plain = levelFloors([{...quad, floor: {kind: 'wood', color: '#806040', angle: 0.5}}], {patterns: true})[0];
+        expect(plain.kind).toBe('wood');
+        expect(angleBetween(plain.geometry, 0, 1)).not.toBe(0);
+    });
+
+    it('rooms laid alike share a mesh; without patterns all are one', () => {
+        const rooms = [{...quad, floor: parquet}, {...quad, id: 'b', floor: {...parquet, angle: 1}}, {...quad, id: 'c', floor: {...parquet, pattern: 'strip'}}];
+        expect(levelFloors(rooms, {patterns: true})).toHaveLength(2);
+        expect(levelFloors(rooms, {patterns: false}).map(f => f.kind)).toEqual(['plain']);
+    });
+
+    // every pattern: pieces of the drawn size cover the sheet, and it repeats without a seam
+    const laid = [['wood', 'plank'], ['wood', 'herringbone'], ['wood', 'chevron'], ['wood', 'basket'], ['wood', 'who knows'], ['tile', 'straight'], ['tile', 'half'], ['tile', 'third'], ['tile', 'diagonal'], ['tile', 'herringbone'], ['stone', undefined], ['paving', 'basket']];
+    it.each(laid)('lays %s as %s', (kind, pattern) => {
+        const size = pattern === 'diagonal' || pattern === 'straight' ? [0.3, 0.3] : [0.6, 0.12];
+        const lay = laying(kind, {size, pattern});
+        const [mx, my] = lay.size, N = 240, areas = new Map();
+        for (let j = 0; j < N; j++) {
+            for (let i = 0; i < N; i++) {
+                const x = ((i + 0.5) / N) * mx, y = ((j + 0.5) / N) * my, c = lay.find(x, y);
+                areas.set(c.id, (areas.get(c.id) || 0) + (mx * my) / N / N);
+                expect(c.d).toBeGreaterThanOrEqual(-1e-9);
+                // a step shorter than the way to the joint stays on the piece (inside the sheet)
+                for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+                    const s = c.d * 0.9, nx = x + dx * s, ny = y + dy * s;
+                    if (s > 1e-9 && nx > 0 && ny > 0 && nx < mx && ny < my && lay.find(nx, ny).id !== c.id) throw new Error(`${pattern}: another piece ${s} m from ${x}, ${y}`);
+                }
+            }
+        }
+        // chevron pieces are cut at 45°: as wide, and the column as wide as a piece's length allows
+        for (const a of areas.values()) expect(a / (size[0] * size[1])).toBeCloseTo(1, 1);
+        // across the seams the piece goes on or a joint is there
+        const e = 1e-6;
+        for (let i = 0; i < 97; i++) {
+            const y = ((i + 0.37) / 97) * my, x = ((i + 0.37) / 97) * mx;
+            for (const [p, q] of [[lay.find(e, y), lay.find(mx - e, y)], [lay.find(x, e), lay.find(x, my - e)]]) {
+                if (p.id !== q.id) expect(Math.min(p.d, q.d)).toBeLessThan(1e-4);
+            }
+        }
+    });
+
+    it('leaves a kind with nothing said about its laying its own pattern', () => {
+        expect(laying('wood', {angle: 1})).toBeNull();
+        expect(laying('grass', {size: [1, 1], pattern: 'strip'})).toBeNull();
+        expect(laying('wood', undefined)).toBeNull();
+        expect(laying('tile', {size: [0.6, 0.3]}).key).toBe('tile/straight/600x300');
+        expect(laying('wood', {size: [0, NaN], pattern: 'plank'}).key).toBe('wood/plank/1200x150');
+    });
+
+    it('paints the joints darker than the pieces, opaque', () => {
+        const lay = laying('tile', {size: [0.3, 0.3]}), n = 128, t = layTexels('tile', lay, n);
+        const at = (x, y) => t[(Math.floor((y / lay.size[1]) * n) * n + Math.floor((x / lay.size[0]) * n)) * 4];
+        expect(at(0.15, 0.15)).toBeGreaterThan(235);
+        expect(at(0.3001, 0.15)).toBeLessThan(at(0.15, 0.15) - 40);
+        expect(t[3]).toBe(255);
     });
 });

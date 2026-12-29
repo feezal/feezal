@@ -254,7 +254,7 @@ export function buildIndex(levels) {
     for (const lv of levels) {
         for (const r of lv.rooms || []) {
             if (!r?.id || !Array.isArray(r.polygon)) continue;
-            rooms.push({id: r.id, name: r.name || r.id, level: lv.id, storey: lv.storey ?? null, polygon: r.polygon, centre: r.centre, floorElevation: r.floorElevation ?? 0, area: r.area ?? 0, ...(r.holes?.length ? {holes: r.holes} : {})});
+            rooms.push({id: r.id, name: r.name || r.id, level: lv.id, storey: lv.storey ?? null, polygon: r.polygon, centre: r.centre, floorElevation: r.floorElevation ?? 0, area: r.area ?? 0, ...(r.holes?.length ? {holes: r.holes} : {}), ...(r.floor ? {floor: r.floor} : {}), ...(typeof r.outdoor === 'boolean' ? {outdoor: r.outdoor} : {})});
         }
     }
     for (const lv of levels) {

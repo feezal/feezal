@@ -24,6 +24,11 @@
 //   walls, floors, slabs, ceilings   COLOR_0 on the merged mesh (linear): the colour of every wall side, floor and ceiling;
 //           the looks natural and colors draw them, clay does not
 //   room    holes [[[x, z]…]…]   rings cut out of the polygon (an island of walls, a room around another)
+//           floor {kind, color, angle, size?, pattern?, material}   the floor as drawn; it wins over floorColor and
+//           floorTexture, a floor chosen in the element wins over it. kind: a key of FLOOR_KINDS (floors.js), another one is
+//           its plain colour; angle: radians, clockwise on the plan; size: [length, width] of a plank or tile (m);
+//           pattern: how it is laid (laying.js)
+//           outdoor   whether it lies under the open sky (else told by its floor's kind)
 //   floors  the mesh may be smaller than the rooms' polygons (a stair well) and lie in the doorways between them: the
 //           natural floors, tints and pools of light follow it
 //   piece   zone   a lawn, a deck, a pond …; if it has a name there is a room with the same id, which needs no floor then

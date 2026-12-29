@@ -14,6 +14,7 @@ import {
 import {KIND} from '../format.js';
 import {FLOOR_KINDS, roomFloor} from './floors.js';
 import {levelRooms, roomTriangles} from './surfaces.js';
+import {laying, layTexels} from './laying.js';
 import {pointInPolygon} from '../bindings.js';
 
 /** The colours and the light of the look that are not floors (colours in sRGB). */
@@ -147,6 +148,29 @@ const PATTERNS = {
     concrete: [128, (g, n, rnd) => cloud(g, n, [tileNoise(4, rnd), tileNoise(16, rnd)], v => tone(0.92 + v * 0.08))],
     /** A lawn: mottled, some patches a little yellower (one repeat: 2.5 m). */
     grass: [128, (g, n, rnd) => cloud(g, n, [tileNoise(5, rnd), tileNoise(32, rnd)], v => tone(0.86 + v * 0.14, (v - 0.5) * 0.05))],
+    /** Gravel: pebbles of 2 to 5 cm (one repeat: 1.2 m). */
+    gravel: [256, (g, n, rnd) => {
+        g.fillStyle = grey(0.72);
+        g.fillRect(0, 0, n, n);
+        for (let i = 0; i < 1100; i++) {
+            const x = rnd() * n, y = rnd() * n, r = 2.5 + rnd() * 3, turn = rnd() * Math.PI;
+            g.fillStyle = tone(0.8 + rnd() * 0.2, (rnd() - 0.5) * 0.06);
+            for (const dx of [-n, 0, n]) {
+                for (const dy of [-n, 0, n]) {
+                    if (x + dx < -r || x + dx > n + r || y + dy < -r || y + dy > n + r) continue;
+                    g.beginPath();
+                    g.ellipse(x + dx, y + dy, r, r * 0.75, turn, 0, Math.PI * 2);
+                    g.fill();
+                }
+            }
+        }
+    }],
+    /** Soil: dark and light clods (one repeat: 2 m). */
+    soil: [128, (g, n, rnd) => cloud(g, n, [tileNoise(8, rnd), tileNoise(40, rnd)], v => tone(0.74 + v * 0.26, (v - 0.5) * 0.05))],
+    /** Water: wide, faint waves (one repeat: 3 m). */
+    water: [128, (g, n, rnd) => cloud(g, n, [tileNoise(4, rnd), tileNoise(11, rnd)], v => tone(0.88 + v * 0.12, (0.5 - v) * 0.03))],
+    /** Carpet: a fine pile (one repeat: 0.6 m). */
+    carpet: [128, (g, n, rnd) => cloud(g, n, [tileNoise(6, rnd), tileNoise(60, rnd)], v => tone(0.9 + v * 0.1))],
     /** Paving slabs 60 × 30 cm in a running bond (one repeat: 1.2 m). */
     paving: [256, (g, n, rnd) => {
         const rows = 4, h = n / rows, w = n / 2;
@@ -167,20 +191,25 @@ const PATTERNS = {
     }],
 };
 
-/** The pattern of a floor kind as a repeating texture. */
-function patternTexture(kind, anisotropy) {
-    const [n, draw] = PATTERNS[kind];
+/** The pattern of a floor kind — or a drawn floor's own laying — as a repeating texture. */
+function patternTexture(kind, anisotropy, lay = null) {
+    const [n, draw] = lay ? [256] : PATTERNS[kind];
     const c = document.createElement('canvas');
     c.width = c.height = n;
     const g = c.getContext('2d');
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, n, n);
-    draw(g, n, mulberry(0x5eed + kind.length * 977 + kind.charCodeAt(0)));
+    if (lay) {
+        g.putImageData(new ImageData(layTexels(lay.key.split('/')[0], lay, n), n, n), 0, 0);
+    } else {
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, n, n);
+        draw(g, n, mulberry(0x5eed + kind.length * 977 + kind.charCodeAt(0)));
+    }
     const t = new CanvasTexture(c);
     t.wrapS = t.wrapT = RepeatWrapping;
     t.colorSpace = SRGBColorSpace;
     t.anisotropy = anisotropy;
     t.name = `floor:${kind}`;
+    if (lay) t.flipY = false; // its first row is where the coordinates begin: a pattern is not mirrored
     return t;
 }
 
@@ -193,9 +222,9 @@ function insidePoint({polygon: poly, holes}, {points, tris: [t]}) {
 }
 
 /**
- * The floors of one level: [{kind, geometry}], merged per kind (`patterns`) or all in one geometry of kind 'plain'.
+ * The floors of one level: [{kind, geometry, lay?}], merged per kind (`patterns`) or all in one geometry of kind 'plain'.
  * Each room: its polygon at the floor's height, its colour per vertex, and texture coordinates in metres over the
- * pattern's size.
+ * pattern's size. A floor whose laying the file knows has a pattern of its own (`lay`, laying.js; `kind` is its key).
  *
  * @param {object[]} rooms  the rooms' extras
  * @param {object} [o]  {patterns, floors (parseFloors' result), storeyId, surfaces (roomSurfaces' result: floors that
@@ -209,8 +238,9 @@ export function levelFloors(rooms, {patterns = true, floors = null, storeyId = n
     const lengthwise = Math.max(...zs) - Math.min(...zs) > Math.max(...xs) - Math.min(...xs);
     for (const room of list) {
         const floor = roomFloor(room, floors, storeyId);
-        const key = patterns ? floor.kind : 'plain';
-        if (!groups.has(key)) groups.set(key, {position: [], color: [], uv: [], index: []});
+        const lay = patterns ? laying(floor.kind, floor.laid) : null;
+        const key = lay ? lay.key : patterns ? floor.kind : 'plain';
+        if (!groups.has(key)) groups.set(key, {position: [], color: [], uv: [], index: [], lay});
         const out = groups.get(key);
         const whole = roomTriangles(room);
         const pin = insidePoint(room, whole);
@@ -218,12 +248,15 @@ export function levelFloors(rooms, {patterns = true, floors = null, storeyId = n
         const under = list.filter(o => o !== room && (o.area ?? 0) >= (room.area ?? 0) && (o.floorElevation ?? 0) === (room.floorElevation ?? 0) && pointInPolygon(pin, o.polygon, o.holes)).length;
         const y = (room.floorElevation ?? 0) + under * LIFT;
         const c = new Color(floor.color);
-        const [su, sv] = FLOOR_KINDS[floor.kind].size;
+        const [su, sv] = lay ? lay.size : FLOOR_KINDS[floor.kind].size;
         const turn = su !== sv && lengthwise;
+        // as drawn: the direction the pieces run in, clockwise on the plan (x to the right, z down)
+        const along = floor.laid ? [Math.cos(floor.laid.angle), Math.sin(floor.laid.angle)] : null;
         const add = (x, z) => {
             out.position.push(x, y, z);
             out.color.push(c.r, c.g, c.b);
-            if (turn) out.uv.push(z / su, x / sv);
+            if (along) out.uv.push((x * along[0] + z * along[1]) / su, (z * along[0] - x * along[1]) / sv);
+            else if (turn) out.uv.push(z / su, x / sv);
             else out.uv.push(x / su, z / sv);
             return out.position.length / 3 - 1;
         };
@@ -252,7 +285,7 @@ export function levelFloors(rooms, {patterns = true, floors = null, storeyId = n
         g.setIndex(a.index);
         g.computeBoundingSphere();
         g.computeBoundingBox();
-        return {kind, geometry: g};
+        return {kind, geometry: g, ...(a.lay ? {lay: a.lay} : {})};
     });
 }
 
@@ -298,16 +331,18 @@ export class NaturalLook {
         this.hidden = []; // the plain floor meshes replaced
         this.ground = null;
         this._textures = new Map();
+        this._layings = new Map(); // key → a drawn floor's own laying
         this.patterns = null;
         this.builds = 0; // how often the floors were built (tests)
     }
 
     /** The pattern of a floor kind (made once, shared by all storeys), or null where the tier draws none. */
     texture(kind) {
-        if (!this.patterns || !PATTERNS[kind]) return null;
+        const lay = this._layings.get(kind);
+        if (!this.patterns || (!lay && !PATTERNS[kind])) return null;
         if (!this._textures.has(kind)) {
             const max = this.view.renderer.capabilities.getMaxAnisotropy?.() || 1;
-            this._textures.set(kind, patternTexture(kind, Math.min(4, max)));
+            this._textures.set(kind, patternTexture(kind, Math.min(4, max), lay));
         }
         return this._textures.get(kind);
     }
@@ -340,7 +375,8 @@ export class NaturalLook {
             const rooms = levelRooms(node).filter(r => !r.drawn || floors?.rooms?.[r.room.id]).map(r => r.room);
             const built = levelFloors(rooms, {patterns: this.patterns, floors, storeyId: info.storeys[storey].id, surfaces: info.surfaces});
             if (!built.length) return;
-            for (const {kind, geometry} of built) {
+            for (const {kind, geometry, lay} of built) {
+                if (lay) this._layings.set(kind, lay);
                 const mesh = new Mesh(geometry);
                 mesh.name = `natural-floor:${kind}`;
                 node.add(mesh);

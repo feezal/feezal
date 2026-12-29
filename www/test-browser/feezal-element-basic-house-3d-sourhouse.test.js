@@ -176,3 +176,28 @@ describe.runIf(hasWebgl2)('open floors', () => {
         }
     });
 });
+
+describe.runIf(hasWebgl2)('floors as drawn', () => {
+    const maps = view => {
+        const out = new Set();
+        view.scene.traverse(o => {
+            if (o.visible && o.isMesh && o.material?.map?.name?.startsWith('floor:')) out.add(o.material.map.name);
+        });
+        return [...out].sort();
+    };
+
+    it('are painted with the pieces drawn; on the tier low they are plain', async () => {
+        const view = await show({look: 'natural'});
+        expect(maps(view)).toEqual(expect.arrayContaining(['floor:planks/plank/2200x200', 'floor:wood/herringbone/600x120']));
+        // from above onto the hall: light pieces, dark joints
+        view.setState('ground', {animate: false});
+        await el.updateComplete;
+        look(view, [4, 4, 4.01], [4, 0, 4]);
+        const seen = [];
+        for (let i = 0; i < 60; i++) seen.push(pixelAt(view, [3.6 + i * 0.012, 0, 4])[0]);
+        expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(20);
+        el.remove();
+        const low = await show({look: 'natural', quality: 'low'});
+        expect(maps(low)).toEqual([]);
+    });
+});
