@@ -68,6 +68,22 @@
 //
 // Every mesh hangs from a child node "<name>#mesh" that carries the quantization transform.
 // A piece's `ranges` are {opaque: [firstVertex, count], glass: [firstVertex, count]} in its merged mesh.
+//
+// Pictures (optional, SourHouse3D writes them, the importer does not; read since element version 0.7.0)
+//
+//   A merged mesh of pieces (furniture, outdoor, openings, lights), a leaf or a moving part may have further primitives, each
+//   with one picture on it: a material of its own with `baseColorTexture` alone (its other properties are not read; alphaMode
+//   OPAQUE), and TEXCOORD_0 from 0 to 1 — (0, 0) is the image's upper left corner, v runs down, as everywhere in glTF. The
+//   image is a JPEG or PNG in a bufferView of the GLB (no uri), sRGB. COLOR_0 is not read. A picture is clamped at its edges,
+//   not repeated. The transform of "<name>#mesh" is that of all its primitives.
+//   ranges.textured: [[primitive, firstVertex, count], …] on the piece, beside opaque and glass: `primitive` is the index in the
+//           mesh's `primitives`, the vertices are that primitive's. Several pieces may share a primitive (the same image hung
+//           twice). A leaf or a moving part belongs to its piece as a whole and needs none.
+//   Limits: MOST_PICTURES (8) different images per house, in the order of the node tree; from the ninth on a picture is a plate
+//           in its average colour. An image is drawn with 512 px on its longer side, on the tier low with 256: a larger one is
+//           scaled down when it is loaded. One that cannot be read is white paper. Each primitive is a draw call.
+//   Looks: natural and colors show the pictures, lit like everything else; clay does not. The rest of a piece (its frame) goes
+//           into opaque as ever. Nothing on walls, floors, slabs and ceilings is read as a picture.
 export const HOUSE_FORMAT = 'feezal-house/1';
 
 export const KIND = Object.freeze({

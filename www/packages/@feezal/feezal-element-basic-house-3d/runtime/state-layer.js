@@ -17,6 +17,7 @@ import {motionOf, drawnState, setRest, turnAt, applyMotion} from './motion.js';
 import {withMoves} from './moving.js';
 import {hasPicture, visiblePicture, pictureGeometry, pictureTexture} from './projection.js';
 import {TIERS} from './tiers.js';
+import {partOf, rangesIn, sameParts} from './parts.js';
 import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
@@ -215,18 +216,17 @@ export class StateLayer {
             const meshes = [];
             entry.merged.traverse(o => o.isMesh && meshes.push(o));
             for (const m of meshes) {
-                const glass = m.userData.originalMaterial?.name === 'glass' || m.userData.originalMaterial?.transparent;
-                const range = entry.extras.ranges?.[glass ? 'glass' : 'opaque'];
-                if (!range) continue;
-                const g = cutRange(m.geometry, range[0], range[1]);
-                if (!g) continue;
-                const mesh = new Mesh(g, m.material);
-                mesh.name = `piece:${id}`;
-                mesh.userData = {originalMaterial: m.userData.originalMaterial, pieceId: id};
-                m.parent.add(mesh);
-                const rec = this.view.info.meshes.find(x => x.mesh === m);
-                if (rec) this.view.info.meshes.push({...rec, mesh, piece: id});
-                out.push(mesh);
+                for (const [first, count] of rangesIn(entry.extras, m)) {
+                    const g = cutRange(m.geometry, first, count);
+                    if (!g) continue;
+                    const mesh = new Mesh(g, m.material);
+                    mesh.name = `piece:${id}`;
+                    mesh.userData = {...sameParts(m), pieceId: id};
+                    m.parent.add(mesh);
+                    const rec = this.view.info.meshes.find(x => x.mesh === m);
+                    if (rec) this.view.info.meshes.push({...rec, mesh, piece: id});
+                    out.push(mesh);
+                }
             }
         }
         // its moving parts are meshes of their own already
@@ -251,12 +251,8 @@ export class StateLayer {
             if (ud.kind === KIND.leaf && ud.piece) return ud.piece;
             if ((ud.kind === KIND.door || ud.kind === KIND.window) && ud.id) return ud.id;
             if (Array.isArray(ud.pieces) && hit.face) {
-                const glass = o.userData.originalMaterial?.name === 'glass' || o.userData.originalMaterial?.transparent;
                 const v = hit.face.a;
-                const piece = ud.pieces.find(x => {
-                    const r = x.ranges?.[glass ? 'glass' : 'opaque'];
-                    return r && v >= r[0] && v < r[0] + r[1];
-                });
+                const piece = ud.pieces.find(x => rangesIn(x, o).some(([first, count]) => v >= first && v < first + count));
                 return piece?.id ?? null;
             }
         }
@@ -407,6 +403,7 @@ export class StateLayer {
             const key = `glow:${piece.id}:${m.uuid}:${c.getHexString()}:${Math.round(level * 20)}`;
             m.material = this.view._ownMaterial(storey, key, () => {
                 const mat = this.view._roleMaterial(m).clone();
+                if (mat.map) mat.emissiveMap = mat.map; // a picture on it stays one
                 if (mat.emissive) mat.emissive.copy(c).multiplyScalar(0.25 + 0.75 * level);
                 else mat.color.copy(c);
                 return mat;
@@ -661,8 +658,7 @@ export class StateLayer {
         for (const leaf of [...this._leafNodes(piece), ...(this.movers.get(piece.id) || [])]) {
             leaf.traverse(o => {
                 if (!o.isMesh) return;
-                const glass = o.userData.originalMaterial?.name === 'glass' || o.userData.originalMaterial?.transparent;
-                if (glass) return;
+                if (partOf(o) !== 'opaque') return; // glass stays glass, and a picture on the door the picture
                 if (!c) {
                     if (o.userData.tinted) o.material = this.view._roleMaterial(o);
                     o.userData.tinted = false;

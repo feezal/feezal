@@ -8,3 +8,4 @@
   3D models of the original archive are not included; the tests replace every model with a plain box
   (`homeWithBoxes()` in `homes.js`).
 - `railing.js`: a railing whose front is one outline around all its gaps, as an OBJ text. Written here.
+- `pictures.js`: a room with pictures on its walls — a GLB with images inside, made of plain colours. Written here.

@@ -19,6 +19,8 @@ import {NaturalLook, NATURAL} from './natural.js';
 import {parseFloors} from './floors.js';
 import {levelRooms, floorTriangles, roomSurfaces, roomSlopes} from './surfaces.js';
 import {isRoof, partOfRoof, roofShape, findRidges, ridgeCap} from './roofs.js';
+import {partOf, rangesIn, sameParts} from './parts.js';
+import {Pictures, PICTURE_TIERS} from './pictures.js';
 
 export {TIERS, tierShadows, webgl2Available};
 
@@ -474,7 +476,7 @@ export class HouseView {
         this._clearModel();
         this.root = gltf.scene;
         this.scene.add(this.root);
-        this.info = this._classify(this.root);
+        this.info = this._classify(this.root, gltf.parser.associations);
         this._splitRoofs();
         this._fitScene();
         this.stateLayer = this.info.mode === 'house' ? new StateLayer(this) : null;
@@ -504,23 +506,36 @@ export class HouseView {
         this._slope = null;
         for (const s of this.info?.storeys || []) s.roofDepth?.dispose();
         this.scene.remove(this.root);
+        const textures = new Set();
         this.root.traverse(o => {
             if (o.isMesh) {
                 o.geometry.dispose();
-                for (const m of [].concat(o.userData.originalMaterial || [])) m.dispose();
+                for (const m of [].concat(o.userData.originalMaterial || [])) {
+                    for (const t of Object.values(m)) if (t?.isTexture) textures.add(t);
+                    m.dispose();
+                }
             }
         });
+        this.info?.pictures.dispose();
+        for (const t of textures) {
+            t.dispose();
+            t.image?.close?.(); // a decoded image waits for no garbage collector
+        }
         this._resetMaterials();
         this.root = null;
         this.info = null;
     }
 
-    /** Read the semantics: storeys (levels grouped by elevation), and for every mesh its role and storey. */
-    _classify(root) {
+    /**
+     * Read the semantics: storeys (levels grouped by elevation), and for every mesh its role and storey.
+     * `associations`: the loader's map from a mesh to its place in the file.
+     */
+    _classify(root, associations = new Map()) {
         root.updateMatrixWorld(true);
         const houseNode = root.getObjectByProperty('name', 'house') || root.children.find(c => isHouse(c.userData));
         const house = houseNode && isHouse(houseNode.userData) ? houseNode.userData : null;
         const meshes = [];
+        const pictures = new Pictures();
         const levelNodes = new Map();
         // a part that moves belongs with its piece: indoor furniture, the garden, a lamp
         const kindOfPiece = new Map();
@@ -534,17 +549,23 @@ export class HouseView {
                 levelNodes.set(ud.id, o);
                 next = {...ctx, level: ud.id};
             } else if (ROLE_OF_KIND[ud.kind]) {
-                next = {...ctx, role: ROLE_OF_KIND[ud.kind], kind: ud.kind};
+                next = {...ctx, role: ROLE_OF_KIND[ud.kind], kind: ud.kind, pieces: Array.isArray(ud.pieces) ? ud.pieces : null};
             } else if (ud.kind === KIND.moving) {
                 const kind = kindOfPiece.get(ud.piece) ?? KIND.furniture;
                 next = {...ctx, role: ROLE_OF_KIND[kind], kind};
             }
             if (o.isMesh) {
                 o.userData.originalMaterial = o.material;
-                const glass = !!(o.material?.transparent || o.material?.name === 'glass');
+                // a primitive with a picture on it (also one whose image is broken: the pieces name it)
+                const at = associations.get(o)?.primitives ?? 0;
+                const textured = !!house && !!next.role && !STRUCTURE_ROLES.has(next.role)
+                    && (!!o.material?.map || !!next.pieces?.some(p => Array.isArray(p.ranges?.textured) && p.ranges.textured.some(t => t?.[0] === at)));
+                if (textured) o.userData.textured = at;
+                const glass = !textured && !!(o.material?.transparent || o.material?.name === 'glass');
                 const rec = {mesh: o, level: next.level ?? null, role: house ? (glass ? 'glass' : next.role || 'wall') : 'model', kind: next.kind ?? null};
                 // walls, floors, slabs and ceilings with colours of their own (the importer's have none)
                 if (STRUCTURE_ROLES.has(rec.role) && o.geometry.attributes.color) rec.painted = true;
+                if (textured) rec.picture = pictures.of(o.material);
                 meshes.push(rec);
             }
             for (const c of o.children) walk(c, next);
@@ -590,6 +611,7 @@ export class HouseView {
             house,
             storeys,
             meshes,
+            pictures,
             box,
             all,
             center: box.getCenter(new Vector3()).toArray(),
@@ -649,7 +671,7 @@ export class HouseView {
             while (node && !Array.isArray(node.userData?.pieces)) node = node.parent;
             const pieces = node?.userData.pieces || [];
             if (own) this._splitBuilding(rec, pieces);
-            if (rec.role !== 'furniture') continue;
+            if (rec.role !== 'furniture' || rec.picture) continue;
             const roofs = pieces.filter(p => (own ? partOfRoof(p, info.storeys[rec.storey].elevation) : isRoof(p)) && p.ranges?.opaque);
             if (!roofs.length) continue;
             const split = this._takeOut(rec, roofs.map(p => p.ranges.opaque), 'roofs', {role: 'roof', roof: true, ...(own ? {building: true} : {})});
@@ -731,7 +753,7 @@ export class HouseView {
         g.boundingSphere = rec.mesh.geometry.boundingSphere.clone();
         const mesh = new Mesh(g, rec.mesh.material);
         mesh.name = name;
-        mesh.userData = {originalMaterial: rec.mesh.userData.originalMaterial};
+        mesh.userData = sameParts(rec.mesh);
         // the furniture's mesh carries the transform its vertices are stored in
         mesh.position.copy(rec.mesh.position);
         mesh.quaternion.copy(rec.mesh.quaternion);
@@ -744,19 +766,20 @@ export class HouseView {
     }
 
     /**
-     * What is building among the pieces of a merged mesh, and no furniture: the stairs, and the glass of the stairs and
-     * of the roofs (one mesh per roof: its glass goes as a whole in a storey view). The roofs follow in _splitRoofs.
+     * What is building among the pieces of a merged mesh, and no furniture: the stairs, and the glass (and pictures) of the
+     * stairs and of the roofs (one mesh per roof: its glass goes as a whole in a storey view). The roofs follow in _splitRoofs.
      */
     _splitBuilding(rec, pieces) {
-        const part = rec.role === 'glass' ? 'glass' : 'opaque';
-        const stairs = pieces.filter(p => p.staircase === true && p.ranges?.[part]).map(p => p.ranges[part]);
+        const stairs = pieces.filter(p => p.staircase === true).flatMap(p => rangesIn(p, rec.mesh));
         if (stairs.length) this._takeOut(rec, stairs, 'stairs', {building: true});
-        if (part !== 'glass') return;
+        if (partOf(rec.mesh) === 'opaque') return;
         const level = this.info.storeys[rec.storey].elevation;
         for (const p of pieces) {
-            if (!p.ranges?.glass || !partOfRoof(p, level)) continue;
-            const pane = this._takeOut(rec, [p.ranges.glass], 'roof-glass', {building: true});
-            if (pane) pane.pane = roofSpan(pane.mesh.geometry, ...p.ranges.glass, isRoof(p) ? p.position?.[1] ?? level : level, pane.mesh.matrixWorld);
+            if (!partOfRoof(p, level)) continue;
+            for (const range of rangesIn(p, rec.mesh)) {
+                const pane = this._takeOut(rec, [range], 'roof-glass', {building: true});
+                if (pane) pane.pane = roofSpan(pane.mesh.geometry, ...range, isRoof(p) ? p.position?.[1] ?? level : level, pane.mesh.matrixWorld);
+            }
         }
     }
 
@@ -874,7 +897,7 @@ export class HouseView {
     _roleMaterial(mesh, role = null) {
         const rec = mesh ? this.info?.meshes.find(x => x.mesh === mesh) : null;
         const set = this._materialSet(rec && rec.storey >= 0 ? rec.storey : 0);
-        return set[rec?.role || role] || set.wall;
+        return rec?.picture ? this._materialFor(rec) : set[rec?.role || role] || set.wall;
     }
 
     /** A material of its own for a piece on a storey, made once per key; it fades with its storey. */
@@ -892,7 +915,10 @@ export class HouseView {
         return this.info?.mode === 'plain' ? 'original' : autoLook(this.info?.house);
     }
 
-    /** The material of a mesh of the house: by its role; a natural floor's by its kind, made when first asked for. */
+    /**
+     * The material of a mesh of the house: by its role; a natural floor's by its kind and a picture's by its image, made
+     * when first asked for. (The look clay shows no picture, as it shows no colour.)
+     */
     _materialFor(m) {
         const set = this._materialSet(m.storey);
         if (m.natural && !set[m.role]) {
@@ -900,6 +926,12 @@ export class HouseView {
             const map = this._natural.texture(m.role.slice(6));
             const more = {color: 0xffffff, side: DoubleSide, vertexColors: true, map};
             set[m.role] = tier.standard ? new MeshStandardMaterial({...more, roughness: 0.92, metalness: 0}) : new MeshLambertMaterial(more);
+        }
+        if (m.picture && this._look() !== 'clay') {
+            const key = `${m.role}:picture:${m.picture.key}`;
+            const tier = TIERS[this.opts.quality] || TIERS.low;
+            const more = {side: DoubleSide, ...m.picture.look(PICTURE_TIERS[this.opts.quality] || PICTURE_TIERS.low)};
+            return (set[key] ||= tier.standard ? new MeshStandardMaterial({...more, roughness: 0.92, metalness: 0}) : new MeshLambertMaterial(more));
         }
         return (m.painted && set[`${m.role}:own`]) || set[m.role] || set.wall;
     }

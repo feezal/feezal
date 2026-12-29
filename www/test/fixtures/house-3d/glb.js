@@ -7,11 +7,12 @@ const pad4 = n => (n + 3) & ~3;
 /**
  * A GLB from a tree of {name, extras, translation?, mesh?: [{position, normal?, color?, index?, material?}], children?}:
  * plain arrays of metres, normals and linear colours (three or four numbers a vertex). `material` is an index into MATERIALS.
+ * A primitive with `uv` and `picture` (an index into `images`: [{bytes, mimeType}]) has a material of its own with that image.
  */
-export function makeGlb(root) {
+export function makeGlb(root, images = []) {
     const json = {
         asset: {version: '2.0', generator: 'test'}, scene: 0, scenes: [{nodes: [0]}], nodes: [], meshes: [], accessors: [], bufferViews: [], buffers: [],
-        materials: MATERIALS,
+        materials: [...MATERIALS],
     };
     const chunks = [];
     let length = 0;
@@ -24,6 +25,16 @@ export function makeGlb(root) {
         json.accessors.push({bufferView: json.bufferViews.length - 1, componentType: array instanceof Uint32Array ? 5125 : 5126, count: array.length / n, type, ...more});
         return json.accessors.length - 1;
     };
+    if (images.length) {
+        json.images = images.map(({bytes, mimeType}) => {
+            json.bufferViews.push({buffer: 0, byteOffset: length, byteLength: bytes.length});
+            chunks.push([length, bytes]);
+            length = pad4(length + bytes.length);
+            return {bufferView: json.bufferViews.length - 1, mimeType};
+        });
+        json.textures = images.map((_, source) => ({source}));
+        json.materials.push(...images.map((_, index) => ({name: `picture:${index}`, pbrMetallicRoughness: {baseColorTexture: {index}, metallicFactor: 0}})));
+    }
     const bounds = (p, pick) => [0, 1, 2].map(k => p.reduce((m, v, i) => (i % 3 === k ? pick(m, v) : m), pick === Math.min ? Infinity : -Infinity));
     const add = n => {
         const i = json.nodes.length;
@@ -35,10 +46,11 @@ export function makeGlb(root) {
                     attributes: {
                         POSITION: accessor(new Float32Array(p.position), 'VEC3', {min: bounds(p.position, Math.min), max: bounds(p.position, Math.max)}),
                         ...(p.normal ? {NORMAL: accessor(new Float32Array(p.normal), 'VEC3')} : {}),
+                        ...(p.uv ? {TEXCOORD_0: accessor(new Float32Array(p.uv), 'VEC2')} : {}),
                         ...(p.color ? {COLOR_0: accessor(new Float32Array(p.color), 'VEC3')} : {}),
                     },
                     indices: accessor(new Uint32Array(p.index || p.position.filter((_, k) => k % 3 === 0).map((_, k) => k)), 'SCALAR'),
-                    material: p.material ?? 0,
+                    material: p.picture === undefined ? p.material ?? 0 : MATERIALS.length + p.picture,
                 })),
             });
             node.mesh = json.meshes.length - 1;

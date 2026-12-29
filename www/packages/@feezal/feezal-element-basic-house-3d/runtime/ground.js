@@ -115,7 +115,7 @@ export function groundHoles(info, root, elevation, {outdoor = true} = {}) {
             const tris = flat(m.mesh, root);
             holes.push(...(tris.length > MANY ? [hull(tris.flat())] : tris));
         }
-        if (!outdoor || m.kind !== KIND.outdoor || m.role === 'glass') continue;
+        if (!outdoor || m.kind !== KIND.outdoor || m.role === 'glass' || m.picture) continue;
         for (let node = m.mesh; node; node = node.parent) {
             for (const p of node.userData?.pieces || []) {
                 if (!p.ranges?.opaque) continue;
