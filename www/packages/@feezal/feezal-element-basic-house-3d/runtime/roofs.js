@@ -23,6 +23,15 @@ export function isRoof(piece) {
     return roofName(piece.name) || roofName(piece.catalogId);
 }
 
+/**
+ * Is a piece of a house from SourHouse3D a roof, or does it lie on one (solar panels) and goes with it? The file says what
+ * a roof is, a name says nothing. `floor`: the storey's elevation; panels put up in the garden are no roof.
+ */
+export function partOfRoof(piece, floor = 0) {
+    if (piece?.roof === true) return true;
+    return piece?.onRoof === true || (piece?.catalogId === 'SourHouse3D#solar-panels' && (piece.position?.[1] ?? 0) > floor + 1.5);
+}
+
 /** Does a name (or a catalogue id) speak of a roof? */
 export function roofName(name) {
     const n = fold(name);

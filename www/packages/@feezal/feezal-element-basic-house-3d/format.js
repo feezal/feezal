@@ -32,6 +32,10 @@
 //   floors  the mesh may be smaller than the rooms' polygons (a stair well) and lie in the doorways between them: the
 //           natural floors, tints and pools of light follow it
 //   piece   zone   a lawn, a deck, a pond …; if it has a name there is a room with the same id, which needs no floor then
+//           roof, staircase   building, no furniture: they stay when the furniture is switched off
+//           eave   a roof's lower edge (m, absolute): it is drawn as a whole, no slit at its ridge is looked for.
+//           position[1] of a roof: where a storey view cuts it (each by itself): the eave, or the floor under a flat roof
+//           onRoof   lies on a roof and goes with it (so do solar panels, by their catalogId)
 //
 // Every mesh hangs from a child node "<name>#mesh" that carries the quantization transform.
 // A piece's `ranges` are {opaque: [firstVertex, count], glass: [firstVertex, count]} in its merged mesh.

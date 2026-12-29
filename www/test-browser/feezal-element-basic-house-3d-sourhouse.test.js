@@ -201,3 +201,63 @@ describe.runIf(hasWebgl2)('floors as drawn', () => {
         expect(maps(low)).toEqual([]);
     });
 });
+
+describe.runIf(hasWebgl2)('roofs one by one', () => {
+    const go = async (view, state) => {
+        view.setState(state, {animate: false});
+        await el.updateComplete;
+    };
+    const pickAt = (view, p) => view.pick(...view.screenPoint(p));
+
+    it('each comes down to a rim above its own start', async () => {
+        const view = await show();
+        await go(view, 'attic');
+        look(view, [4, 20, 4], [4, 3, 3]);
+        // the flat roof (over a room whose floor is at 2.75) and the panels are gone, the pitched one keeps its rim
+        expect(pickAt(view, [10, 5.45, 3]).piece).not.toBe('flat-roof');
+        expect(pickAt(view, [2, 5.35, 4.5])).toMatchObject({room: 'loft'});
+        expect(pickAt(view, [4, 3.85, 5.9]).piece).toBe('main-roof');
+        expect(pickAt(view, [4, 4.35, 5.4]).piece).not.toBe('main-roof');
+        // the porch belongs to the storey below and ends below this one's floor
+        expect(pickAt(view, [3, 2.7, -1]).piece).toBe('porch');
+        // drawn like it is picked: light planks where the panels were
+        const planks = pixelAt(view, [2, 2.75, 4]);
+        expect(planks[0]).toBeGreaterThan(90);
+
+        await go(view, 'ground');
+        look(view, [4, 20, 0], [4, 0, -0.5]);
+        expect(pickAt(view, [3, 2.7, -1]).piece).not.toBe('porch');
+    });
+
+    it('stay without the furniture, and go up and down with the camera', async () => {
+        const view = await show({furniture: 'false'});
+        look(view, [4, 20, 4], [4, 3, 3]);
+        expect(pickAt(view, [4, 6.7, 3.05]).piece).toBe('main-roof');
+        expect(pickAt(view, [2, 5.35, 4.5]).piece).toBe('solar');
+        const u = view.info.storeys[2].roofU;
+        view.setState('attic');
+        const seen = new Set();
+        await until(() => {
+            seen.add(u.fzRoofT.value > 0 && u.fzRoofT.value < 1);
+            return !view.anim;
+        }, {timeout: 5000});
+        expect(seen.has(true)).toBe(true);
+        expect(u.fzRoofT.value).toBe(1);
+        view.setState('house', {animate: false});
+        expect(u.fzRoofOn.value).toBe(0);
+    });
+
+    it('panels bound to a device are cut like the roof they lie on', async () => {
+        const view = await show({bindings: serializeBindings({rooms: {}, devices: [{id: 'd1', fn: 'device', node: 'solar', attrs: {}}]})});
+        view.stateLayer._glowPiece(view.stateLayer.index.piece('solar'), view.sun.color.clone().set(0xff0000), 1);
+        await go(view, 'attic');
+        look(view, [2, 12, 4.6], [2, 3, 4.5]);
+        const [r, g, b] = pixelAt(view, [2, 5.35, 4.5]);
+        expect(r).toBeLessThan((g + b) * 1.2);
+        expect(pickAt(view, [2, 5.35, 4.5]).piece).not.toBe('solar');
+        await go(view, 'house');
+        look(view, [2, 12, 4.6], [2, 3, 4.5]);
+        const lit = pixelAt(view, [2, 5.35, 4.5]);
+        expect(lit[0]).toBeGreaterThan((lit[1] + lit[2]) * 1.2);
+    });
+});

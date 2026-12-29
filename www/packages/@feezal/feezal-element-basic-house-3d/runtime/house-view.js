@@ -10,7 +10,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {houseView, storeyView, roomView, roomCentre, interpolateView, easeInOutCubic, validView, groupStoreys} from './camera.js';
-import {isHouse, KIND, autoLook} from '../format.js';
+import {isHouse, KIND, autoLook, fromSourHouse} from '../format.js';
 import {StateLayer} from './state-layer.js';
 import {TIERS, tierShadows} from './tiers.js';
 import {solarPosition, sunDirection, daylight, compassPlace} from './sun.js';
@@ -18,7 +18,7 @@ import {fetchModel, webgl2Available} from './plan.js';
 import {NaturalLook, NATURAL} from './natural.js';
 import {parseFloors} from './floors.js';
 import {levelRooms, floorTriangles, roomSurfaces} from './surfaces.js';
-import {isRoof, roofShape, findRidges, ridgeCap} from './roofs.js';
+import {isRoof, partOfRoof, roofShape, findRidges, ridgeCap} from './roofs.js';
 
 export {TIERS, tierShadows, webgl2Available};
 
@@ -42,6 +42,24 @@ const SWING_MS = 900;
 const ROOM_SWING_MS = 800;
 const ROOF_RIM = 0.3; // m: what is left of a roof on the storey that is looked into — where its slope starts
 const ROOM_CUT = 1.05; // m above the floor: the walls between the camera and the room are cut there in a room view
+
+/**
+ * Note in the vertices of a roof piece where it starts and where it ends ([base, top] in metres, as the attribute
+ * `fzRoof`): the storey view cuts each roof by that. Returns [base, top].
+ */
+function roofSpan(geometry, first, count, base, matrix = null) {
+    const pos = geometry.attributes.position, p = new Vector3();
+    let span = geometry.attributes.fzRoof;
+    if (!span) geometry.setAttribute('fzRoof', (span = new BufferAttribute(new Float32Array(pos.count * 2), 2)));
+    let top = -Infinity;
+    for (let i = first; i < first + count; i++) {
+        p.fromBufferAttribute(pos, i);
+        top = Math.max(top, (matrix ? p.applyMatrix4(matrix) : p).y);
+    }
+    top += 0.01;
+    for (let i = first; i < first + count; i++) span.setXY(i, base, top);
+    return [base, top];
+}
 
 export class HouseView {
     /**
@@ -592,37 +610,21 @@ export class HouseView {
     _splitRoofs() {
         const info = this.info;
         if (info.mode !== 'house') return;
+        const own = fromSourHouse(info.house);
         const shapes = [];
         const v = new Vector3();
         for (const rec of [...info.meshes]) {
-            if (rec.role !== 'furniture' || rec.storey < 0) continue;
+            if (rec.storey < 0 || !(rec.role === 'furniture' || (own && rec.role === 'glass'))) continue;
             let node = rec.mesh.parent;
             while (node && !Array.isArray(node.userData?.pieces)) node = node.parent;
-            const roofs = (node?.userData.pieces || []).filter(p => isRoof(p) && p.ranges?.opaque);
-            const index = rec.mesh.geometry.index;
-            if (!roofs.length || !index) continue;
-            const ranges = roofs.map(p => p.ranges.opaque);
-            const inRoof = i => ranges.some(([first, count]) => i >= first && i < first + count);
-            const keep = [], take = [];
-            const idx = index.array;
-            for (let i = 0; i < idx.length; i += 3) (inRoof(idx[i]) ? take : keep).push(idx[i], idx[i + 1], idx[i + 2]);
-            if (!take.length) continue;
-            const g = new BufferGeometry();
-            for (const [name, attr] of Object.entries(rec.mesh.geometry.attributes)) g.setAttribute(name, attr);
-            g.setIndex(new BufferAttribute(new idx.constructor(take), 1));
-            rec.mesh.geometry.setIndex(new BufferAttribute(new idx.constructor(keep), 1));
-            rec.mesh.geometry.computeBoundingSphere();
-            g.boundingSphere = rec.mesh.geometry.boundingSphere.clone();
-            const mesh = new Mesh(g, rec.mesh.material);
-            mesh.name = 'roofs';
-            mesh.userData = {originalMaterial: rec.mesh.userData.originalMaterial};
-            // the furniture's mesh carries the transform its vertices are stored in
-            mesh.position.copy(rec.mesh.position);
-            mesh.quaternion.copy(rec.mesh.quaternion);
-            mesh.scale.copy(rec.mesh.scale);
-            rec.mesh.parent.add(mesh);
-            mesh.updateMatrixWorld(true);
-            info.meshes.push({...rec, mesh, role: 'roof', roof: true});
+            const pieces = node?.userData.pieces || [];
+            if (own) this._splitBuilding(rec, pieces);
+            if (rec.role !== 'furniture') continue;
+            const roofs = pieces.filter(p => (own ? partOfRoof(p, info.storeys[rec.storey].elevation) : isRoof(p)) && p.ranges?.opaque);
+            if (!roofs.length) continue;
+            const split = this._takeOut(rec, roofs.map(p => p.ranges.opaque), 'roofs', {role: 'roof', roof: true, ...(own ? {building: true} : {})});
+            if (!split) continue;
+            const {mesh} = split, g = mesh.geometry;
             // the shape of each slope, from its vertices (a couple of thousand are plenty)
             const pos = g.attributes.position, col = g.attributes.color;
             for (const piece of roofs) {
@@ -642,7 +644,8 @@ export class HouseView {
                     seen.set(key, n);
                     if (n > most) [most, colour] = [n, c];
                 }
-                shapes.push({...shape, id: piece.id, level: rec.level, storey: rec.storey, kind: rec.kind, colour, base: piece.position?.[1] ?? shape.y0});
+                shapes.push({...shape, id: piece.id, level: rec.level, storey: rec.storey, kind: rec.kind, colour, base: piece.position?.[1] ?? shape.y0, closed: own && !isRoof(piece) || Number.isFinite(piece.eave)});
+                if (own) roofSpan(g, first, count, isRoof(piece) ? piece.position?.[1] ?? shape.y0 : info.storeys[rec.storey].elevation, mesh.matrixWorld);
             }
         }
         // per storey: where its roofs start and end (the storey view cuts them just above their start)
@@ -652,7 +655,8 @@ export class HouseView {
         }
         const levelNode = id => info.storeys.flatMap(s => s.nodes).find(n => n.userData.id === id);
         const caps = new Map(); // level → {position, normal, color, rec}
-        for (const ridge of findRidges(shapes)) {
+        // (a roof that says where its eave is was drawn as one, with its ridge)
+        for (const ridge of findRidges(shapes.filter(x => !x.closed))) {
             const {a} = ridge;
             const {position, normal} = ridgeCap(ridge);
             if (!caps.has(a.level)) caps.set(a.level, {position: [], normal: [], color: [], of: a});
@@ -671,12 +675,66 @@ export class HouseView {
             g.setAttribute('normal', new BufferAttribute(new Float32Array(c.normal), 3));
             g.setAttribute('color', new BufferAttribute(new Float32Array(c.color), 3));
             g.computeBoundingSphere();
+            if (own) roofSpan(g, 0, c.position.length / 3, c.of.base);
             const mesh = new Mesh(g);
             mesh.name = 'roof-ridges';
             node.add(mesh);
-            info.meshes.push({mesh, level, role: 'roof', kind: c.of.kind, storey: c.of.storey, roof: true, ridge: true});
+            info.meshes.push({mesh, level, role: 'roof', kind: c.of.kind, storey: c.of.storey, roof: true, ridge: true, ...(own ? {building: true} : {})});
         }
         this.ridges = caps.size ? [...caps.keys()] : [];
+    }
+
+    /** Take the triangles of some vertex ranges out of a merged mesh, into a mesh of their own over the same vertices. */
+    _takeOut(rec, ranges, name, more) {
+        const index = rec.mesh.geometry.index;
+        if (!index) return null;
+        const inside = i => ranges.some(([first, count]) => i >= first && i < first + count);
+        const keep = [], take = [];
+        const idx = index.array;
+        for (let i = 0; i < idx.length; i += 3) (inside(idx[i]) ? take : keep).push(idx[i], idx[i + 1], idx[i + 2]);
+        if (!take.length) return null;
+        const g = new BufferGeometry();
+        for (const [key, attr] of Object.entries(rec.mesh.geometry.attributes)) g.setAttribute(key, attr);
+        g.setIndex(new BufferAttribute(new idx.constructor(take), 1));
+        rec.mesh.geometry.setIndex(new BufferAttribute(new idx.constructor(keep), 1));
+        rec.mesh.geometry.computeBoundingSphere();
+        g.boundingSphere = rec.mesh.geometry.boundingSphere.clone();
+        const mesh = new Mesh(g, rec.mesh.material);
+        mesh.name = name;
+        mesh.userData = {originalMaterial: rec.mesh.userData.originalMaterial};
+        // the furniture's mesh carries the transform its vertices are stored in
+        mesh.position.copy(rec.mesh.position);
+        mesh.quaternion.copy(rec.mesh.quaternion);
+        mesh.scale.copy(rec.mesh.scale);
+        rec.mesh.parent.add(mesh);
+        mesh.updateMatrixWorld(true);
+        const split = {...rec, mesh, ...more};
+        this.info.meshes.push(split);
+        return split;
+    }
+
+    /**
+     * What is building among the pieces of a merged mesh, and no furniture: the stairs, and the glass of the stairs and
+     * of the roofs (one mesh per roof: its glass goes as a whole in a storey view). The roofs follow in _splitRoofs.
+     */
+    _splitBuilding(rec, pieces) {
+        const part = rec.role === 'glass' ? 'glass' : 'opaque';
+        const stairs = pieces.filter(p => p.staircase === true && p.ranges?.[part]).map(p => p.ranges[part]);
+        if (stairs.length) this._takeOut(rec, stairs, 'stairs', {building: true});
+        if (part !== 'glass') return;
+        const level = this.info.storeys[rec.storey].elevation;
+        for (const p of pieces) {
+            if (!p.ranges?.glass || !partOfRoof(p, level)) continue;
+            const pane = this._takeOut(rec, [p.ranges.glass], 'roof-glass', {building: true});
+            if (pane) pane.pane = roofSpan(pane.mesh.geometry, ...p.ranges.glass, isRoof(p) ? p.position?.[1] ?? level : level, pane.mesh.matrixWorld);
+        }
+    }
+
+    /** The height (in the house, its storey not lifted) a roof with a span of its own is cut at now. */
+    _roofCutAt(s, [base, top]) {
+        const u = s.roofU;
+        if (!u?.fzRoofOn.value) return top;
+        return top + (Math.min(Math.max(u.fzRoofSel.value, base) + ROOF_RIM, top) - top) * u.fzRoofT.value;
     }
 
     // ---------- the floors as the file cut them ----------
@@ -856,10 +914,17 @@ export class HouseView {
     _applyVisibility() {
         if (!this.info) return;
         for (const m of this.info.meshes) {
-            if (m.kind === KIND.furniture) m.mesh.visible = !!this.opts.furniture;
+            if (m.building) m.mesh.visible = this._buildingShown(m);
+            else if (m.kind === KIND.furniture) m.mesh.visible = !!this.opts.furniture;
             else if (m.kind === KIND.outdoor) m.mesh.visible = !!this.opts.furniture && !!this.opts.outdoor;
         }
         this.requestRender();
+    }
+
+    /** Roofs and stairs stay without the furniture; outdoors they go with the garden, a roof's glass with its roof. */
+    _buildingShown(m) {
+        if (m.kind === KIND.outdoor && !this.opts.outdoor) return false;
+        return !m.pane || this._roofCutAt(this.info.storeys[m.storey], m.pane) > m.pane[1] - 1e-3;
     }
 
     // ---------- states: the house, a storey ----------
@@ -934,7 +999,7 @@ export class HouseView {
         } else {
             this.anim = {
                 t0: performance.now(), dur: room || this._room(from) ? ROOM_SWING_MS : SWING_MS, from: this._currentView(), to: view,
-                storeys: this.info.storeys.map(s => ({offset: s.offset, opacity: s.opacity, roofCut: s.roofCut ?? null})),
+                storeys: this.info.storeys.map(s => ({offset: s.offset, opacity: s.opacity, roofCut: s.roofCut ?? null, roofT: s.roofU?.fzRoofT.value ?? 0, roofSel: s.roofU?.fzRoofSel.value ?? 0})),
                 cut: this._cutH, cutStorey: this._cutStorey, inset: [this._inset, inset],
             };
             this._applyStoreys(0, this.anim.storeys, next);
@@ -1012,6 +1077,7 @@ export class HouseView {
         if (!this.info || !this.info.storeys.length) return;
         const sel = this._storeyIndex(state);
         const lift = this.info.lift;
+        const ownRoofs = fromSourHouse(this.info.house);
         this.info.storeys.forEach((s, i) => {
             const above = sel >= 0 && i > sel;
             const goal = above ? {offset: lift, opacity: 0} : {offset: 0, opacity: 1};
@@ -1044,9 +1110,20 @@ export class HouseView {
                 const cut = sel >= 0 && i <= sel ? Math.max(this.info.storeys[sel].elevation, s.roof.base) + ROOF_RIM : whole;
                 const begin = from && from[i].roofCut != null ? from[i].roofCut : from ? whole : cut;
                 s.roofCut = begin + (Math.min(cut, whole) - begin) * e;
-                s.roofU ||= {fzRoofOn: {value: 0}, fzRoofY: {value: 0}};
+                s.roofU ||= {fzRoofOn: {value: 0}, fzRoofY: {value: 0}, fzRoofT: {value: 0}, fzRoofSel: {value: 0}, fzRoofLift: {value: 0}};
                 s.roofU.fzRoofOn.value = s.roofCut < whole - 1e-3 ? 1 : 0;
                 s.roofU.fzRoofY.value = s.roofCut + s.offset;
+            }
+            // In a house from SourHouse3D each roof comes down by itself, to a rim above its own start: the garage's
+            // roof is not cut at the porch's height, nor the porch's at the eave.
+            if (ownRoofs && (s.roof || this.info.meshes.some(m => m.pane && m.storey === i))) {
+                const u = (s.roofU ||= {fzRoofOn: {value: 0}, fzRoofY: {value: 0}, fzRoofT: {value: 0}, fzRoofSel: {value: 0}, fzRoofLift: {value: 0}});
+                const down = sel >= 0 && i <= sel ? 1 : 0, was = from ? from[i].roofT : down;
+                const at = down ? this.info.storeys[sel].elevation : u.fzRoofSel.value;
+                u.fzRoofT.value = was + (down - was) * e;
+                u.fzRoofSel.value = was > 0 && from ? from[i].roofSel + (at - from[i].roofSel) * e : at;
+                u.fzRoofOn.value = u.fzRoofT.value > 1e-3 ? 1 : 0;
+                u.fzRoofLift.value = s.offset;
             }
         });
         this._shadowDirty = true; // the storeys may have moved: the shadows move with them (drawn at the next frame)
@@ -1055,6 +1132,7 @@ export class HouseView {
         const open = sel >= 0 ? sel : this.info.storeys.length - 1;
         for (const m of this.info.meshes) {
             if (m.kind === KIND.ceilings) m.mesh.visible = !(m.storey >= open);
+            else if (m.pane) m.mesh.visible = this._buildingShown(m);
         }
         this._applyCut(e, from, state, sel);
     }
@@ -1173,19 +1251,35 @@ export class HouseView {
                 .replace('#include <common>', '#include <common>\nvarying float vFzRoofY;\nuniform float fzRoofOn, fzRoofY;')
                 .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fzRoofOn > 0.5 && vFzRoofY > fzRoofY) discard;');
         };
+        // … each at its own height, where the vertices say from where to where their roof reaches (`fzRoof`, see roofSpan)
+        const ownInject = uniforms => shader => {
+            Object.assign(shader.uniforms, uniforms);
+            shader.vertexShader = shader.vertexShader
+                .replace('#include <common>', '#include <common>\nattribute vec2 fzRoof;\nvarying float vFzOver;\nuniform float fzRoofT, fzRoofSel, fzRoofLift;')
+                .replace('#include <project_vertex>', `#include <project_vertex>
+                    vFzOver = (modelMatrix * vec4(transformed, 1.0)).y - fzRoofLift - mix(fzRoof.y, min(max(fzRoofSel, fzRoof.x) + ${ROOF_RIM.toFixed(2)}, fzRoof.y), fzRoofT);`);
+            shader.fragmentShader = shader.fragmentShader
+                .replace('#include <common>', '#include <common>\nvarying float vFzOver;\nuniform float fzRoofOn;')
+                .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fzRoofOn > 0.5 && vFzOver > 0.0) discard;');
+        };
+        const ownRoofs = fromSourHouse(this.info.house);
+        const cutRoof = ownRoofs ? ownInject : roofInject, cutKey = ownRoofs ? 'fz-roof-own-cut' : 'fz-roof-cut';
         this.info.storeys.forEach((s, i) => {
             if (!s.roofU) return;
-            const m = this._materialSet(i).roof;
-            if (m && m.userData.fzRoof !== s.roofU) {
+            // also a roof piece drawn by itself, in a material of its own (solar panels bound to a device)
+            const alone = ownRoofs ? this.info.meshes.filter(r => r.roof && r.piece && r.storey === i).map(r => r.mesh) : [];
+            for (const m of new Set([this._materialSet(i).roof, ...alone.map(x => x.material)])) {
+                if (!m || m.userData.fzRoof === s.roofU) continue;
                 m.userData.fzRoof = s.roofU;
-                m.onBeforeCompile = roofInject(s.roofU);
-                m.customProgramCacheKey = () => 'fz-roof-cut';
+                m.onBeforeCompile = cutRoof(s.roofU);
+                m.customProgramCacheKey = () => cutKey;
                 m.needsUpdate = true;
             }
+            for (const x of alone) if (s.roofDepth) x.customDepthMaterial = s.roofDepth;
             if (!s.roofDepth) {
                 s.roofDepth = new MeshDepthMaterial({depthPacking: RGBADepthPacking});
-                s.roofDepth.onBeforeCompile = roofInject(s.roofU);
-                s.roofDepth.customProgramCacheKey = () => 'fz-roof-cut-depth';
+                s.roofDepth.onBeforeCompile = cutRoof(s.roofU);
+                s.roofDepth.customProgramCacheKey = () => `${cutKey}-depth`;
                 for (const r of this.info.meshes) if (r.roof && r.storey === i) r.mesh.customDepthMaterial = s.roofDepth;
             }
         });
@@ -1283,8 +1377,11 @@ export class HouseView {
             const rec = this.info.meshes.find(x => x.mesh === h.object);
             // nor is the part of a roof that a storey view took away
             if (rec?.roof) {
-                const u = this.info.storeys[rec.storey]?.roofU;
-                if (u?.fzRoofOn.value && h.point.y > u.fzRoofY.value) return false;
+                const s = this.info.storeys[rec.storey], u = s?.roofU;
+                const span = h.object.geometry.attributes.fzRoof;
+                if (span) {
+                    if (u?.fzRoofOn.value && h.point.y - s.offset > this._roofCutAt(s, [span.getX(h.face.a), span.getY(h.face.a)])) return false;
+                } else if (u?.fzRoofOn.value && h.point.y > u.fzRoofY.value) return false;
             }
             if (this._cutH === null) return true;
             return !(rec && CUT_ROLES.has(rec.role) && this._isCut(h.point));

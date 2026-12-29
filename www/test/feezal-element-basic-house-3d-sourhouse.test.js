@@ -11,6 +11,7 @@ import {autoLook, isHouse} from '../packages/@feezal/feezal-element-basic-house-
 import {levelFloors} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/natural.js';
 import {FLOOR_KINDS, parseFloors, roomFloor} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/floors.js';
 import {laying, layTexels} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/laying.js';
+import {partOfRoof} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/roofs.js';
 import {roomTriangles, roomSurfaces, floorTriangles, levelRooms, edgeDistance} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/surfaces.js';
 import {StateLayer} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/state-layer.js';
 import {HouseView} from '../packages/@feezal/feezal-element-basic-house-3d/runtime/house-view.js';
@@ -349,5 +350,57 @@ describe('floors as drawn', () => {
         expect(at(0.15, 0.15)).toBeGreaterThan(235);
         expect(at(0.3001, 0.15)).toBeLessThan(at(0.15, 0.15) - 40);
         expect(t[3]).toBe(255);
+    });
+});
+
+describe('roofs and stairs are building', () => {
+    const rec = (view, name, storey) => view.info.meshes.find(m => m.mesh.name === name && m.storey === storey);
+
+    it('apart from the furniture, which can be switched off without them', async () => {
+        const view = await viewOf(sourHouse());
+        view.requestRender = () => {};
+        const stairs = rec(view, 'stairs', 1), porch = rec(view, 'roofs', 1), roof = rec(view, 'roofs', 2);
+        const sofa = view.info.meshes.find(m => m.storey === 1 && m.role === 'furniture' && !m.building && m.kind === 'furniture');
+        expect(stairs.mesh.geometry.index.count).toBe(36);
+        expect(sofa.mesh.geometry.index.count).toBe(36);
+        view.opts.furniture = false;
+        view._applyVisibility();
+        expect([stairs, porch, roof, sofa].map(m => m.mesh.visible)).toEqual([true, true, true, false]);
+        // the solar panels lie on the roof and are drawn with it
+        expect(roof.mesh.geometry.index.count).toBe((2 * 2 + 12 + 2) * 3);
+    });
+
+    it('knows from where to where each roof reaches', async () => {
+        const view = await viewOf(sourHouse());
+        const {mesh} = rec(view, 'roofs', 2), span = mesh.geometry.attributes.fzRoof;
+        const seen = new Set([...mesh.geometry.index.array].map(i => [span.getX(i), span.getY(i)].map(v => v.toFixed(2)).join()));
+        expect([...seen].sort()).toEqual(['2.75,5.46', '2.75,5.86', '3.75,6.76']);
+    });
+
+    it('looks for no slit at the ridge of a roof that was drawn as one', async () => {
+        const slope = (id, more, build) => ({id, name: id, roof: true, position: [2, 3, 2], size: [4, 1, 2], angle: 0, build, ...more});
+        const scene = more => makeGlb(houseNode([levelNode('attic', 2.5, [piecesNode('furniture', [
+            slope('a', more, s => s.quad([4, 3, 0], [0, 3, 0], [0, 5, 1.9], [4, 5, 1.9])),
+            slope('b', more, s => s.quad([0, 3, 4], [4, 3, 4], [4, 5, 2.1], [0, 5, 2.1])),
+        ])])]));
+        expect((await viewOf(scene({}))).ridges).toEqual(['attic']);
+        expect((await viewOf(scene({eave: 3}))).ridges).toEqual([]);
+    });
+
+    it('a file from elsewhere keeps its stairs and roofs with the furniture', async () => {
+        const view = await viewOf(sourHouse({house: {source: {app: 'Sweet Home 3D'}}}));
+        view.requestRender = () => {};
+        expect(rec(view, 'stairs', 1)).toBeUndefined();
+        view.opts.furniture = false;
+        view._applyVisibility();
+        expect(rec(view, 'roofs', 2).mesh.visible).toBe(false);
+        expect(rec(view, 'roofs', 2).mesh.geometry.attributes.fzRoof).toBeUndefined();
+    });
+
+    it('a roof is what the file calls one; panels in the garden are none', () => {
+        expect(partOfRoof({name: 'Roof', position: [0, 3, 0]})).toBe(false);
+        expect(partOfRoof({roof: true})).toBe(true);
+        expect(partOfRoof({catalogId: 'SourHouse3D#solar-panels', position: [0, 4.6, 0]}, 2.75)).toBe(true);
+        expect(partOfRoof({catalogId: 'SourHouse3D#solar-panels', position: [0, 0.2, 0]}, 0)).toBe(false);
     });
 });
