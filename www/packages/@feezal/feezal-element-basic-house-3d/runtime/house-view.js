@@ -71,6 +71,18 @@ function roofSpan(geometry, first, count, base, matrix = null) {
     return [base, top];
 }
 
+/** The page an element is on: its view, also from inside a component's shadow tree, or null (then: the window). */
+function pageOf(node) {
+    while (node) {
+        const view = node.closest?.('feezal-view');
+        if (view) return view;
+        node = node.getRootNode?.().host;
+    }
+    return null;
+}
+
+const SOFT_EDGE = [0.1, 56]; // how wide the ground fades towards the element's edge: a share of the side, at most px
+
 export class HouseView {
     /**
      * @param {HTMLElement} container  the element the canvas goes into
@@ -140,6 +152,7 @@ export class HouseView {
             old.domElement.remove();
             old.dispose();
         }
+        this._mask = ''; // a new canvas has none
         this.renderer = new WebGLRenderer({antialias: tier.antialias, alpha: true, powerPreference: 'default'});
         this.renderer.setClearColor(0x000000, 0);
         this.renderer.setPixelRatio(tier.pixelRatio(this.opts));
@@ -199,7 +212,37 @@ export class HouseView {
         this.camera.updateProjectionMatrix();
         this._applyInset();
         if (this.info && !this.anim && this._usingDefault) this._jumpTo(this._viewFor(this.state));
+        this._softEdges();
         this.requestRender();
+    }
+
+    /**
+     * The ground of the natural look often reaches beyond the picture. Where the element ends in the middle of the page it
+     * would stop there in a straight line, so the picture fades out towards that side. Not where the element ends with the
+     * page, and not when it has an edge of its own (a background, a border).
+     */
+    _softEdges() {
+        if (!this.container) return; // a view without a page (tests)
+        this._edgesAt = performance.now();
+        const host = this.container.getRootNode().host || this.container;
+        const cs = getComputedStyle(host);
+        const framed = !/^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor) || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0;
+        let mask = '';
+        if (this._natural?.ground && !framed) {
+            const page = pageOf(host)?.getBoundingClientRect() || {left: 0, top: 0, right: innerWidth, bottom: innerHeight};
+            const r = this.container.getBoundingClientRect();
+            const [share, most] = SOFT_EDGE;
+            const w = `min(${share * 100}%, ${most}px)`;
+            const line = (to, first, last) => `linear-gradient(to ${to}, ${first ? `transparent, #000 ${w}` : '#000'}, ${last ? `#000 calc(100% - ${w}), transparent` : '#000'})`;
+            const [left, right] = [r.left > page.left + 2, r.right < page.right - 2];
+            const [top, bottom] = [r.top > page.top + 2, r.bottom < page.bottom - 2];
+            mask = [(left || right) && line('right', left, right), (top || bottom) && line('bottom', top, bottom)].filter(Boolean).join(', ');
+        }
+        if (mask === this._mask) return;
+        this._mask = mask;
+        const {style} = this.renderer.domElement;
+        style.maskImage = mask;
+        style.maskComposite = mask ? 'intersect' : '';
     }
 
     requestRender() {
@@ -217,6 +260,7 @@ export class HouseView {
         this._raf = 0;
         if (this._disposed) return;
         let more = false;
+        if (performance.now() - this._edgesAt > 500) this._softEdges(); // the element may have been moved
         if (this.anim) more = this._stepAnim(now) || more;
         if (this.stateLayer?.animating) more = this.stateLayer.step(now) || more;
         if (this.controls) {
@@ -270,7 +314,11 @@ export class HouseView {
             this._applyStoreys(1, null, this.state);
         }
         if ('orbit' in o || 'cameraEdit' in o || 'autoRotate' in o) this._applyOrbit();
-        if ('furniture' in o || 'outdoor' in o) this._applyVisibility();
+        if ('furniture' in o || 'outdoor' in o) {
+            this._applyVisibility();
+            // a default view shows the garden while there is one
+            if (this.info && !this.anim && this._usingDefault) this._jumpTo(this._viewFor(this.state));
+        }
         this.requestRender();
     }
 
@@ -590,8 +638,8 @@ export class HouseView {
         const storeyOfLevel = new Map();
         storeys.forEach((s, i) => s.levels.forEach(id => storeyOfLevel.set(id, i)));
         for (const m of meshes) m.storey = m.level != null && storeyOfLevel.has(m.level) ? storeyOfLevel.get(m.level) : -1;
-        // The default views — and so the point the camera turns about — frame the building, not the garden around
-        // it: its walls and ceilings. Floors are only the fallback: terraces, a garden or a whole plot drawn as rooms
+        // The point the camera turns about in the default views is the middle of the building, not of the garden around
+        // it: of its walls and ceilings. (Terrace and garden only move the camera back a little: camera.js nearby.) Floors are only the fallback: terraces, a garden or a whole plot drawn as rooms
         // (often a separate level at the ground floor's elevation) have floors but no walls or ceilings, and would
         // pull the centre far off the house.
         const STRUCTURE = new Set(['wall', 'floor', 'slab', 'ceiling']);
@@ -610,6 +658,8 @@ export class HouseView {
             s.box = frame(mine);
             if (s.box.isEmpty()) s.box = boxOf(mine);
             if (s.box.isEmpty()) for (const n of s.nodes) s.box.expandByObject(n);
+            // everything on the storey, with and without the garden: the default views show some of it around the building
+            s.around = {garden: boxOf(mine), house: boxOf(mine.filter(m => m.kind !== KIND.outdoor))};
         });
         const all = new Box3().setFromObject(root);
         const box = house ? frame(meshes.filter(m => m.storey >= 0)) : all.clone();
@@ -951,6 +1001,7 @@ export class HouseView {
         if (this._look() !== 'natural') {
             this._natural?.dispose();
             this._natural = null;
+            this._softEdges();
             return;
         }
         const tier = TIERS[this.opts.quality] || TIERS.low;
@@ -962,6 +1013,7 @@ export class HouseView {
             m.mesh.receiveShadow = on;
         }
         if (this._natural.ground) this._natural.ground.receiveShadow = on;
+        this._softEdges();
         this._shadowDirty = true;
         this.requestRender();
     }
@@ -1042,10 +1094,18 @@ export class HouseView {
         if (i < 0) {
             const {min, max} = this.info.box;
             const low = this.info.ground === undefined ? min.y : Math.min(Math.max(min.y, this.info.ground), max.y);
-            return houseView({min: [min.x, low, min.z], max: max.toArray()}, aspect);
+            return houseView({min: [min.x, low, min.z], max: max.toArray()}, aspect, this._around(this.info.storeys));
         }
         const s = this.info.storeys[i];
-        return storeyView({min: s.box.min.toArray(), max: s.box.max.toArray()}, s.elevation, aspect);
+        return storeyView({min: s.box.min.toArray(), max: s.box.max.toArray()}, s.elevation, aspect, this._around([s]));
+    }
+
+    /** The bounds of everything shown on these storeys, the garden included while it is shown; null in a plain model. */
+    _around(storeys) {
+        const garden = this.opts.furniture && this.opts.outdoor;
+        const box = new Box3();
+        for (const s of storeys) box.union(garden ? s.around.garden : s.around.house);
+        return box.isEmpty() ? null : {min: box.min.toArray(), max: box.max.toArray()};
     }
 
     /** The current camera, to be saved as a view. */

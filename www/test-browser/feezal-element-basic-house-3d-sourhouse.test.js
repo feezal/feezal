@@ -296,7 +296,26 @@ describe.runIf(hasWebgl2)('the ground', () => {
         expect(view._natural.ground.receiveShadow).toBe(ground.receiveShadow);
     });
 
-    it('a large garden leaves the default view as it is', async () => {
+    it('the default view shows the garden while it is there; a saved view is not touched', async () => {
+        const saved = {position: [20, 15, 20], target: [4, 1, 3], fov: 35};
+        const view = await show({orbit: 'on'});
+        const away = () => view.camera.position.distanceTo(view.controls.target);
+        const far = away();
+        el.setAttribute('outdoor', 'false');
+        await el.updateComplete;
+        expect(away()).toBeLessThan(far * 0.95);
+        el.setAttribute('outdoor', 'true');
+        await el.updateComplete;
+        expect(away()).toBeCloseTo(far, 3);
+        el.setAttribute('cameras', JSON.stringify({house: saved}));
+        await el.updateComplete;
+        expect(view.getCamera()).toEqual(saved);
+        el.setAttribute('outdoor', 'false');
+        await el.updateComplete;
+        expect(view.getCamera()).toEqual(saved);
+    });
+
+    it('a very large garden does not move the default view further away', async () => {
         const camera = async garden => {
             const src = urlOf(sourHouse({garden}));
             const view = await show({src});

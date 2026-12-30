@@ -114,6 +114,31 @@ describe.runIf(hasWebgl2)('the natural look', () => {
         expect(view.info.meshes.some(m => m.mesh === ground)).toBe(false);
     });
 
+    it('fades out where the element ends within the page, not at the page\'s edge nor in a frame of its own', async () => {
+        const view = await show({look: 'natural'});
+        const canvas = view.renderer.domElement;
+        const mask = () => canvas.style.maskImage;
+        const place = async css => {
+            el.style.cssText = `position:fixed;${css}`;
+            view._softEdges();
+        };
+        await place('left:20px;top:20px;width:200px;height:150px');
+        expect(mask()).toMatch(/to right.*transparent.*transparent.*(to bottom)?.*transparent.*transparent/);
+        await place('left:0;top:0;width:200px;height:100vh');
+        expect(mask().match(/linear-gradient/g)).toHaveLength(1);
+        expect(mask().match(/transparent|rgba\(0, 0, 0, 0\)/g)).toHaveLength(1);
+        await place('left:0;top:0;width:100vw;height:100vh');
+        expect(mask()).toBe('');
+        await place('left:20px;top:20px;width:200px;height:150px;--feezal-house-3d-background:#123456');
+        expect(mask()).toBe('');
+        await place('left:20px;top:20px;width:200px;height:150px');
+        expect(mask()).not.toBe('');
+        // the other looks have no ground
+        el.setAttribute('look', 'clay');
+        await el.updateComplete;
+        expect(mask()).toBe('');
+    });
+
     it('has a warm sun, a cool sky and a tone curve of its own; furniture and walls keep to the look', async () => {
         const view = await show({look: 'natural'});
         expect(lightOf(view)).toMatchObject({sun: new Color(NATURAL.sun).getHex(), sky: new Color(NATURAL.sky).getHex(), tone: NeutralToneMapping});

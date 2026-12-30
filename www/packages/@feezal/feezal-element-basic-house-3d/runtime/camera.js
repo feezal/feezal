@@ -30,14 +30,52 @@ function fromSpherical(target, radius, elevationDeg, azimuthDeg) {
     ];
 }
 
+const GARDEN = 0.4; // how much around the building a default view shows, as a share of its longer side …
+const HOUSE_BACK = 1.4; // … and how much further away than for the building alone the camera goes for it at most:
+const STOREY_BACK = 1.25; // a small house on a large plot stays large, and the rooms of a storey easy to tap
+
+/**
+ * What lies around a building — terrace, garden, carport — as far as a default view shows it: `all` (the bounds of
+ * everything there is), but no more than GARDEN beyond the building on any side. Bounds as {min, max}.
+ */
+export function nearby(box, all) {
+    const m = Math.max(box.max[0] - box.min[0], box.max[2] - box.min[2]) * GARDEN;
+    return {
+        min: box.min.map((v, i) => Math.min(v, Math.max(all.min[i], v - m))),
+        max: box.max.map((v, i) => Math.max(v, Math.min(all.max[i], v + m))),
+    };
+}
+
+/**
+ * The distance (at least `near`, at most `far`) from which the plan of `box`, a rectangle at height y, is all in the
+ * view that looks at `target` from this direction. The target stays: the camera turns about the middle of the house.
+ */
+function distanceFor(box, y, target, elevation, azimuth, fov, aspect, near, far) {
+    const toCam = fromSpherical([0, 0, 0], 1, elevation, azimuth);
+    const right = [Math.cos(rad(azimuth)), 0, -Math.sin(rad(azimuth))];
+    const up = [toCam[1] * right[2], toCam[2] * right[0] - toCam[0] * right[2], -toCam[1] * right[0]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const tanV = Math.tan(rad(fov) / 2), tanH = tanV * Math.max(aspect, 0.1);
+    let d = near;
+    for (const x of [box.min[0], box.max[0]]) {
+        for (const z of [box.min[2], box.max[2]]) {
+            const p = sub([x, y, z], target);
+            d = Math.max(d, dot(p, toCam) + (Math.max(Math.abs(dot(p, right)) / tanH, Math.abs(dot(p, up)) / tanV)) * 1.03);
+        }
+    }
+    return Math.min(d, far);
+}
+
 /**
  * The default view of the whole house: oblique, from the front right, the bounding box filling the view.
  * @param {{min: number[], max: number[]}} box
+ * @param {{min: number[], max: number[]}} [all]  the bounds of all there is: terrace and garden are shown as well, see nearby
  */
-export function houseView(box, aspect = 1) {
+export function houseView(box, aspect = 1, all = null) {
     const target = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
     const radius = len(sub(box.max, box.min)) / 2 || 1;
-    const distance = fitDistance(radius, HOUSE_FOV, aspect) * 1.02;
+    let distance = fitDistance(radius, HOUSE_FOV, aspect) * 1.02;
+    if (all) distance = distanceFor(nearby(box, all), box.min[1], target, HOUSE_ELEVATION, AZIMUTH, HOUSE_FOV, aspect, distance, distance * HOUSE_BACK);
     return {position: fromSpherical(target, distance, HOUSE_ELEVATION, AZIMUTH), target, fov: HOUSE_FOV};
 }
 
@@ -45,12 +83,14 @@ export function houseView(box, aspect = 1) {
  * The default view of one storey: from above, looking at its floor, the plan filling the view.
  * @param {{min: number[], max: number[]}} box  the storey's bounds
  * @param {number} floorY  the storey's floor elevation
+ * @param {{min: number[], max: number[]}} [all]  the bounds of all there is on the storey, see houseView
  */
-export function storeyView(box, floorY, aspect = 1) {
+export function storeyView(box, floorY, aspect = 1, all = null) {
     const target = [(box.min[0] + box.max[0]) / 2, floorY, (box.min[2] + box.max[2]) / 2];
     // the plan's extent seen from (almost) above: x and z, a little margin
     const radius = (Math.hypot(box.max[0] - box.min[0], box.max[2] - box.min[2]) / 2) * 1.04 || 1;
-    const distance = fitDistance(radius, STOREY_FOV, aspect);
+    let distance = fitDistance(radius, STOREY_FOV, aspect);
+    if (all) distance = distanceFor(nearby(box, all), floorY, target, STOREY_ELEVATION, AZIMUTH * 0.25, STOREY_FOV, aspect, distance, distance * STOREY_BACK);
     return {position: fromSpherical(target, distance, STOREY_ELEVATION, AZIMUTH * 0.25), target, fov: STOREY_FOV};
 }
 

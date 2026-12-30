@@ -472,6 +472,40 @@ describe('camera', () => {
         expect(Math.asin(d[1] / Math.hypot(...d)) * 180 / Math.PI).toBeCloseTo(78, 0);
     });
 
+    describe('with a garden around the building', () => {
+        const dist = v => Math.hypot(...v.position.map((x, i) => x - v.target[i]));
+        /** Where a point is in the picture: −1…1 across and up. */
+        const seen = (v, p, aspect) => {
+            const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+            const unit = a => a.map(x => x / Math.hypot(...a)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+            const f = unit(sub(v.target, v.position)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), d = sub(p, v.position);
+            const t = Math.tan((v.fov * Math.PI) / 360) * dot(d, f);
+            return [dot(d, r) / t / aspect, dot(d, u) / t];
+        };
+        const terrace = {min: [0, 0, 0], max: [6, 5, 6]}; // 2 m in front of the house
+        const corners = [[0, 0, 0], [6, 0, 0], [0, 0, 6], [6, 0, 6]];
+
+        it.each([0.5, 1, 1.8])('shows a terrace, turning about the same point (aspect %s)', aspect => {
+            for (const [view, alone] of [[houseView(box, aspect, terrace), houseView(box, aspect)], [storeyView(box, 0, aspect, terrace), storeyView(box, 0, aspect)]]) {
+                expect(view.target).toEqual(alone.target);
+                for (const p of corners) for (const at of seen(view, p, aspect)) expect(Math.abs(at)).toBeLessThan(1);
+            }
+            // without the terrace it is cut off where the view is narrow
+            if (aspect === 0.5) expect(Math.max(...corners.flatMap(p => seen(houseView(box, aspect), p, aspect).map(Math.abs)))).toBeGreaterThan(1);
+        });
+
+        it('keeps the house large on a large plot, and does not come closer without anything around it', () => {
+            for (const aspect of [0.5, 1, 1.8]) {
+                const plot = m => ({min: [-m, 0, -m], max: [6 + m, 9, 4 + m]});
+                expect(houseView(box, aspect, plot(200))).toEqual(houseView(box, aspect, plot(10)));
+                expect(dist(houseView(box, aspect, plot(200))) / dist(houseView(box, aspect))).toBeLessThan(1.401);
+                expect(dist(storeyView(box, 0, aspect, plot(200))) / dist(storeyView(box, 0, aspect))).toBeLessThan(1.251);
+                expect(houseView(box, aspect, box)).toEqual(houseView(box, aspect));
+                expect(storeyView(box, 0, aspect, box)).toEqual(storeyView(box, 0, aspect));
+            }
+        });
+    });
+
     it('fits wider when the view is narrow', () => {
         expect(fitDistance(5, 35, 0.5)).toBeGreaterThan(fitDistance(5, 35, 2));
     });
