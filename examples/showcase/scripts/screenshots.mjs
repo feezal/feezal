@@ -25,8 +25,8 @@ const LOCAL = MOMENT.slice(0, 16);
 export const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 const SHOTS = {
-    // a little after sunset, so that the lamps and the terrace count
-    'house': {site: 'house', size: [1280, 800], scheme: 'dark', wait: 9000, at: '2026-10-14T18:12'},
+    // the golden hour: the sun low on the front, the first lamps on
+    'house': {site: 'house', size: [1280, 800], scheme: 'dark', wait: 14000, at: '2026-10-14T17:20'},
     'control-room': {site: 'control-room', size: [1920, 1080], scheme: 'dark', wait: 6000},
     'metro': {site: 'metro', size: [1366, 768], scheme: 'dark', wait: 5000},
     // buffers what arrives (sparkline, console): the home's clock runs up to the moment, 20 times faster

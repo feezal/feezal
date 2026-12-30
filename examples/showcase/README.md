@@ -13,11 +13,14 @@ scripts that took the pictures.
 | `global/assets/showcase` | pictures all sites share: camera pictures and album covers |
 | `scripts/world.mjs`, `scripts/lab.mjs` | the invented home and its network: every topic as a function of the time |
 | `scripts/publish.mjs` | publishes them to a broker and takes over what a dashboard switches |
-| `scripts/make-house.mjs`, `scripts/import-house.mjs` | the house, written as a Sweet Home 3D file, and its import into the house site |
-| `scripts/make-camera-pictures.mjs` | renders the camera pictures |
+| `sites/house/assets/house-3d/house.glb`, `sites/house/house.sourhouse` | the house, as the 3D house element shows it and as a project to open in [SourHouse3D](https://github.com/feezal/SourHouse3D) |
+| `house/showcase-house.ts`, `house/build.mjs` | the script that built it, to be run in a SourHouse3D checkout |
+| `scripts/make-camera-pictures.mjs` | takes the camera pictures from the house's own garden |
 | `scripts/screenshots.mjs`, `scripts/house-animation.mjs` | take the pictures and the frames of the animation |
 
-Everything here is made up or made for this: no real home, no photograph, no third-party model or artwork. The map
+Everything here is made up or made for this: no real home, no photograph. The house was built with
+[SourHouse3D](https://github.com/feezal/SourHouse3D) from the models its catalogue generates; the script is adapted
+from the one that builds feezal's demo house there (`dev/feezal-demo.ts`, AGPL-3.0-only, like this repository). The map
 on the gallery loads its tiles from OpenStreetMap and shows Greenwich Park in London, a public place.
 
 ## Run the sites
@@ -50,7 +53,7 @@ npx playwright install chromium
 FEEZAL_URL=http://localhost:3000 MQTT_URL=mqtt://localhost:1883 node scripts/screenshots.mjs
 ```
 
-Stop the live publisher first: the script starts its own, frozen at 17:48 on an October evening (18:12 for the house), for every picture.
+Stop the live publisher first: the script starts its own, frozen at 17:48 on an October evening (17:20 for the house), for every picture.
 It writes `docs/showcase/*.webp`. The Metro theme asks for Segoe UI; where that font is missing, map the name to a
 similar free one (Open Sans, Selawik) with fontconfig before taking the Metro picture, or it falls back to the
 system's default. The glass sites follow the browser's light or dark mode; the script asks for dark
@@ -67,11 +70,21 @@ ffmpeg -framerate 25 -i out/house-frames/%04d.png -vf scale=880:-1:flags=lanczos
 
 ## Change the house or the camera pictures
 
+The house is built by script. In a checkout of [SourHouse3D](https://github.com/feezal/SourHouse3D) with its
+dependencies installed:
+
 ```sh
-FEEZAL_URL=http://localhost:3000 node scripts/import-house.mjs     # make-house.mjs → sites/house/assets/house-3d/house.glb
-node scripts/make-camera-pictures.mjs                              # → global/assets/showcase/cameras/*.jpg
+cp <feezal>/examples/showcase/house/showcase-house.ts <feezal>/examples/showcase/house/build.mjs dev/
+node dev/build.mjs out          # out/house.glb, out/house.sourhouse
 ```
 
-The import runs feezal's own importer in the editor of the running instance, the same as "Import" in the 3D house
-element's inspector. The ids of rooms, lamps, doors and windows in `make-house.mjs` are what the bindings in
-`sites/house/site.html` refer to.
+Copy `house.glb` to `sites/house/assets/house-3d/` and `house.sourhouse` to `sites/house/`. The export is described
+in SourHouse3D's `docs/feezal-format.md`. The ids of rooms, lamps, doors and windows in `showcase-house.ts` are what
+the bindings in `sites/house/site.html` refer to. `house.sourhouse` can also be opened and changed in SourHouse3D
+itself and exported for feezal from there.
+
+The camera pictures are views of that garden, taken from the house site of a running instance:
+
+```sh
+FEEZAL_URL=http://localhost:3000 MQTT_URL=mqtt://localhost:1883 node scripts/make-camera-pictures.mjs
+```

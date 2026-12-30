@@ -8,18 +8,19 @@ these pictures are in [examples/showcase](examples/showcase), so all of it can b
 
 ## The house in 3D
 
-![A two-storey house in 3D with lamps lit, beside a column of cards: now playing, a camera, a door lock, a thermostat](docs/showcase/house.webp)
+![A two-storey house with a solar roof, a terrace, a garden and a car in the drive, shown in 3D beside a column of cards: now playing, a camera, a door lock, a thermostat](docs/showcase/house.webp)
 
-The **3D House** element (`basic-house-3d`) shows a house imported from a Sweet Home 3D plan. Lamps glow when their
-light is on, doors and windows turn with their contacts, and the sun stands where it stands at that hour. The column
-on the right is the Glass family on the Glass theme with dark frost: a media player, a camera, a lock, a thermostat
-and two values.
+The **3D House** element (`basic-house-3d`) shows a house built with
+[SourHouse3D](https://github.com/feezal/SourHouse3D), a house modeller that exports for feezal. Lamps glow when their
+light is on, doors and windows turn with their contacts, shutters follow their position, and the sun stands where it
+stands at that hour. The column on the right is the Glass family on the Glass theme with dark frost: a media player,
+a camera, a lock, a thermostat and two values.
 
-![The same house, animated: the upper storey lifts away, the camera turns, a tap opens the living room, a lamp, the TV and the terrace door change](docs/showcase/house-animation.webp)
+![The same house, animated: the roof and the upper storey lift away, the camera turns, a tap opens the living room, a lamp, the TV and the terrace door change, and the house closes again](docs/showcase/house-animation.webp)
 
-A storey is picked in the bar at the left; the storeys above it lift away. A tap on a room goes into it and opens its
-devices as cards. In this take the ceiling lamp, the TV, the terrace door and a blind are switched by MQTT messages,
-as any device on the broker would do it.
+A storey is picked in the bar at the left; the roof and the storeys above it lift away. A tap on a room goes into it
+and opens its devices as cards. In this take the ceiling lamp, the TV, the terrace door and a shutter are switched by
+MQTT messages, as any device on the broker would do it.
 
 ## A control room
 
@@ -60,6 +61,7 @@ and a terminal with a log of what arrives on the broker (TUI).
 ## How these were made
 
 Nothing in the pictures is edited: they are screenshots of the viewer, taken by a script at twice the resolution, with
-the publisher frozen at one moment of its day (the house a little later, after sunset). The house is written in code and imported with feezal's own
-importer, the camera pictures are rendered scenes, the album covers are drawings, the names are made up. See
+the publisher frozen at one moment of its day (the house half an hour earlier, in the last sun). The house was built
+by script with [SourHouse3D](https://github.com/feezal/SourHouse3D) from the models its catalogue generates, the
+camera pictures are views of its garden, the album covers are drawings, the names are made up. See
 [examples/showcase/README.md](examples/showcase/README.md) for how to run the sites yourself.

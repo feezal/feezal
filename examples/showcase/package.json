@@ -4,18 +4,16 @@
   "private": true,
   "description": "Tools for the showcase dashboards: demo data publisher, house import, screenshots",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "publish-data": "node scripts/publish.mjs",
-    "house": "node scripts/import-house.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "animation": "node scripts/house-animation.mjs"
+    "animation": "node scripts/house-animation.mjs",
+    "cameras": "node scripts/make-camera-pictures.mjs"
   },
   "dependencies": {
-    "fflate": "^0.8.3",
     "mqtt": "^5.14.0",
     "playwright": "^1.66.1",
-    "sharp": "^0.34.0",
-    "three": "^0.188.0"
+    "sharp": "^0.34.0"
   }
 }

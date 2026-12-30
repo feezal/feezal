@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Records the looping animation of the 3D house for SHOWCASE.md: the whole house, the upper storey lifting away, a
-// tap into the living room, a turn of the camera, a lamp, the TV and the terrace door driven over MQTT, and back.
+// Records the looping animation of the 3D house for SHOWCASE.md: the whole house, the roof and the upper storey
+// lifting away, a turn of the camera, a tap into the living room, a lamp, the TV, the terrace door and a shutter
+// driven over MQTT, and back.
 //
 // Software WebGL is slow, so nothing is recorded in real time: the page's clock is under control (Playwright's
 // clock), every frame is 40 ms of page time, however long it takes to draw. The element is driven the way a user
@@ -19,8 +20,8 @@ const base = (process.env.FEEZAL_URL || 'http://localhost:3000').replace(/\/$/, 
 const mqttUrl = process.env.MQTT_URL || 'mqtt://localhost:1883';
 const dir = process.argv[2] || 'out/house-frames';
 const SIZE = [960, 600], FRAME_MS = 40;
-// a little after sunset, so that the lamps count
-const AT = '2026-10-14T18:12', MOMENT = `${AT}:00+01:00`;
+// shortly before sunset: warm light outside, and the lamps already count
+const AT = '2026-10-14T17:50', MOMENT = `${AT}:00+01:00`;
 
 rmSync(dir, {recursive: true, force: true});
 mkdirSync(dir, {recursive: true});
@@ -56,9 +57,11 @@ async function frames(count) {
 /** A message needs real time to travel; the page's time stands still meanwhile. */
 const arrive = () => sleep(700);
 
-await frames(30); // the whole house
+await frames(32); // the whole house, the roof on
+await bar('Upper floor').click();
+await frames(50); // the roof lifts away, the camera swings above the upper floor
 await bar('Ground floor').click();
-await frames(52); // the upper storey lifts away, the camera swings above the ground floor
+await frames(46); // the upper storey lifts away
 const [cx, cy] = [SIZE[0] * 0.5, SIZE[1] * 0.6];
 await page.mouse.move(cx, cy);
 await page.mouse.down();
@@ -69,7 +72,7 @@ for (let i = 1; i <= 52; i++) { // a slow turn with the mouse
 }
 await page.mouse.up();
 await frames(12);
-await page.mouse.click(...await screen([3.3, 0.1, 6.6])); // a tap on the living room's floor, beside the sofa
+await page.mouse.click(...await screen([1.7, 0.1, 3.9])); // a tap on the living room's floor
 await frames(48); // into the room: its walls are cut low, the others dim, its devices open as cards
 await send('living/ceiling', 'on');
 await arrive();
@@ -93,7 +96,7 @@ for (let i = 1; i <= 40; i++) { // lower the camera, so that the upper storey co
 await page.mouse.up();
 await frames(8);
 await bar('House').click();
-await frames(46); // the upper storey comes down again
+await frames(50); // the upper storey and the roof come down again
 await reset();
 await arrive();
 await frames(30);
