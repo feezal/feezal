@@ -286,7 +286,9 @@ class FeezalPalette extends LitElement {
         // name — the tag carries the family/package (feezal-element-lcars-*),
         // so typing "lcars" or "layout" finds the whole family, not nothing.
         const q = (this.filter || '').trim().toLowerCase();
-        const matches = (...hay) => !q || hay.some(h => String(h || '').toLowerCase().includes(q));
+        // Several words must all be found, in any order and place: "3d house" finds "SourHouse 3D".
+        const words = q.split(/\s+/);
+        const matches = (...hay) => words.every(w => hay.some(h => String(h || '').toLowerCase().includes(w)));
 
         // U32: the site's own components come first — one palette entry per
         // <template feezal-component> definition; dropping creates an instance.

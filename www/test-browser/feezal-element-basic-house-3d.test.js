@@ -90,7 +90,7 @@ describe('placeholders', () => {
     it('asks for a model when there is none', async () => {
         await show();
         expect(el._status).toBe('empty');
-        expect(text()).toContain('import a Sweet Home 3D file');
+        expect(text()).toContain('import a house');
         expect(el.renderRoot.querySelector('canvas')).toBeNull();
     });
 
@@ -289,6 +289,16 @@ describe('the inspector', () => {
         expect(changes.at(-1).name).toBe('src');
         expect(changes.at(-1).value).toMatch(/^\/assets\/demo\/house-3d\/My-house-[a-z0-9]+\.glb$/);
         expect(insp.renderRoot.textContent).toContain('Imported 4 levels');
+        // the direct import goes away: the note says what to use instead
+        const note = insp.renderRoot.querySelector('.note');
+        expect(note.textContent).toContain('next major version');
+        expect(note.textContent).toContain('3D house for feezal');
+        expect(note.querySelector('a').href).toBe('https://github.com/feezal/SourHouse3D');
+        // the demo house is no file of the user's
+        await insp._importDemo();
+        await insp.updateComplete;
+        expect(insp._error).toBe('');
+        expect(insp.renderRoot.querySelector('.note')).toBeNull();
         insp.remove();
     }, 30000);
 

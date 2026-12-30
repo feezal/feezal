@@ -79,6 +79,7 @@ describe('the import button', () => {
             await choose(sourHouse(), 'home.glb');
             expect(insp._error).toBe('');
             expect(insp.renderRoot.textContent).toContain('Imported 3 levels');
+            expect(insp.renderRoot.querySelector('.note')).toBeNull(); // only a .sh3d gets the note about its import
             const first = el.src;
             await until(() => el._loadedSrc === first, {timeout: 10000});
             expect(el._view.stateLayer.index.piece('lamp').kind).toBe('light');

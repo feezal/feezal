@@ -13,7 +13,7 @@ scripts that took the pictures.
 | `global/assets/showcase` | pictures all sites share: camera pictures and album covers |
 | `scripts/world.mjs`, `scripts/lab.mjs` | the invented home and its network: every topic as a function of the time |
 | `scripts/publish.mjs` | publishes them to a broker and takes over what a dashboard switches |
-| `sites/house/assets/house-3d/house.glb`, `sites/house/house.sourhouse` | the house, as the 3D house element shows it and as a project to open in [SourHouse3D](https://github.com/feezal/SourHouse3D) |
+| `sites/house/assets/house-3d/house.glb`, `sites/house/house.sourhouse` | the house, as the SourHouse 3D element shows it and as a project to open in [SourHouse3D](https://github.com/feezal/SourHouse3D) |
 | `house/showcase-house.ts`, `house/build.mjs` | the script that built it, to be run in a SourHouse3D checkout |
 | `scripts/make-camera-pictures.mjs` | takes the camera pictures from the house's own garden |
 | `scripts/screenshots.mjs`, `scripts/house-animation.mjs` | take the pictures and the frames of the animation |

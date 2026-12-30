@@ -55,7 +55,7 @@ async function openHouseStage() {
     await dlg.updateComplete;
     dlg._stage = 'tiles';
     await dlg.updateComplete;
-    const tile = [...dlg.renderRoot.querySelectorAll('.tile')].find(t => t.textContent.includes('3D house'));
+    const tile = [...dlg.renderRoot.querySelectorAll('.tile')].find(t => t.querySelector('.t-title').textContent === 'SourHouse 3D');
     expect(tile).toBeTruthy();
     tile.click();
     await dlg.updateComplete;
@@ -198,6 +198,20 @@ describe('Generate — 3D house', () => {
         expect(posted).toHaveLength(1);
         expect(posted[0].url).toMatch(/path=house-3d%2Fdemo-house-[a-z0-9]+\.glb$/);
         expect(dlg.renderRoot.textContent).toContain('Living room');
+        expect(dlg.renderRoot.querySelector('.house-note')).toBeNull();
+    }, 30000);
+
+    it('a .sh3d gets the note that its import goes away, with a link to SourHouse3D', async () => {
+        mockServer();
+        const dlg = await openHouseStage();
+        expect(dlg.renderRoot.querySelector('.house-note')).toBeNull();
+        await importSynthetic(dlg);
+        const note = dlg.renderRoot.querySelector('.house-note');
+        expect(note.textContent).toContain('next major version');
+        expect(note.querySelector('a').href).toBe('https://github.com/feezal/SourHouse3D');
+        dlg._chooseHouse(); // another file: a fresh start
+        await dlg.updateComplete;
+        expect(dlg.renderRoot.querySelector('.house-note')).toBeNull();
     }, 30000);
 
     it('a file that is not a Sweet Home 3D file shows the error and stays on the file step', async () => {

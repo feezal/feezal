@@ -536,6 +536,12 @@ describe('camera', () => {
 });
 
 describe('element settings', () => {
+    it('is called SourHouse 3D, under its old tag', () => {
+        const cls = customElements.get('feezal-element-basic-house-3d');
+        expect(cls.feezal.palette).toMatchObject({name: 'SourHouse 3D', category: 'Basic'});
+        expect(cls.feezal.description).toContain('any other GLB');
+    });
+
     it('uses the attribute, else the device setting, else low', () => {
         expect(resolveQuality('high')).toBe('high');
         expect(resolveQuality('device')).toBe('low');

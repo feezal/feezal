@@ -2,6 +2,19 @@
 import {glbJson, readPlan} from '../runtime/plan.js';
 
 /**
+ * What the editor says when a Sweet Home 3D file is chosen: {before, link: {text, url}, after}, or null for any other
+ * file. The direct import is on its way out; SourHouse3D opens the same files.
+ */
+export function importNote(fileName) {
+    if (!/\.sh3d$/i.test(String(fileName || ''))) return null;
+    return {
+        before: 'The direct import of Sweet Home 3D files (.sh3d) will go away with the next major version of feezal. ',
+        link: {text: 'SourHouse3D', url: 'https://github.com/feezal/SourHouse3D'},
+        after: ' opens these files as well: export the house there as "3D house for feezal" and import that file here. Houses already imported stay as they are.',
+    };
+}
+
+/**
  * @param {File|Blob|ArrayBuffer} file  the .sh3d
  * @param {object} options  passed to importSh3d (budget, outdoor, sourceName)
  * @param {(p: {phase, done, total}) => void} [onProgress]

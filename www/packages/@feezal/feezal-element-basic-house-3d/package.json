@@ -1,7 +1,7 @@
 {
     "name": "@feezal/feezal-element-basic-house-3d",
     "version": "0.7.0",
-    "description": "A house in 3D: a Sweet Home 3D plan imported in the editor, or any GLB model; whole house and storey views with an animated swing between them, rendering on demand",
+    "description": "SourHouse 3D: a house in 3D, exported from SourHouse3D, or any other GLB model; whole house and storey views with an animated swing between them, rendering on demand",
     "main": "feezal-element-basic-house-3d.js",
     "author": {
         "name": "Sebastian Raff",
@@ -12,6 +12,7 @@
         "feezal",
         "feezal-element",
         "three.js",
+        "sourhouse3d",
         "sweet-home-3d"
     ],
     "feezal": {

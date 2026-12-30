@@ -10,7 +10,7 @@ these pictures are in [examples/showcase](examples/showcase), so all of it can b
 
 ![A two-storey house with a solar roof, a terrace, a garden and a car in the drive, shown in 3D beside a column of cards: now playing, a camera, a door lock, a thermostat](docs/showcase/house.webp)
 
-The **3D House** element (`basic-house-3d`) shows a house built with
+The **SourHouse 3D** element (`basic-house-3d`) shows a house built with
 [SourHouse3D](https://github.com/feezal/SourHouse3D), a house modeller that exports for feezal. Lamps glow when their
 light is on, doors and windows turn with their contacts, shutters follow their position, and the sun stands where it
 stands at that hour. The column on the right is the Glass family on the Glass theme with dark frost: a media player,

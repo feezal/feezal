@@ -125,6 +125,20 @@ describe('_rebuildCategories()', () => {
         expect(el.categories.map(c => c.name)).toEqual(['LCARS']);
     });
 
+    it('finds several words in any order: the 3D house also by its former name', () => {
+        class HouseEl extends HTMLElement {
+            static feezal = {palette: {name: 'SourHouse 3D', category: 'Basic'}};
+        }
+        customElements.define('feezal-element-pal-house-3d', HouseEl);
+        feezal.elements = ['@feezal/feezal-element-pal-button', '@feezal/feezal-element-pal-house-3d'];
+        const el = makePalette();
+        for (const [q, names] of [['house', ['SourHouse 3D']], ['3D', ['SourHouse 3D']], ['3d house', ['SourHouse 3D']], ['sourhouse', ['SourHouse 3D']], ['basic 3d', ['SourHouse 3D']], ['house button', []]]) {
+            el.filter = q;
+            el._rebuildCategories();
+            expect(el.categories.flatMap(c => c.elements.map(e => e.name))).toEqual(names);
+        }
+    });
+
     it('ignores surrounding whitespace in the filter', () => {
         const el = makePalette();
         el.filter = '  button  ';

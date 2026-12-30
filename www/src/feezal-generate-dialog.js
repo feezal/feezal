@@ -148,6 +148,11 @@ class FeezalGenerateDialog extends LitElement {
         .house-pick { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); }
         .house-pick p { margin: 0; line-height: 1.45; }
         .house-report { font-size: var(--fz-ed-font-md); line-height: 1.5; margin-bottom: var(--fz-ed-space-3); }
+        .house-note {
+            margin: 0 0 var(--fz-ed-space-3); padding: var(--fz-ed-space-2) var(--fz-ed-space-3); font-size: var(--fz-ed-font-md); line-height: 1.45;
+            border: 1px solid var(--feezal-border, #e2e8f0); border-radius: var(--fz-ed-radius-sm);
+        }
+        .house-note a { color: var(--sl-color-primary-600, #0284c7); }
         .house-problems { margin: var(--fz-ed-space-1) 0 0; padding-left: var(--fz-ed-space-5); opacity: .8; }
         .house-rooms { display: flex; flex-direction: column; gap: var(--fz-ed-space-2); margin: var(--fz-ed-space-1) 0 var(--fz-ed-space-3); }
         .house-room .hr-name { font-weight: 600; }
@@ -476,11 +481,14 @@ class FeezalGenerateDialog extends LitElement {
         this._stage = 'house';
     }
 
-    async _houseImport(file) {
+    async _houseImport(file, {demo = false} = {}) {
         if (!file) return;
         this._house = {phase: 'importing', file: file.name, progress: null};
+        let note = null;
         try {
-            const {importAndStore} = await import('@feezal/feezal-element-basic-house-3d/import/client.js');
+            const {importAndStore, importNote} = await import('@feezal/feezal-element-basic-house-3d/import/client.js');
+            if (!demo) note = importNote(file.name);
+            this._house = {...this._house, note};
             const b = await import('@feezal/feezal-element-basic-house-3d/bindings.js');
             const {src, report} = await importAndStore(file, {site: feezal.siteName || 'default'},
                 p => { this._house = {...this._house, progress: p}; });
@@ -491,16 +499,16 @@ class FeezalGenerateDialog extends LitElement {
             try { entities = await fetchDiscoveryEntities(); } catch (e) { discoveryError = String(e?.message || e); }
             const areas = [...new Set(entities.map(b.entityArea).filter(Boolean))].sort((x, y) => x.localeCompare(y));
             const rooms = index.rooms.map(r => ({id: r.id, name: r.name, level: levelName.get(r.level) || '', area: b.matchArea(r.name, areas) || ''}));
-            this._house = {phase: 'review', file: file.name, src, report, index, entities, areas, rooms, discoveryError, b};
+            this._house = {phase: 'review', file: file.name, src, report, index, entities, areas, rooms, discoveryError, b, note};
         } catch (e) {
-            this._house = {phase: 'pick', error: String(e?.message || e)};
+            this._house = {phase: 'pick', error: String(e?.message || e), note};
         }
     }
 
     /** The demo house that ships with the element: built in memory, imported like a chosen file. */
     async _houseDemo() {
         const {demoHouseFile} = await import('@feezal/feezal-element-basic-house-3d/demo/demo-house.js');
-        return this._houseImport(demoHouseFile());
+        return this._houseImport(demoHouseFile(), {demo: true});
     }
 
     _houseSetArea(id, area) {
@@ -556,6 +564,11 @@ class FeezalGenerateDialog extends LitElement {
         </div>`;
     }
 
+    /** What to know about the kind of file chosen (a Sweet Home 3D file: its import goes away). */
+    _renderHouseNote(note) {
+        return note ? html`<p class="house-note" role="note">${note.before}<a href="${note.link.url}" target="_blank" rel="noopener">${note.link.text}</a>${note.after}</p>` : '';
+    }
+
     _renderHouse() {
         const h = this._house || {phase: 'pick'};
         const back = html`<sl-button variant="text" @click="${() => { this._stage = 'tiles'; }}">Back</sl-button>`;
@@ -563,8 +576,8 @@ class FeezalGenerateDialog extends LitElement {
             const p = h.progress;
             return html`
                 <div class="house-pick">
-                    <p>Choose a <b>Sweet Home 3D</b> file (<code>.sh3d</code>) or a house exported from <b>SourHouse3D</b>
-                        (<code>.glb</code>). It is read in this browser, the model is saved in the
+                    <p>Choose a house exported from <b>SourHouse3D</b> as “3D house for feezal” (<code>.glb</code>) or a
+                        <b>Sweet Home 3D</b> file (<code>.sh3d</code>). It is read in this browser, the model is saved in the
                         site's assets, and the 3D house is placed on the current view. Rooms are then matched to the areas of your devices.</p>
                     <input type="file" accept=".sh3d,.glb" hidden
                         @change="${e => { this._houseImport(e.target.files?.[0]); e.target.value = ''; }}">
@@ -574,6 +587,7 @@ class FeezalGenerateDialog extends LitElement {
                             @click="${() => this.renderRoot.querySelector('.house-pick input[type=file]').click()}">Choose house file …</sl-button>
                             <sl-button variant="text" class="house-demo" @click="${this._houseDemo}">No plan at hand? Use the demo house</sl-button>`}
                     ${h.error ? html`<p class="newsite-err">${h.error}</p>` : ''}
+                    ${this._renderHouseNote(h.note)}
                 </div>
                 <div slot="footer" class="footer">${back}<span class="spacer"></span>
                     <sl-button @click="${this._close}">Cancel</sl-button></div>`;
@@ -587,6 +601,7 @@ class FeezalGenerateDialog extends LitElement {
         const fams = this._houseFamilies();
         return html`
             ${this._renderHouseReport(h.report)}
+            ${this._renderHouseNote(h.note)}
             <div class="review-hint">
                 ${h.discoveryError ? html`No discovered devices (${h.discoveryError}) — the house is placed without devices; bind them later in its inspector under <b>Devices</b>.`
                     : !h.areas.length ? html`None of the discovered devices has an area — the house is placed without devices; bind them later in its inspector under <b>Devices</b>.`
@@ -1728,7 +1743,7 @@ class FeezalGenerateDialog extends LitElement {
         if (this._stage === 'devices') return 'Generate — Devices';
         if (this._stage === 'app') return 'Generate — App';
         if (this._stage === 'rooms') return 'Generate — App: rooms';
-        if (this._stage === 'house') return 'Generate — 3D house';
+        if (this._stage === 'house') return 'Generate — SourHouse 3D';
         if (this._stage === 'review') return `Generate — App: ${this._axis === 'room' ? 'devices' : 'functions'}`;
         if (this._stage === 'result') return (this._genPhase && this._genPhase !== 'done') ? 'Generate — Building your app' : 'Generate — Done';
         return 'Generate';
@@ -1770,8 +1785,8 @@ class FeezalGenerateDialog extends LitElement {
                 ${window.customElements.get(HOUSE_TAG) ? html`
                 <button class="fz-plain tile" @click="${this._chooseHouse}">
                     <span class="material-icons">home</span>
-                    <span class="t-title">3D house</span>
-                    <span class="t-sub">Your house from a Sweet Home 3D file, with the devices bound to its rooms — placed on the current view.</span>
+                    <span class="t-title">SourHouse 3D</span>
+                    <span class="t-sub">Your house in 3D, exported from SourHouse3D, with the devices bound to its rooms — placed on the current view.</span>
                 </button>` : ''}
             </div>
         `;

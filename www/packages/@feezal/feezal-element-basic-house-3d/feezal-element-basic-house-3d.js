@@ -10,7 +10,8 @@ import {planView, stateText} from './plan-view.js';
 import {FLOOR_KINDS, FLOOR_TONES, parseFloors, formatFloors, parseChoice, formatChoice, roomFloor} from './runtime/floors.js';
 
 /**
- * feezal-element-basic-house-3d — a house in 3D, from a Sweet Home 3D plan or any GLB.
+ * feezal-element-basic-house-3d — "SourHouse 3D" in the palette: a house in 3D, from SourHouse3D, a Sweet
+ * Home 3D plan or any GLB.
  *
  * Two states: the *House* (all storeys stacked, seen at an angle) and a *Storey* (the storeys above lift away
  * and fade, the ceilings go, the camera swings to a view from above). A storey is chosen in the bar or by a
@@ -158,14 +159,15 @@ export function parseCameras(value) {
 class FeezalElementBasicHouse3d extends FeezalElement {
     static get feezal() {
         return {
-            palette: {name: '3D House', category: 'Basic', color: '#4a6080', icon: 'house'},
-            description: 'A house in 3D: a Sweet Home 3D plan, imported in the inspector, or any GLB model. ' +
+            palette: {name: 'SourHouse 3D', category: 'Basic', color: '#4a6080', icon: 'house'},
+            description: 'A house in 3D, built with SourHouse3D and exported there as "3D house for feezal" — it shows any other GLB model as well. ' +
                 'Shows the whole house or one storey from above, with an animated swing between them. ' +
                 'Renders only while something moves, so a wall tablet showing a still house stays idle.',
+            links: [{label: 'SourHouse3D', url: 'https://github.com/feezal/SourHouse3D'}],
             inspector: 'feezal-element-basic-house-3d-inspector',
             attributes: [
                 {name: 'src', type: 'asset', accept: ['glb'],
-                    help: 'The model: a house imported from Sweet Home 3D or SourHouse3D (use "Import" in the inspector) or any GLB file.'},
+                    help: 'The model: a house exported from SourHouse3D (use "Import" in the inspector; Sweet Home 3D files can still be imported there, too) or any GLB file.'},
                 {name: 'start', type: 'string', default: 'house',
                     help: 'What to show first: "house", or the id of a storey.'},
                 {name: 'orbit', type: 'select', options: ['off', 'mouse', 'on'], default: 'off',
@@ -1341,13 +1343,13 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     _placeholder() {
         switch (this._status) {
             case 'empty':
-                return html`<div class="placeholder">3D house: import a Sweet Home 3D file or choose a GLB in the inspector.</div>`;
+                return html`<div class="placeholder">SourHouse 3D: import a house or choose a GLB in the inspector.</div>`;
             case 'loading':
                 return html`<div class="placeholder">Loading the model …</div>`;
             case 'lost':
                 return html`<div class="placeholder" role="status">The 3D view is being restored …</div>`;
             case 'nowebgl':
-                return html`<div class="placeholder">${this.mode === '2d' ? 'This model has no floor plan: only a house imported from Sweet Home 3D has one.' : 'This browser cannot show 3D (WebGL 2 is missing), and this model has no floor plan.'}</div>`;
+                return html`<div class="placeholder">${this.mode === '2d' ? 'This model has no floor plan: only a house from SourHouse3D or Sweet Home 3D has one.' : 'This browser cannot show 3D (WebGL 2 is missing), and this model has no floor plan.'}</div>`;
             case 'error':
                 return html`<div class="placeholder">The model could not be shown: ${this._error}</div>`;
             default:
@@ -1409,6 +1411,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         _progress: {state: true},
         _report: {state: true},
         _error: {state: true},
+        _note: {state: true},
         _editing: {state: true},
         _tick: {state: true},
         _entities: {state: true},
@@ -1437,6 +1440,8 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         sl-checkbox::part(label) { font-size: 11px; color: var(--feezal-color, #333); }
         .hint { font-size: 10px; opacity: 0.6; line-height: 1.4; }
         .error { color: var(--feezal-error, #c62828); font-size: 11px; }
+        .note { font-size: 11px; line-height: 1.4; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--feezal-border, #e0e0e0); background: var(--feezal-bg-sub, #f5f5f5); }
+        .note a { color: inherit; }
         .report { font-size: 11px; line-height: 1.5; }
         .report ul { margin: 2px 0 0; padding-left: 16px; }
         .room { border-top: 1px solid var(--feezal-border, #e0e0e0); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
@@ -1470,6 +1475,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         this._progress = null;
         this._report = null;
         this._error = '';
+        this._note = null;
         this._editing = false;
         this._tick = 0;
         this._entities = null;
@@ -1526,16 +1532,18 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         return (typeof feezal !== 'undefined' && feezal.siteName) || 'default';
     }
 
-    async _importFile(file) {
+    async _importFile(file, {demo = false} = {}) {
         if (!file) return;
+        this._note = null;
         this._busy = true;
         this._error = '';
         this._report = null;
         this._progress = {phase: 'read', done: 0, total: 1};
         try {
-            const {importAndStore} = await import('./import/client.js');
+            const {importAndStore, importNote} = await import('./import/client.js');
+            this._note = demo ? null : importNote(file.name);
             const {src, report} = await importAndStore(file, {site: this._site()}, p => (this._progress = p));
-            this._report = file.name === 'demo-house.sh3d' && this._demoCredits ? {...report, source: 'demo'} : report;
+            this._report = demo ? {...report, source: 'demo'} : report;
             this._emit('src', src);
         } catch (e) {
             this._error = String(e?.message || e);
@@ -1549,7 +1557,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
     async _importDemo() {
         const {demoHouseFile, DEMO_CREDITS} = await import('./demo/demo-house.js');
         this._demoCredits = DEMO_CREDITS;
-        return this._importFile(demoHouseFile());
+        return this._importFile(demoHouseFile(), {demo: true});
     }
 
     // ---------- devices ----------
@@ -1988,7 +1996,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                 <div class="sec-head">Model</div>
                 <div class="sec-body">
                     <div class="row">
-                        <sl-button size="small" variant="primary" ?disabled="${this._busy}" @click="${() => this.renderRoot.querySelector('input[type=file]').click()}">Import house (.sh3d, .glb) …</sl-button>
+                        <sl-button size="small" variant="primary" ?disabled="${this._busy}" @click="${() => this.renderRoot.querySelector('input[type=file]').click()}">Import house (.glb, .sh3d) …</sl-button>
                         <input type="file" accept=".sh3d,.glb" @change="${e => {
                             this._importFile(e.target.files[0]);
                             e.target.value = ''; // the same file, exported anew, can be chosen again
@@ -1998,12 +2006,13 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                     ${p ? html`<div class="hint">${PHASES[p.phase] || p.phase} …</div><progress max="${p.total || 1}" value="${p.done}"></progress>` : ''}
                     ${this._error ? html`<div class="error">${this._error}</div>` : ''}
                     ${this._renderReport()}
+                    ${this._note ? html`<div class="note" role="note">${this._note.before}<a href="${this._note.link.url}" target="_blank" rel="noopener">${this._note.link.text}</a>${this._note.after}</div>` : ''}
                     <div class="field">
                         <label>src</label>
                         <sl-input size="small" autocomplete="off" placeholder="/assets/<site>/model.glb"
                             .value="${this._attr('src')}" @sl-change="${e => this._emit('src', e.target.value)}"></sl-input>
                     </div>
-                    <div class="hint">A Sweet Home 3D file (.sh3d), or a house exported from SourHouse3D as "3D house for feezal" (.glb). The import runs in this browser; nothing leaves it until the finished model is saved to the site's assets (folder house-3d). Importing the same house again keeps the bindings. Any other GLB can be chosen under src instead.</div>
+                    <div class="hint">A house exported from SourHouse3D as "3D house for feezal" (.glb), or a Sweet Home 3D file (.sh3d). The import runs in this browser; nothing leaves it until the finished model is saved to the site's assets (folder house-3d). Importing the same house again keeps the bindings. Any other GLB can be chosen under src instead.</div>
                 </div>
             </div>
 
