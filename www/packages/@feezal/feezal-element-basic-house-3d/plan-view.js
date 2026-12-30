@@ -11,6 +11,7 @@ import {FN, roomTints, nodesOf, isLight, lightState} from './bindings.js';
 import {storeyBounds} from './runtime/plan.js';
 import {roomFloor} from './runtime/floors.js';
 import {autoLook} from './format.js';
+import {daysText, isBags, hasLabel, gather, ringShare} from './collection.js';
 
 const CM = 100; // the plan is drawn in centimetres: some browsers clamp font sizes below a pixel
 
@@ -62,6 +63,8 @@ export function stateText(fn, st) {
             return st.active ? 'present' : 'nobody';
         case FN.temperature:
             return st.value === null || st.value === undefined ? '' : `${st.value} °`;
+        case FN.collection:
+            return daysText(st.days);
         default:
             return st.known ? (st.on ? 'on' : 'off') : '';
     }
@@ -83,13 +86,17 @@ function footprint(p) {
 /**
  * The plan of one storey as an SVG.
  * o: {plan, storey (index), defs, states (Map id → state), layer, range, colors, interactive, labels, size: [w, h] px,
- *     look, floors (parseFloors' result)} — in the natural look every room is filled with its floor's colour.
+ *     look, floors (parseFloors' result), faint: bags that are not out are drawn faintly (the editor)} — in the natural look every room is filled with its floor's colour.
  */
 export function storeyPlan(o) {
     const {plan, storey, defs = [], states = new Map(), interactive = true} = o;
     // "pick in the house" (editor): every piece can be tapped, the picked ones are marked
     const picked = o.picked instanceof Set ? o.picked : null;
-    const b = storeyBounds(plan, storey);
+    const levels = plan.levels.filter(l => l.storey === storey);
+    // refuse bins stand in the garden, which the plan leaves out — but not those whose collection is known of
+    const bins = new Map(); // piece id → its device
+    for (const d of defs) if (d.fn === FN.collection) for (const n of nodesOf(d)) if (!bins.has(n)) bins.set(n, d);
+    const b = storeyBounds(plan, storey, levels.flatMap(l => l.pieces).filter(p => bins.has(p.id)));
     if (!b) return html`<div class="plan-empty">This storey has no rooms.</div>`;
     const m = 0.4;
     const span = Math.max(b[2] - b[0], b[3] - b[1], 1);
@@ -97,10 +104,11 @@ export function storeyPlan(o) {
     // room names at about 12 px on screen, when the size the plan is drawn at is known
     const scale = o.size ? Math.min(o.size[0] / vb[2], o.size[1] / vb[3]) : 0;
     const font = scale > 0 ? Math.min(12 / scale, (span * CM) / 8) : Math.max(18, Math.min(45, (span * CM) / 22));
-    const levels = plan.levels.filter(l => l.storey === storey);
     // the garden lies under the house: outdoor areas first, the larger ones below
     const rooms = levels.flatMap(l => l.rooms).sort((x, y) => Number(!!y.outdoor) - Number(!!x.outdoor) || (x.outdoor ? (y.area || 0) - (x.area || 0) : 0));
-    const pieces = levels.flatMap(l => l.pieces).filter(p => p.group !== 'outdoor');
+    const pieces = levels.flatMap(l => l.pieces).filter(p => p.group !== 'outdoor' || bins.has(p.id))
+        // bags that are not out are not there (in the editor: faint)
+        .filter(p => o.faint || picked || !bins.has(p.id) || !isBags(p) || states.get(bins.get(p.id).id)?.out);
     const tints = roomTints(defs, states, plan.index, {layer: o.layer, range: o.range});
     const byNode = new Map();
     for (const d of defs) for (const n of nodesOf(d)) byNode.set(n, [...(byNode.get(n) || []), d]);
@@ -181,14 +189,45 @@ export function storeyPlan(o) {
             }
             if (!bound && !attrs) return svg`<rect class="furniture" transform="${fp.transform}" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>`;
             if ((st.switch || st.device)?.on) cls.push('on');
+            const due = st.collection;
+            if (due && isBags(p) && !due.out) cls.push('away');
+            // a bin fills from its front to its back as its collection comes nearer
+            const filled = due && !isBags(p) ? due.fill || 0 : 0;
             // furniture that moves: an open wardrobe, a curtain as far as it is drawn
             if (st.contact?.contact === 'open' || st.contact?.contact === 'tilted') cls.push('open');
             const drawn = Number.isFinite(st.blind?.position) ? 1 - Math.max(0, Math.min(100, st.blind.position)) / 100 : 0;
             mark = svg`<rect class="mark" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>
-                ${drawn > 0.01 ? svg`<rect class="blind" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w * drawn}" height="${fp.d}"></rect>` : nothing}`;
+                ${drawn > 0.01 ? svg`<rect class="blind" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w * drawn}" height="${fp.d}"></rect>` : nothing}
+                ${filled > 0 ? svg`<rect class="fill" x="${-fp.w / 2}" y="${fp.d / 2 - fp.d * filled}" width="${fp.w}" height="${fp.d * filled}"></rect>` : nothing}`;
             return pieceG(p, cls, fp.transform, mark, attrs);
         })}
+        ${picked ? nothing : dueLabels(pieces.filter(p => bins.has(p.id)), p => ({name: bins.get(p.id).label || p.name || 'Bin', st: states.get(bins.get(p.id).id)}), {font: scale > 0 ? 14 / scale : font, interactive, tab, overview: o.overview})}
     </svg>`;
+}
+
+/** The labels of the bins that are due soon, on their symbols; those that would cover each other are gathered to one. */
+function dueLabels(pieces, of, {font, interactive, tab, overview}) {
+    const items = pieces.map(p => ({p, ...of(p)})).filter(({p, st}) => hasLabel(st, {overview, bags: isBags(p)}))
+        .map(({p, st, name}) => ({id: p.id, name, days: st.days, x: p.position[0] * CM, y: p.position[2] * CM + font}));
+    return gather(items, {font, gap: font / 4}).map(l => {
+        let y = l.y - l.h + font * 0.25;
+        const bare = l.rows.length === 1 && l.rows[0].ring && !l.rows[0].text;
+        const label = l.rows.map(r => `${[...new Set(l.items.filter(i => i.days === r.days).map(i => i.name))].join(' + ')}: ${daysText(r.days)}`).join('; ');
+        return svg`<g class="due-label" data-due="${JSON.stringify(l.items.map(i => i.id))}" tabindex="${tab}" role="${interactive ? 'button' : nothing}" aria-label="${label}">
+            ${bare ? nothing : svg`<rect x="${l.x - l.w / 2}" y="${l.y - l.h}" width="${l.w}" height="${l.h}" rx="${font}"></rect>`}
+            ${l.rows.map(r => {
+                const h = (r.ring ? (bare ? 2.1 : 2.2) : 1.5) * font;
+                const middle = bare ? l.y - l.h / 2 : y + h / 2;
+                y += h;
+                const left = bare ? l.x : l.x - l.w / 2 + font * 1.7;
+                return svg`${r.ring ? svg`<g class="due-ring" transform="translate(${left} ${middle}) scale(${font / 19})">
+                        <circle class="disc" r="20"></circle><circle class="track" r="16.5"></circle>
+                        <circle class="left" r="16.5" pathLength="100" stroke-dasharray="${ringShare(r.days) * 100} 100" transform="rotate(-90)"></circle>
+                        <text style="font-size: 19px">${r.days}</text></g>` : nothing}
+                    ${r.text ? svg`<text x="${r.ring ? left + font * 1.4 : l.x - l.w / 2 + font * 0.75}" y="${middle}" style="font-size: ${font}px">${r.text}</text>` : nothing}`;
+            })}
+        </g>`;
+    });
 }
 
 /** Does a room's name fit into the room at this font size (a rough width: 0.55 em a letter)? */
@@ -216,7 +255,7 @@ export function planView(o) {
     return html`<div class="plan all">
         ${list.map(si => html`<button class="storey-card" data-storey="${plan.storeys[si].id}" aria-label="Open ${plan.storeys[si].name}">
             <span class="caption">${plan.storeys[si].name}</span>
-            ${storeyPlan({...o, storey: si, interactive: false, labels: false})}
+            ${storeyPlan({...o, storey: si, interactive: false, labels: false, overview: true})}
         </button>`)}
     </div>`;
 }

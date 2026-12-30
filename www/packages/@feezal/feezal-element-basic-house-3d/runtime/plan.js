@@ -94,8 +94,11 @@ export function readPlan(buffer) {
     return {house: extras(houseIdx), levels, storeys, index};
 }
 
-/** The plan's bounds of a storey ([minX, minZ, maxX, maxZ]), from its rooms (else its indoor pieces), or null. */
-export function storeyBounds(plan, storey) {
+/**
+ * The plan's bounds of a storey ([minX, minZ, maxX, maxZ]), from its rooms (else its indoor pieces), or null. `more`: pieces
+ * that are drawn though they stand outside.
+ */
+export function storeyBounds(plan, storey, more = []) {
     let b = null;
     const add = (x, z) => {
         b = b ? [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x), Math.max(b[3], z)] : [x, z, x, z];
@@ -105,6 +108,14 @@ export function storeyBounds(plan, storey) {
     if (!b) {
         for (const l of levels) {
             for (const p of l.pieces) if (p.group !== 'outdoor' && p.position) add(p.position[0], p.position[2]);
+        }
+    }
+    if (b) {
+        for (const {position, size} of more) {
+            if (!position) continue;
+            const r = Math.hypot(size?.[0] || 0, size?.[2] || 0) / 2;
+            add(position[0] - r, position[2] - r);
+            add(position[0] + r, position[2] + r);
         }
     }
     return b;

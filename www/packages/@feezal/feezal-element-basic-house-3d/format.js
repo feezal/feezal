@@ -65,6 +65,12 @@
 //           eave   a roof's lower edge (m, absolute): it is drawn as a whole, no slit at its ridge is looked for.
 //           position[1] of a roof: where a storey view cuts it (each by itself): the eave, or the floor under a flat roof
 //           onRoof   lies on a roof and goes with it (so do solar panels, by their catalogId)
+//           waste {kind, litres, level?: {position, size}, top?, bag?}   a refuse bin, for showing when it is collected (read
+//           since element version 0.9.0, by a device with the function `collection`: bindings.js, runtime/bins.js). kind:
+//           'residual' | 'paper' | 'organic' | 'packaging' | 'glass' | 'other'. level: the box of its body, which is shown
+//           filling up: position is the middle of its underside, size [width, height, depth] in metres along the piece's own
+//           axes. top: the middle of the lid's upper side, where a label stands. bag: true for bags, which are only there from
+//           24 hours before the collection (they have no level). Its lid is a `moving` node with part 'lid'.
 //
 // Every mesh hangs from a child node "<name>#mesh" that carries the quantization transform.
 // A piece's `ranges` are {opaque: [firstVertex, count], glass: [firstVertex, count]} in its merged mesh.

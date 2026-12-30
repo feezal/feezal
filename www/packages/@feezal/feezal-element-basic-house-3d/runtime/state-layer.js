@@ -19,6 +19,7 @@ import {withMoves} from './moving.js';
 import {hasPicture, visiblePicture, pictureGeometry, pictureTexture} from './projection.js';
 import {TIERS} from './tiers.js';
 import {partOf, rangesIn, sameParts} from './parts.js';
+import {Bins} from './bins.js';
 import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
@@ -178,6 +179,7 @@ export class StateLayer {
         this._pictures = []; // {piece, mesh, light}: what the projectors that are on throw
         this._restLeaves();
         this._restMovers();
+        this.bins = new Bins(this); // refuse bins that know when they are collected
         this.highlightId = null; // the room with the keyboard focus
         this.focusId = null; // the room the camera looks into
         this.opts = {layer: 'lights', range: [18, 24], colors: {}};
@@ -278,7 +280,8 @@ export class StateLayer {
 
     /**
      * Show the states. `defs`: the binding definitions; `states`: Map id → state (DeviceBinding.state).
-     * o: {layer: 'lights'|'temperature'|'presence'|'none', range: [lo, hi], colors: {…css colours}}.
+     * o: {layer: 'lights'|'temperature'|'presence'|'none', range: [lo, hi], colors: {…css colours},
+     *     faint: bags that are not out stay faintly there (the editor)}.
      */
     apply(defs, states, o = {}) {
         this._defs = defs;
@@ -309,6 +312,7 @@ export class StateLayer {
             for (const id of nodesOf(d)) if (this.index.piece(id) && this._drivenLeaves(this.index.piece(id), d.fn === FN.garage).length) positioned.add(id);
         }
         const throwing = new Set(); // the projectors that are on
+        const bins = []; // {piece, st, name}: what a collection is known of
         const lowered = new Map(); // piece id → how far its device has let the shutter down (0…1)
         const view = this.view;
         // a lamp two devices drive (a relay and the bulb behind it) glows when either is on: the ones that are on last
@@ -346,6 +350,9 @@ export class StateLayer {
                 case FN.garage:
                     for (const piece of pieces) this._cover(piece, st.position, lowered, d.fn === FN.garage, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
                     break;
+                case FN.collection:
+                    for (const piece of pieces) bins.push({piece, st, name: d.label || piece.name || 'Bin'});
+                    break;
                 default:
             }
         }
@@ -364,6 +371,8 @@ export class StateLayer {
             const piece = this._glowed.has(id) ? null : this.index.piece(id);
             if (piece) this._glowPiece(piece, null, 0);
         }
+        this.bins.apply(bins, {faint: !!this.opts.faint, taken: this._glowed, colour: C.light});
+        if (this.opts.picked) this.bins.labels = []; // they would cover the pieces to pick
         // the room layer (the floor plan tints the same rooms the same way)
         for (const [id, t] of roomTints(defs, states, this.index, {layer: this.opts.layer, range: this.opts.range})) {
             if (t.kind === 'light') {
@@ -582,9 +591,9 @@ export class StateLayer {
         this.view.requestRender();
     }
 
-    /** Is a door or window still turning? */
+    /** Is a door or window still turning, a bin still emptying? */
     get animating() {
-        return this._moving.size > 0;
+        return this._moving.size > 0 || this.bins.animating;
     }
 
     /** One frame of the turning leaves; returns whether more frames are needed. */
@@ -604,7 +613,8 @@ export class StateLayer {
         }
         // the picture on a screen follows its cloth
         if (rolled) this.syncPictures();
-        return this._moving.size > 0;
+        this.bins.step(now);
+        return this.animating;
     }
 
     // ---------- the keyboard focus ----------
@@ -838,6 +848,7 @@ export class StateLayer {
     }
 
     dispose() {
+        this.bins.dispose();
         this._clearOverlays();
         for (const {mesh} of this._shutters.values()) {
             mesh.removeFromParent();

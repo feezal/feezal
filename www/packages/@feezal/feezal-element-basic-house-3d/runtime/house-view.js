@@ -21,6 +21,8 @@ import {levelRooms, floorTriangles, roomSurfaces, roomSlopes} from './surfaces.j
 import {isRoof, partOfRoof, roofShape, findRidges, ridgeCap} from './roofs.js';
 import {partOf, rangesIn, sameParts} from './parts.js';
 import {Pictures, PICTURE_TIERS} from './pictures.js';
+import {SlowClock} from './clock.js';
+import {Labels} from './labels.js';
 
 export {TIERS, tierShadows, webgl2Available};
 
@@ -128,6 +130,8 @@ export class HouseView {
         this._materials = new Map();
         this._own = new Map(); // storey → Map key → material: per-piece colours (glowing lamps, open leaves, blinds)
         this.stateLayer = null;
+        this.clock = new SlowClock(() => this.mayMove); // what happens once in a while
+        this.labels = new Labels(this); // over the picture: refuse bins that are due
         this._natural = null; // the floors and the ground of the natural look
         this._light = {sun: 1, sky: 1}; // the daylight's share (night dims both)
         this.sunInfo = {mode: 'fixed', elevation: null, azimuth: null};
@@ -193,15 +197,20 @@ export class HouseView {
         this._io = new IntersectionObserver(entries => {
             this._visible = entries.some(e => e.isIntersecting);
             if (this._visible && this._pending) this.requestRender();
+            this.clock.sync();
         });
         this._io.observe(this.container);
         this._onVis = () => {
             if (document.visibilityState === 'visible') this.requestRender();
+            this.clock.sync();
         };
         document.addEventListener('visibilitychange', this._onVis);
         // the user turns reduced motion on or off: auto-rotate follows
         this._motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-        this._onMotion = () => this._applyOrbit();
+        this._onMotion = () => {
+            this._applyOrbit();
+            this.clock.sync();
+        };
         this._motion?.addEventListener?.('change', this._onMotion);
     }
 
@@ -245,6 +254,12 @@ export class HouseView {
         style.maskComposite = mask ? 'intersect' : '';
     }
 
+    /** May something move that nobody asked for (a lid, a bin that empties)? Not unseen, with reduced motion or on the tier low. */
+    get mayMove() {
+        return !this._disposed && this._visible !== false && document.visibilityState !== 'hidden' && !!(TIERS[this.opts.quality] || TIERS.low).standard
+            && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    }
+
     requestRender() {
         if (this._disposed || this._raf) return;
         if (this.contextLost) return;
@@ -274,6 +289,7 @@ export class HouseView {
             this.shadowUpdates = (this.shadowUpdates || 0) + 1;
         }
         this.renderer.render(this.scene, this.camera);
+        this.labels.place();
         this.frames++;
         if (more) this.requestRender();
     }
@@ -293,6 +309,7 @@ export class HouseView {
             this._applyShadows();
             this._resetMaterials();
             this._applyMaterials();
+            this.clock.sync();
         }
         if ('lowPixelRatio' in o && o.lowPixelRatio !== prev.lowPixelRatio && !(o.quality && o.quality !== prev.quality)) {
             this.renderer.setPixelRatio((TIERS[this.opts.quality] || TIERS.low).pixelRatio(this.opts));
@@ -559,6 +576,8 @@ export class HouseView {
         this._natural = null;
         this.stateLayer?.dispose();
         this.stateLayer = null;
+        this.labels.dispose();
+        this.clock.clear();
         this._slope?.geometry.dispose();
         this._slope = null;
         for (const s of this.info?.storeys || []) s.roofDepth?.dispose();
@@ -1040,12 +1059,16 @@ export class HouseView {
         if (!this.info) return;
         for (const m of this.info.meshes) {
             if (m.building) m.mesh.visible = this._buildingShown(m);
-            else if (m.kind === KIND.furniture) m.mesh.visible = !!this.opts.furniture;
-            else if (m.kind === KIND.outdoor) m.mesh.visible = !!this.opts.furniture && !!this.opts.outdoor;
+            else if (m.kind === KIND.furniture || m.kind === KIND.outdoor) m.mesh.visible = this._pieceShown(m);
         }
         this._natural?.syncGround();
         this.stateLayer?.syncPictures();
         this.requestRender();
+    }
+
+    /** Is a mesh of the furniture or the garden shown: switched on, and not away (bags that are not out, see bins.js)? */
+    _pieceShown(m) {
+        return !m.away && !!this.opts.furniture && (m.kind !== KIND.outdoor || !!this.opts.outdoor);
     }
 
     /** Roofs and stairs stay without the furniture; outdoors they go with the garden, a roof's glass with its roof. */
@@ -1249,8 +1272,8 @@ export class HouseView {
             const fading = s.opacity < 0.999;
             const own = [...(this._own.get(i)?.values() || [])].map(m => [m.userData.glass ? 'glass' : 'own', m]);
             for (const [role, m] of [...Object.entries(set), ...own]) {
-                const base = role === 'glass' ? 0.3 : 1;
-                const transparent = role === 'glass' || fading;
+                const base = (role === 'glass' ? 0.3 : 1) * (m.userData.fzFade ?? 1);
+                const transparent = role === 'glass' || fading || base < 0.999;
                 if (m.transparent !== transparent) {
                     m.transparent = transparent;
                     m.needsUpdate = true;

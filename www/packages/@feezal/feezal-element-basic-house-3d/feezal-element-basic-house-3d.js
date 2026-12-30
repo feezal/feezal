@@ -1,5 +1,7 @@
 /* global feezal */
 import {FeezalElement, feezalBaseStyles, html, css, feezalBoolean} from '@feezal/feezal-element';
+import {currentLocale} from '@feezal/feezal-element/feezal-locale.js';
+import '@feezal/feezal-element/feezal-topic-input.js';
 import {LitElement} from 'lit';
 import {keyed} from 'lit/directives/keyed.js';
 import {tierShadows, runProbe} from './runtime/tiers.js';
@@ -7,6 +9,7 @@ import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText,
     stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS, suits} from './bindings.js';
 import {readPlan, fetchModel, webgl2Available} from './runtime/plan.js';
 import {planView, stateText} from './plan-view.js';
+import {dateText, daysText, isBags, CYCLE, COLLECTION_TIME} from './collection.js';
 import {FLOOR_KINDS, FLOOR_TONES, parseFloors, formatFloors, parseChoice, formatChoice, roomFloor} from './runtime/floors.js';
 
 /**
@@ -42,6 +45,7 @@ const COLOR_ROLES = {
     warning: '--warning-color', error: '--error-color',
 };
 const LONG_PRESS_MS = 550;
+const DAY_CHECK_MS = 60 * 60 * 1000; // at most this long until the clock is read again: a device may have slept
 const LONG_PRESS_HINT = 'Tap a lamp or device to switch it, a room to open its panel; hold for details.';
 const TUNE_ICON = 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z';
 
@@ -339,6 +343,30 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             font: inherit; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 6px;
             color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color);
         }
+        /* the labels of refuse bins that are due (runtime/labels.js; the plan draws its own) */
+        .due-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; line-height: 1.5; }
+        .due {
+            position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; font: inherit; font-weight: 600;
+            display: flex; flex-direction: column; align-items: flex-start; margin: 0; padding: 0.2em 0.7em; white-space: nowrap;
+            color: var(--primary-text-color); background: var(--card-background-color);
+            border: 1px solid var(--divider-color); border-radius: 1.1em;
+            box-shadow: 0 1px 4px color-mix(in srgb, var(--primary-text-color) 30%, transparent);
+        }
+        .due.soon { border: 2px solid var(--feezal-house-3d-accent-color); }
+        .due.bare { padding: 0; border: 0; border-radius: 50%; }
+        .due > span { display: flex; align-items: center; gap: 0.4em; }
+        .due svg { display: block; width: 2.1em; height: 2.1em; }
+        .due circle, .plan-svg .due-ring circle { fill: none; stroke-width: 4; }
+        .due .track, .plan-svg .due-ring .track { stroke: var(--divider-color); }
+        .due .left, .plan-svg .due-ring .left { stroke: var(--feezal-house-3d-accent-color); }
+        .due text { font-size: 19px; font-weight: 700; fill: currentColor; text-anchor: middle; dominant-baseline: central; }
+        .plan-svg .due-label { cursor: pointer; }
+        .plan-svg .due-label rect { fill: var(--card-background-color); stroke: var(--feezal-house-3d-accent-color); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+        .plan-svg .due-label text { fill: var(--primary-text-color); font-weight: 600; font-family: inherit; dominant-baseline: central; }
+        .plan-svg .due-ring .disc { fill: var(--card-background-color); }
+        .plan-svg .due-ring text { font-weight: 700; text-anchor: middle; }
+        .plan-svg .fill { fill: var(--feezal-house-3d-accent-color); fill-opacity: 0.45; pointer-events: none; }
+        .plan-svg .piece.away { opacity: 0.3; }
         .plan-wrap { position: absolute; inset: 0; }
         .plan { position: absolute; inset: 0; box-sizing: border-box; padding: 8px; display: flex; gap: 8px; }
         .plan.one > svg { width: 100%; height: 100%; }
@@ -407,6 +435,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         .panel-body > .row .label { flex: 1; }
         .panel-body > .row .state { color: var(--secondary-text-color); }
         .panel-body > feezal-view { position: relative; display: block; flex: none; }
+        .panel-body > .row.collection { flex-wrap: wrap; gap: 2px 8px; }
+        .panel-body > .row.collection .label { flex: 1 1 100%; font-weight: 600; }
         .panel .empty { color: var(--secondary-text-color); font-size: 13px; padding: 8px 4px; }
         .confirm-wrap { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
             background: color-mix(in srgb, var(--primary-text-color) 25%, transparent); }
@@ -466,6 +496,9 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             if (this._cameraEdit || this._picking) e.stopPropagation();
         };
         this._onDevice = () => this._applyDevice();
+        this._dayTimer = null; // a refuse bin's label changes at midnight, without a message
+        this._dayKey = '';
+        this._onSeen = () => document.visibilityState === 'visible' && this._checkDay();
         // the editor ends the interactive mode (Escape, another selection)
         this.addEventListener('feezal-interactive-end', () => {
             if (this._cameraEdit) this.cameraEdit = false;
@@ -585,6 +618,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     connectedCallback() {
         super.connectedCallback();
         globalThis.addEventListener?.(DEVICE_EVENT, this._onDevice);
+        document.addEventListener('visibilitychange', this._onSeen);
         if (this.hasUpdated) this._ensureView();
         this._wireBindings();
     }
@@ -592,6 +626,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     disconnectedCallback() {
         super.disconnectedCallback();
         globalThis.removeEventListener?.(DEVICE_EVENT, this._onDevice);
+        document.removeEventListener('visibilitychange', this._onSeen);
         this.cameraEdit = false;
         this.endPick();
         this._unwireBindings();
@@ -688,6 +723,26 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         for (const d of this._live) d.disconnect();
         this._live = [];
         this._liveDef = null;
+        clearTimeout(this._dayTimer);
+    }
+
+    /** What the clock alone changes in the states: the days left until a collection, bags that are put out. */
+    get _daysNow() {
+        return JSON.stringify(this._live.filter(d => d.fn === FN.collection).map(d => d.state));
+    }
+
+    /** Has the day (or the hour) changed since the states were drawn? Then draw them; look again at the next change. */
+    _checkDay() {
+        if (!this._live.some(d => d.nextChange !== null)) return;
+        if (this._daysNow !== this._dayKey) this._queueStates();
+        else this._armDay();
+    }
+
+    _armDay() {
+        clearTimeout(this._dayTimer);
+        const next = Math.min(...this._live.map(d => d.nextChange).filter(t => t !== null));
+        if (!Number.isFinite(next)) return;
+        this._dayTimer = setTimeout(() => this._checkDay(), Math.max(20, Math.min(next - Date.now(), DAY_CHECK_MS)));
     }
 
     pauseSubscriptions() {
@@ -709,11 +764,13 @@ class FeezalElementBasicHouse3d extends FeezalElement {
 
     _pushStates() {
         this._tick++;
+        this._dayKey = this._daysNow;
+        this._armDay();
         if (!this._view || this._status !== 'ready') return;
         const states = new Map(this._live.map(d => [d.id, d.state]));
         this._view.setStates(this._live.map(d => d.def), states, {
             layer: this._currentLayer(), range: parseRange(this.temperatureRange), colors: this._viewColors,
-            picked: this._picking ? [...this._picking.nodes] : null,
+            picked: this._picking ? [...this._picking.nodes] : null, faint: !!globalThis.feezal?.isEditor,
         });
     }
 
@@ -870,6 +927,10 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             this._state = e.state;
             this.dispatchEvent(new CustomEvent('feezal-house-3d-state', {bubbles: true, composed: true, detail: {state: e.state}}));
         }
+        if (e.type === 'label' && !this._picking && !feezal.isEditor && !this._cameraEdit) {
+            this.openPanel({piece: e.pieces[0], pieces: e.pieces});
+            this._armIdle();
+        }
         if (this._picking && (e.type === 'tap' || e.type === 'longpress')) {
             if (e.type === 'tap' && e.piece) this._picking.toggle?.(e.piece);
             return;
@@ -985,15 +1046,16 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this._focusNext = '.confirm .actions button';
     }
 
-    /** Open the side panel of a room, or the details of a piece ({room} | {piece}). */
-    openPanel({room = null, piece = null}) {
+    /** Open the side panel of a room, or the details of a piece ({room} | {piece}; `pieces`: of several under one label). */
+    openPanel({room = null, piece = null, pieces = piece ? [piece] : []}) {
         const idx = this._index;
         const p = piece ? idx?.piece(piece) : null;
         const r = room ? idx?.room(room) : null;
-        const title = p ? (this._devicesAt({piece})[0]?.def.label || p.name || 'Device') : r?.name || room || 'Room';
+        const nameOf = id => this._devicesAt({piece: id})[0]?.def.label || idx?.piece(id)?.name || 'Device';
+        const title = p ? [...new Set(pieces.map(nameOf))].join(' + ') : r?.name || room || 'Room';
         // the focus goes into the panel, and back where it came from when the panel closes
         if (!this._panel) this._panelReturn = this.renderRoot.activeElement || null;
-        this._panel = {room: r ? r.id : room, piece, title};
+        this._panel = {room: r ? r.id : room, piece, title, pieces};
         this._focusNext = '.panel header button';
         this.dispatchEvent(new CustomEvent('feezal-house-3d-panel', {bubbles: true, composed: true, detail: {room: this._panel.room, piece}}));
     }
@@ -1160,7 +1222,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     }
 
     _summary() {
-        if (!this._shown || !this.summary || !this._live.length || this._panel) return '';
+        // refuse bins are neither on nor open: a house with nothing else has nothing to sum up
+        if (!this._shown || !this.summary || !this._live.some(d => d.fn !== FN.collection) || this._panel) return '';
         const scope = this._summaryScope();
         const s = summarize(this._live, this._index, scope.storey);
         const parts = summaryText(s);
@@ -1184,7 +1247,10 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const body = this.renderRoot.querySelector('.panel-body');
         const p = this._panel;
         if (!body || !p) return;
-        const key = `${p.room}|${p.piece}|${this.bindings}`;
+        const list = p.piece ? [...new Set(p.pieces.flatMap(piece => this._devicesAt({piece})))] : this._devicesAt({room: p.room});
+        // a plain row says what it said when it was made: a date that changes makes it anew
+        const dates = list.filter(d => d.fn === FN.collection).map(d => `|${d.id}:${d.state.day}:${d.state.days}`).join('');
+        const key = `${p.room}|${p.pieces.join()}|${this.bindings}${dates}`;
         if (body.dataset.key === key) return;
         body.dataset.key = key;
         const defs = this.bindingDefs;
@@ -1202,7 +1268,6 @@ class FeezalElementBasicHouse3d extends FeezalElement {
                 return;
             }
         }
-        const list = this._devicesAt(p.piece ? {piece: p.piece} : {room: p.room});
         if (!list.length) {
             const note = document.createElement('div');
             note.className = 'empty';
@@ -1234,6 +1299,11 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const state = document.createElement('span');
         state.className = 'state';
         state.textContent = stateText(d.fn, d.state);
+        if (d.fn === FN.collection) {
+            const {day, days} = d.state;
+            row.classList.add('collection');
+            state.textContent = day === null ? 'No collection known' : `${dateText(day, currentLocale())} (${daysText(days)})`;
+        }
         row.append(label, state);
         if (d.tapAction) {
             const b = document.createElement('button');
@@ -1270,7 +1340,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         const size = wrap ? [wrap.clientWidth - 16, wrap.clientHeight - 16] : null;
         return html`<div class="plan-wrap" part="plan" @click="${this._planClick}" @keydown="${this._planKey}"
             @pointerdown="${this._planDown}" @pointerup="${this._planUp}" @pointercancel="${this._planUp}" @pointerleave="${this._planUp}">
-            ${planView({plan: this._plan, state: this._state, defs: this._live.map(d => d.def), states, picked: this._picking?.nodes || null,
+            ${planView({faint: !!globalThis.feezal?.isEditor, plan: this._plan, state: this._state, defs: this._live.map(d => d.def), states, picked: this._picking?.nodes || null,
                 layer: this._currentLayer(), range: parseRange(this.temperatureRange), colors: this._viewColors, size,
                 look: this.look, floors: parseFloors(this.floors)})}
         </div>`;
@@ -1292,8 +1362,9 @@ class FeezalElementBasicHouse3d extends FeezalElement {
 
     /** What a click or key in the plan is about: {storey, piece, room}, {card: storey id}, or null. */
     _planHit(target) {
-        const t = target?.closest?.('[data-piece], [data-room], [data-storey]');
+        const t = target?.closest?.('[data-due], [data-piece], [data-room], [data-storey]');
         if (!t) return null;
+        if (t.dataset.due) return {pieces: JSON.parse(t.dataset.due)};
         if (t.dataset.storey) return {card: t.dataset.storey};
         const storey = this._state === 'house' ? this._storeys[0]?.id ?? null : this._state;
         if (t.dataset.piece) return {storey, piece: t.dataset.piece, room: this._index?.piece(t.dataset.piece)?.room ?? null};
@@ -1302,6 +1373,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
 
     _planAct(hit, type) {
         if (hit.card) this._pick(hit.card);
+        else if (hit.pieces) this._onViewEvent({type: 'label', pieces: hit.pieces});
         else this._onViewEvent({type, ...hit});
     }
 
@@ -1461,6 +1533,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         .floor > sl-select.tone { flex: 0 0 112px; }
         details > summary { cursor: pointer; font-size: 11px; opacity: 0.75; padding: 2px 0; }
         details > .floor { padding-top: 4px; }
+        .bin { display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; }
         .proposal { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
         .proposal .room-name { display: flex; gap: 6px; align-items: center; }
         .proposal label { display: flex; gap: 6px; align-items: center; }
@@ -1848,7 +1921,8 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                 </div>
             </div>` : ''}
             ${index.rooms.map(room => {
-                const mine = b.devices.filter(d => (d.room || index.piece(nodesOf(d)[0])?.room) === room.id);
+                // (refuse bins have a list of their own, below)
+                const mine = b.devices.filter(d => d.fn !== FN.collection && (d.room || index.piece(nodesOf(d)[0])?.room) === room.id);
                 const rb = b.rooms[room.id] || {};
                 return html`<div class="room">
                     <div class="room-name">${room.name}</div>
@@ -1876,7 +1950,57 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                         }}"></feezal-search-select>` : ''}
                 </div>`;
             })}
+            ${this._renderBins(index, b)}
             <div class="hint">Devices can always be added by hand (type to filter by name, id, area or kind). "Match" proposes, for review, each room the discovery area of the same name and the area's devices on the lamps, doors and windows of the room (a lamp to the lamp, a window contact to the window, …), the rest on the room as a whole; only what is left ticked is bound, and "Undo" takes it back. A device may drive several pieces (one light for all the lamps of a room): add them with "+ piece" (fitting pieces first) or tap them in the house with "Pick in the house" (Esc or Done ends it); × takes one off. The room panel shows the devices as cards of the chosen family, or the chosen view instead. Bindings use the ids of the plan, so a re-import keeps them.</div>`;
+    }
+
+    /** Refuse bins: those of the house file first, each with its topic; any other furniture can be made one. */
+    _renderBins(index, b) {
+        const of = p => b.devices.find(d => d.fn === FN.collection && nodesOf(d).includes(p.id));
+        const bins = index.pieces.filter(p => p.waste || of(p));
+        const others = index.pieces.filter(p => !p.waste && !of(p) && suits(p, FN.collection))
+            .map(p => ({value: p.id, label: p.name || p.id, detail: index.room(p.room)?.name || ''}))
+            .sort((x, y) => x.label.localeCompare(y.label));
+        const field = (p, d, name, label, more = {}) => html`<div class="field"><label>${label}</label>
+            <sl-input size="small" autocomplete="off" type="${more.type || 'text'}" placeholder="${more.placeholder || ''}" .value="${d.attrs[name] || ''}"
+                @sl-change="${e => this._setBin(p, name, e.target.value)}"></sl-input></div>`;
+        return html`<div class="room bins">
+            <div class="room-name">Refuse bins</div>
+            ${bins.map(p => {
+                const d = of(p);
+                return html`<div class="bin" data-piece="${p.id}">
+                    <div class="row"><span class="name">${p.name || p.id}</span>
+                        ${d ? html`<sl-button size="small" title="Remove" @click="${() => this._saveBindings(x => (x.devices = x.devices.filter(y => y.id !== d.id)))}">Remove</sl-button>` : ''}</div>
+                    <feezal-topic-input size="small" placeholder="Topic with the date of the next collection" .value="${d?.attrs.subscribe || ''}"
+                        @sl-change="${e => this._setBin(p, 'subscribe', e.target.value)}"></feezal-topic-input>
+                    ${d ? html`<div class="row">
+                        ${isBags(p) ? field(p, d, 'collection-time', 'collected at', {placeholder: COLLECTION_TIME}) : field(p, d, 'cycle', 'every … days', {type: 'number', placeholder: String(CYCLE)})}
+                        ${field(p, d, 'message-property', 'message-property', {placeholder: 'payload.val'})}
+                    </div>` : ''}
+                </div>`;
+            })}
+            ${others.length ? html`<feezal-search-select class="add-bin" placeholder="Another piece as a bin …" label="Another piece as a bin" .options="${others}" .value="${''}"
+                @feezal-change="${e => {
+                    if (e.detail.value) this._setBin(index.piece(e.detail.value), 'subscribe', '', true);
+                    e.target.value = '';
+                }}"></feezal-search-select>` : ''}
+            <div class="hint">The topic holds the date of the next collection (2027-01-05, a timestamp, or the days left; empty: none known). The bin fills as the day comes nearer; from three days before it has a label, on the eve it glows, on the day its lid opens now and then. Bags are there only from 24 hours before the collection ("collected at", 6:00) until its day ends; in the editor they stay faintly visible.</div>
+        </div>`;
+    }
+
+    /** Set an attribute of a bin's collection; the first topic makes the binding (`add`: also without one). */
+    _setBin(piece, name, value, add = false) {
+        this._saveBindings(b => {
+            let d = b.devices.find(x => x.fn === FN.collection && nodesOf(x).includes(piece.id));
+            const v = String(value ?? '').trim();
+            if (!d) {
+                if (!v && !add) return;
+                d = setNodes({id: nextDeviceId(b), fn: FN.collection, room: piece.room || null, label: piece.name || '', attrs: {}}, [piece.id]);
+                b.devices.push(d);
+            }
+            if (v) d.attrs[name] = v;
+            else delete d.attrs[name];
+        });
     }
 
     _toggleEdit() {
