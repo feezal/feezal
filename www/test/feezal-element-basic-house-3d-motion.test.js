@@ -22,7 +22,7 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
 });
 
 /** A view on the scene, without a canvas. */
-function show(edit, opts = {}) {
+function show(edit, opts = {}, prepare = () => {}) {
     const view = Object.create(HouseView.prototype);
     Object.assign(view, {
         opts: {quality: 'high', look: 'colors', colors: {}, furniture: true, outdoor: true, ...opts}, saved: {}, state: 'house', anim: null,
@@ -30,6 +30,7 @@ function show(edit, opts = {}) {
         requestRender() {}, _applyLight() {},
     });
     view.root = movingHouse(edit);
+    prepare(view.root);
     view.info = view._classify(view.root);
     view._splitRoofs();
     view.stateLayer = new StateLayer(view);
@@ -45,6 +46,26 @@ const boxOf = o => {
     o.updateWorldMatrix(true, true);
     return new Box3().setFromObject(o, true);
 };
+
+describe('a piece with a device', () => {
+    it('keeps its size and place when it is cut out of a mesh that carries a transform (quantised positions)', () => {
+        // the furniture as a quantised file has it: the real size and place are in the mesh's transform
+        const quantise = root => {
+            const mesh = root.getObjectByName('furniture').children.find(o => o.isMesh);
+            mesh.geometry.translate(-1, -2, -3).scale(100, 100, 100);
+            mesh.scale.setScalar(0.01);
+            mesh.position.set(1, 2, 3);
+        };
+        const round = b => [...b.min.toArray(), ...b.max.toArray()].map(v => Math.round(v * 1000) / 1000);
+        const [plain, quantised] = [show(), show(undefined, {}, quantise)].map(view => {
+            apply(view, device('switch', 'projector', {on: true}));
+            const [mesh] = view.stateLayer.pieceMeshes('projector');
+            expect(mesh.material.emissive.getHex()).not.toBe(0);
+            return round(boxOf(mesh));
+        });
+        expect(quantised).toEqual(plain);
+    });
+});
 
 describe('a shutter that hangs where the file says', () => {
     it('comes down from its top, outside, as far as the device says', () => {

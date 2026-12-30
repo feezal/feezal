@@ -223,6 +223,10 @@ export class StateLayer {
                     const mesh = new Mesh(g, m.material);
                     mesh.name = `piece:${id}`;
                     mesh.userData = {...sameParts(m), pieceId: id};
+                    // a quantised mesh keeps its real size and place in its transform
+                    mesh.position.copy(m.position);
+                    mesh.quaternion.copy(m.quaternion);
+                    mesh.scale.copy(m.scale);
                     m.parent.add(mesh);
                     const rec = this.view.info.meshes.find(x => x.mesh === m);
                     if (rec) this.view.info.meshes.push({...rec, mesh, piece: id});

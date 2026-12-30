@@ -1,6 +1,6 @@
 {
     "name": "@feezal/feezal-element-basic-house-3d",
-    "version": "0.8.0",
+    "version": "0.8.1",
     "description": "SourHouse 3D: a house in 3D, exported from SourHouse3D, or any other GLB model; whole house and storey views with an animated swing between them, rendering on demand",
     "main": "feezal-element-basic-house-3d.js",
     "author": {
