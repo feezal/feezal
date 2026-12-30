@@ -18,7 +18,7 @@ const hasWebgl2 = (() => {
     }
 })();
 
-const BIN = {residual: 'item-jae3u6t6zd', organic: 'item-7e8eh8zjhw', paper: 'item-x8w5pu8f5z', bags: 'item-tbqc8wiwnv'};
+const BIN = {residual: 'item-3v9ymqm762', organic: 'item-gu9kg2qe28', paper: 'item-sit82bk4np', bags: 'item-4qz4as8aqp'};
 const NEAR = {position: [4.4, 2.6, 14.4], target: [2.2, 0.2, 9], fov: 32};
 const NOON = new Date(2027, 0, 5, 12);
 const date = n => `2027-01-${String(5 + n).padStart(2, '0')}`;

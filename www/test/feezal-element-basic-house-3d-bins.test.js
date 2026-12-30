@@ -27,7 +27,7 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
 const at = (...a) => new Date(...a); // local time: year, month − 1, day, hours, minutes
 const day = (y, m, d) => dayOf(at(y, m - 1, d));
 const glb = readFileSync(resolve(__dirname, 'fixtures/house-3d/bins.glb'));
-const BIN = {residual: 'item-jae3u6t6zd', organic: 'item-7e8eh8zjhw', paper: 'item-x8w5pu8f5z', bags: 'item-tbqc8wiwnv'};
+const BIN = {residual: 'item-3v9ymqm762', organic: 'item-gu9kg2qe28', paper: 'item-sit82bk4np', bags: 'item-4qz4as8aqp'};
 
 describe('the value of the topic', () => {
     const now = at(2027, 0, 5, 23, 30);
@@ -264,12 +264,12 @@ describe('a bin in 3D', () => {
         const view = await show();
         const bins = apply(view, {residual: 7});
         // the body of the file: from −0.1, 0.79 high
-        expect(look(body(view, 'residual')).level).toBeCloseTo(-0.1 + 0.79 / 2);
+        expect(look(body(view, 'residual')).level).toBeCloseTo(-0.1 + 0.795 / 2);
         expect(look(body(view, 'residual')).glow).toBe(0);
         expect(bins.labels).toEqual([]);
         expect(bins.animating).toBe(false);
         apply(view, {residual: 3, paper: 2});
-        expect(bins.labels.map(l => [l.name, l.days, l.at])).toEqual([['residual', 3, [1, 0.78, 9.2]], ['paper', 2, [2.5, 0.92, 9.2]]]);
+        expect(bins.labels.map(l => [l.name, l.days, l.at])).toEqual([['residual', 3, [1, 0.785, 9.2]], ['paper', 2, [2.5, 0.92, 9.2]]]);
         expect(view.clock._jobs.size).toBe(0);
     });
 
@@ -281,7 +281,7 @@ describe('a bin in 3D', () => {
         expect(look(cover).level).toBeLessThan(-1000); // the lid is no part of what fills
         expect(view.stateLayer.overlays.some(o => o.name === `halo:${BIN.residual}`)).toBe(true);
         apply(view, {residual: 0});
-        expect(look(mesh)).toEqual({level: expect.closeTo(0.69), glow: 0});
+        expect(look(mesh)).toEqual({level: expect.closeTo(0.695), glow: 0});
         expect(view.stateLayer.overlays.some(o => o.name.startsWith('halo:'))).toBe(false);
         expect(bins.labels[0].days).toBe(0);
 
@@ -407,8 +407,8 @@ describe('a bin in 3D', () => {
         const view = await show();
         delete view.stateLayer.index.piece(BIN.residual).waste;
         const bins = apply(view, {residual: 1});
-        expect(look(body(view, 'residual')).level).toBeCloseTo(-0.15 + 0.93 * (13 / 14));
-        expect(bins.labels[0].at).toEqual([1, expect.closeTo(0.78), 9.2]);
+        expect(look(body(view, 'residual')).level).toBeCloseTo(-0.15 + 0.935 * (13 / 14));
+        expect(bins.labels[0].at).toEqual([1, expect.closeTo(0.785), 9.2]);
     });
 });
 
