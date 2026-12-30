@@ -7,6 +7,7 @@
 import {describe, it, expect, beforeEach} from 'vitest';
 import {FeezalElementBasicCamera} from '../packages/@feezal/feezal-element-basic-camera/feezal-element-basic-camera.js';
 import {FeezalElementGlassCamera} from '../packages/@feezal/feezal-element-glass-camera/feezal-element-glass-camera.js';
+import '../packages/@feezal/feezal-element-glass-button/feezal-element-glass-button.js';
 import '../src/feezal-sidebar-inspector.js';
 import {setupFeezal, mount} from './helpers.js';
 
@@ -55,11 +56,11 @@ describe('E167 — glass-camera inherits the whole camera surface', () => {
         await el.updateComplete;
         expect(el.shadowRoot.querySelector('img.feed').src).toBe(DATA_URL);
 
-        // the FRAME is glass: rounded frost host with a border…
-        const host = getComputedStyle(el);
-        expect(host.borderRadius).toBe('24px');
-        expect(host.backdropFilter).toContain('blur');
-        expect(parseFloat(host.paddingLeft)).toBeGreaterThan(0);
+        // the FRAME is glass: rounded, frosted, with a border…
+        const frame = getComputedStyle(el.shadowRoot.querySelector('.frame'));
+        expect(frame.borderRadius).toBe('24px');
+        expect(frame.backdropFilter).toContain('blur');
+        expect(parseFloat(frame.paddingLeft)).toBeGreaterThan(0);
         // …the PICTURE is the picture: the stage clips to the inner radius,
         // no blur/tint layer of its own over the feed.
         const stage = getComputedStyle(el.shadowRoot.querySelector('.stage'));
@@ -69,7 +70,26 @@ describe('E167 — glass-camera inherits the whole camera surface', () => {
 
     it('degrade swaps the frame blur for a solid — the family meaning, frame only', async () => {
         const el = await mount('feezal-element-glass-camera', {degrade: ''});
-        expect(getComputedStyle(el).backdropFilter).toBe('none');
+        expect(getComputedStyle(el.shadowRoot.querySelector('.frame')).backdropFilter).toBe('none');
+    });
+
+    it('the frame has the same outer edge as another glass card of the same box', async () => {
+        const css = 'position:absolute;top:0;left:0;width:172px;height:128px;';
+        const edges = (el, part) => {
+            const r = el.shadowRoot.querySelector(part).getBoundingClientRect();
+            return [r.left, r.top, r.right, r.bottom];
+        };
+        const camera = await mount('feezal-element-glass-camera');
+        const card = await mount('feezal-element-glass-button');
+        camera.style.cssText = css;
+        card.style.cssText = css;
+        expect(edges(camera, '.frame')).toEqual(edges(card, '.card'));
+        expect(edges(camera, '.frame')).toEqual([6, 6, 166, 122]);
+        // nothing of the glass is left on the host, where it would fill the whole box
+        const host = getComputedStyle(camera);
+        expect(host.backdropFilter).toBe('none');
+        expect(host.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(host.borderTopWidth).toBe('0px');
     });
 
     it('E115: basic-camera offers the glass twin as a switch target (and back)', () => {

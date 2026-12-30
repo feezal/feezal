@@ -1,4 +1,4 @@
-import {css} from '@feezal/feezal-element';
+import {css, html} from '@feezal/feezal-element';
 import {FeezalElementBasicCamera} from '@feezal/feezal-element-basic-camera';
 
 /**
@@ -9,9 +9,11 @@ import {FeezalElementBasicCamera} from '@feezal/feezal-element-basic-camera';
  * events, popup, buttons, discovery incl. the Frigate keys) is INHERITED from
  * FeezalElementBasicCamera; this subclass only re-skins the palette entry and
  * wraps the feed in the family chrome. The frame is glass, the picture is the
- * picture: the tint/blur live on the host (visible as the frame ring and any
- * letterbox area), the feed itself is never blurred or tinted. `degrade`
- * follows the family meaning for the frame only (solid instead of blur).
+ * picture: the tint/blur live on `.frame` (visible as the ring and any
+ * letterbox area), the feed itself is never blurred or tinted. Like the `.card`
+ * of the other glass elements the frame is inset by --feezal-glass-margin, so
+ * a camera lines up with the cards next to it. `degrade` follows the family
+ * meaning for the frame only (solid instead of blur).
  */
 class FeezalElementGlassCamera extends FeezalElementBasicCamera {
     static get feezal() {
@@ -45,7 +47,10 @@ class FeezalElementGlassCamera extends FeezalElementBasicCamera {
     };
 
     static styles = [FeezalElementBasicCamera.styles, css`
-        :host {
+        :host { background: none; overflow: visible; }
+        .frame {
+            position: absolute; inset: var(--feezal-glass-margin, 6px); box-sizing: border-box;
+            display: flex; flex-direction: column; overflow: hidden;
             padding: var(--feezal-glass-frame, 6px);
             border-radius: var(--feezal-glass-radius, 24px);
             background: var(--feezal-glass-tint, rgba(255,255,255,0.35));
@@ -54,8 +59,8 @@ class FeezalElementGlassCamera extends FeezalElementBasicCamera {
             border: 1px solid var(--feezal-glass-border, rgba(255,255,255,0.55));
             box-shadow: 0 8px 24px rgba(0,0,0,0.12);
         }
-        @supports (corner-shape: squircle) { :host { corner-shape: squircle; } }
-        :host([degrade]) {
+        @supports (corner-shape: squircle) { .frame { corner-shape: squircle; } }
+        :host([degrade]) .frame {
             -webkit-backdrop-filter: none; backdrop-filter: none;
             background: var(--feezal-glass-solid, rgba(245,245,247,0.94));
         }
@@ -70,6 +75,10 @@ class FeezalElementGlassCamera extends FeezalElementBasicCamera {
     constructor() {
         super();
         this.degrade = false;
+    }
+
+    render() {
+        return html`<div class="frame">${super.render()}</div>`;
     }
 }
 
