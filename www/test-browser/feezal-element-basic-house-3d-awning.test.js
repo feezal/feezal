@@ -46,7 +46,8 @@ const say = position => window.feezal.connection.deliver('awning/position', posi
 async function quiet() {
     for (let n = -1, i = 0; i < 100; i++) {
         await wait(150);
-        if (n === el.framesDrawn && !el._view?.anim && !el._view?.stateLayer.animating) break;
+        // (a slow browser may need longer than that for one frame: nothing may be waiting either)
+        if (n === el.framesDrawn && !el._statesQueued && !el._view?._raf && !el._view?.anim && !el._view?.stateLayer.animating) break;
         n = el.framesDrawn;
     }
     await el.updateComplete;
@@ -59,7 +60,10 @@ async function show(position, {attrs = {}, bound = true, ...more} = {}) {
     document.body.append(el);
     await until(() => ['ready', 'error', 'plan'].includes(el._status), {timeout: 20000});
     if (bound && position !== null) say(position);
-    el._view?._jumpTo(SIDE);
+    if (el._view) {
+        el._view._jumpTo(SIDE);
+        el._view._usingDefault = false; // a camera of our own: a size that is reported late does not take it back
+    }
     await quiet();
     return el._view;
 }

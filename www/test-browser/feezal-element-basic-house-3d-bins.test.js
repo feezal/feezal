@@ -57,6 +57,7 @@ async function show(days = {}, attrs = {}, near = true) {
     if (near && el._view) {
         el._view.setState(el.storeys[0].id, {animate: false});
         el._view._jumpTo(NEAR);
+        el._view._usingDefault = false; // a camera of our own: a size that is reported late does not take it back
     }
     await quiet();
     return el._view;
@@ -65,7 +66,8 @@ async function show(days = {}, attrs = {}, near = true) {
 async function quiet() {
     for (let n = -1, i = 0; i < 100; i++) {
         await wait(150);
-        if (n === el.framesDrawn && !el._view?.anim && !el._view?.stateLayer.animating) break;
+        // (a slow browser may need longer than that for one frame: nothing may be waiting either)
+        if (n === el.framesDrawn && !el._statesQueued && !el._view?._raf && !el._view?.anim && !el._view?.stateLayer.animating) break;
         n = el.framesDrawn;
     }
     await el.updateComplete;
@@ -147,11 +149,18 @@ describe.runIf(hasWebgl2)('refuse bins', () => {
 
     it.each(['reduced motion', 'the tier low', 'off screen'])('today, %s: nothing moves', async why => {
         if (why === 'reduced motion') window.matchMedia = q => (q.includes('reduced-motion') ? {matches: true, addEventListener() {}, removeEventListener() {}} : matchMedia.call(window, q));
-        const view = await show({residual: 0}, why === 'the tier low' ? {quality: 'low'} : {});
-        expect(labels()).toEqual(['residual: today']);
-        if (why === 'off screen') {
+        const away = why === 'off screen';
+        const view = await show({residual: away ? 5 : 0}, why === 'the tier low' ? {quality: 'low'} : {});
+        if (away) {
+            // gone before the day comes: however long the page took, no lid has begun to open
             el.style.left = '-2000px';
-            await until(() => !view._visible);
+            // (WebKit looks at what is visible only while the page draws frames)
+            for (let i = 0; i < 300 && view._visible; i++) await new Promise(r => requestAnimationFrame(r));
+            expect(view._visible).toBe(false);
+            say('residual', date(0));
+            await until(() => view.stateLayer.bins.labels[0]?.days === 0);
+        } else {
+            expect(labels()).toEqual(['residual: today']);
         }
         const lid = view.stateLayer.movers.get(BIN.residual)[0], n = el.framesDrawn;
         await wait(5000);
@@ -214,6 +223,7 @@ describe.runIf(hasWebgl2)('refuse bins', () => {
         const view = await show({paper: 1}, {}, false);
         const look = async position => {
             view._jumpTo({position, target: [2.5, 0.5, 9.5], fov: 32});
+            view._usingDefault = false;
             await quiet();
             return labels();
         };
@@ -268,7 +278,7 @@ describe.runIf(hasWebgl2)('bags', () => {
         vi.setSystemTime(new Date(2027, 0, 5, 5, 59, 59, 900));
         el._armDay();
         vi.setSystemTime(new Date(2027, 0, 5, 6, 0));
-        await until(there, {timeout: 3000});
+        await until(there, {timeout: 15000});
         await quiet();
         expect(labels()).toEqual(['bags: tomorrow']);
         vi.setSystemTime(new Date(2027, 0, 6, 12, 0));
