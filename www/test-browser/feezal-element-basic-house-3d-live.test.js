@@ -436,6 +436,73 @@ describe.runIf(hasWebgl2)('the room view: a tap on a room flies into it', () => 
         expect(view().info.storeys[1].nodes.every(n => n.visible)).toBe(true);
     });
 
+    const escape = () => {
+        (el.renderRoot.activeElement || el.renderRoot.querySelector('.stage')).dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, composed: true}));
+        return el.updateComplete;
+    };
+    /** Turn the camera about its target, as a drag does. */
+    const turn = angle => {
+        const {controls, camera} = view();
+        camera.position.sub(controls.target).applyAxisAngle(new Vector3(0, 1, 0), angle).add(controls.target);
+        controls.update();
+    };
+
+    it('Escape goes back to the view the user had turned to, again and again', async () => {
+        await show({start: 'ground', orbit: 'on'});
+        await settled();
+        const own = view().camera.position.clone();
+        turn(0.7);
+        const turned = view().camera.position.clone();
+        expect(turned.distanceTo(own)).toBeGreaterThan(1);
+        for (let i = 0; i < 2; i++) {
+            el.tap({storey: 'ground', room: 'room-living', piece: null});
+            await settled();
+            await el.updateComplete;
+            await escape();
+            expect(el.state).toBe('ground');
+            await settled();
+            expect(view().camera.position.distanceTo(turned)).toBeLessThan(0.05);
+        }
+        // the storey's button shows the storey's own view
+        el.setState('ground');
+        await settled();
+        expect(view().camera.position.distanceTo(own)).toBeLessThan(0.05);
+    });
+
+    it('in a room turned by hand Escape closes the panel and leaves the camera; the next one leaves the room', async () => {
+        await show({start: 'ground', orbit: 'on'});
+        await settled();
+        el.tap({storey: 'ground', room: 'room-living', piece: null});
+        await settled();
+        await el.updateComplete;
+        turn(0.5);
+        const turned = view().camera.position.clone();
+        await escape();
+        expect(el._panel).toBeNull();
+        expect(el.state).toBe('room:room-living');
+        expect(view().anim).toBeNull();
+        expect(view().camera.position.distanceTo(turned)).toBeLessThan(0.01);
+        await escape(); // from where the focus is now
+        expect(el.state).toBe('ground');
+    });
+
+    it('a default view is fitted again to a new size while the user has not turned it', async () => {
+        await show({orbit: 'on', start: 'ground'});
+        await settled();
+        el.setState('house');
+        await settled();
+        const away = () => view().camera.position.distanceTo(view().controls.target);
+        const wide = away();
+        el.style.width = '200px';
+        await until(() => away() > wide * 1.2, {timeout: 3000});
+        turn(0.5);
+        const turned = view().camera.position.clone();
+        el.style.width = '480px';
+        await frame();
+        await frame();
+        expect(view().camera.position.distanceTo(turned)).toBeLessThan(0.01);
+    });
+
     it('a device in the room still toggles; a tap beside the room swings back', async () => {
         await show({start: 'ground'});
         await settled();

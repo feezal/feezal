@@ -98,6 +98,7 @@ export class HouseView {
         this.state = 'house';
         this.saved = {};
         this.anim = null;
+        this._brought = false; // is the view shown one that was brought along (setState's `view`)?
         // the room view cuts the walls between the camera and the room (see _applyCut); null: no cut
         this._cutH = null;
         this._cutRoom = null;
@@ -443,7 +444,7 @@ export class HouseView {
             this.controls.enableDamping = true;
             this.controls.maxPolarAngle = Math.PI * 0.49;
             this.controls.addEventListener('change', () => {
-                this._usingDefault = false;
+                if (this.turned || this.controls.autoRotate) this._usingDefault = false;
                 // turning in a room: the walls in the way follow the camera
                 if (this._cutH !== null && !this.anim) this._aimCut(this.camera.position);
                 this.requestRender();
@@ -1011,6 +1012,7 @@ export class HouseView {
     setCameras(saved) {
         this.saved = saved && typeof saved === 'object' ? saved : {};
         if (this.info && !this.anim) {
+            this._brought = false;
             this._usingDefault = !validView(this.saved[this.state]);
             this._jumpTo(this._viewFor(this.state));
         }
@@ -1055,15 +1057,17 @@ export class HouseView {
 
     /**
      * Go to the house, a storey (a level id or the storey's id) or into a room ("room:<id>": its storey opens, the
-     * walls are cut low, the other rooms dim); animated unless told not to.
+     * walls are cut low, the other rooms dim); animated unless told not to. `view`: a view to go to instead of the saved
+     * or default one of that state (one the user had turned to, see ownView).
      */
-    setState(key, {animate = true} = {}) {
+    setState(key, {animate = true, view: own = null} = {}) {
         if (!this.info) return;
         const room = this._room(key);
         const i = this._storeyIndex(key);
         const next = room ? `room:${room.id}` : i < 0 ? 'house' : this.info.storeys[i].id;
-        const view = this._viewFor(next);
-        this._usingDefault = !validView(this.saved[next]);
+        const view = own || this._viewFor(next);
+        this._brought = !!own;
+        this._usingDefault = !own && !validView(this.saved[next]);
         const from = this.state;
         this.state = next;
         const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -1102,6 +1106,21 @@ export class HouseView {
         const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
         if (this._inset > 0.5) this.camera.setViewOffset(w, h, this._inset / 2, 0, w, h);
         else if (this.camera.view?.enabled) this.camera.clearViewOffset();
+    }
+
+    /** Has the camera been moved by hand since the view shown was reached? */
+    get turned() {
+        const v = this._lastView;
+        if (!this.controls || this.controls.autoRotate || this.anim || !v) return false;
+        const p = new Vector3().fromArray(v.position), t = new Vector3().fromArray(v.target);
+        const eps = 0.005 * p.distanceTo(t);
+        return this.camera.position.distanceTo(p) > eps || this.controls.target.distanceTo(t) > eps;
+    }
+
+    /** The view shown when it is not the one of the state itself: turned by hand (or brought back, see setState), else null. */
+    ownView() {
+        if (this.anim) return this._brought ? this.anim.to : null;
+        return this.turned || this._brought ? this._currentView() : null;
     }
 
     _currentView() {

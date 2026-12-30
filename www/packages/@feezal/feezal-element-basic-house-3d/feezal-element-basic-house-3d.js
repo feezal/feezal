@@ -273,7 +273,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             --feezal-house-3d-comfort-color: var(--success-color);
             --feezal-house-3d-warm-color: var(--error-color);
         }
-        .stage { position: absolute; inset: 0; }
+        .stage { position: absolute; inset: 0; outline: none; }
         .bar {
             position: absolute; display: flex; gap: 4px; z-index: 1;
             max-height: calc(100% - 16px); max-width: calc(100% - 16px); overflow: auto;
@@ -486,8 +486,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         return st;
     }
 
-    /** Go to the house or a storey (its id or the id of one of its levels). */
-    setState(key, {animate = true} = {}) {
+    /** Go to the house or a storey (its id or the id of one of its levels); `view`: to this view of it, not its own. */
+    setState(key, {animate = true, view = null} = {}) {
         if (this._plan) {
             const next = this._planState(key);
             if (next !== this._state) {
@@ -497,7 +497,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
             this._armIdle();
             return;
         }
-        this._view?.setState(key, {animate});
+        this._view?.setState(key, {animate, view});
     }
 
     /** The storey of the floor plan a key means (a storey's id or one of its levels'), else "house". */
@@ -952,7 +952,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
      */
     openRoom(id) {
         if (!this._plan && this._view && this._index?.room(id)) {
-            if (!this._inRoom()) this._roomReturn = this._state;
+            // back to where it was entered from, also when the user had turned that view
+            if (!this._inRoom()) this._roomReturn = {state: this._state, view: this._view.ownView()};
             // the panel (min(340px, 85%) wide) covers the right: the room is centred beside it, unless it covers most
             const w = this.clientWidth || 0;
             const panel = Math.min(340, 0.85 * w);
@@ -964,9 +965,9 @@ class FeezalElementBasicHouse3d extends FeezalElement {
     }
 
     _leaveRoom() {
-        const back = this._roomReturn || 'house';
+        const {state = 'house', view = null} = this._roomReturn || {};
         this._roomReturn = null;
-        this.setState(back);
+        this.setState(state, {view});
     }
 
     /** A long press: the details of a bound piece, else the room's panel. */
@@ -995,12 +996,18 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this.dispatchEvent(new CustomEvent('feezal-house-3d-panel', {bubbles: true, composed: true, detail: {room: this._panel.room, piece}}));
     }
 
-    closePanel() {
+    /** Close the panel, and with a room's panel leave the room — unless `stay`. */
+    closePanel({stay = false} = {}) {
         const zoomed = this._panel?.zoomed;
         this._panel = null;
-        if (zoomed && this._inRoom()) this._leaveRoom();
-        const back = this._panelReturn;
+        if (zoomed && this._inRoom() && !stay) this._leaveRoom();
+        let back = this._panelReturn;
         this._panelReturn = null;
+        if (stay && !back) {
+            // the focus stays in the house, so that the next Escape is heard
+            back = this.renderRoot.querySelector('.stage');
+            back.tabIndex = -1;
+        }
         if (back?.isConnected) this.updateComplete.then(() => back.focus());
     }
 
@@ -1112,12 +1119,16 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         </nav>`;
     }
 
-    /** Escape closes what is open: the question, the panel, the settings menu (in that order). */
+    /**
+     * Escape closes what is open: the question, the panel, the settings menu (in that order). With a room's panel it leaves
+     * the room; where the user has turned the room by hand it closes the panel only, and the next Escape leaves.
+     */
     _onKey(e) {
         if (e.key !== 'Escape') return;
         if (this._confirm) this._confirm = null;
-        else if (this._panel) this.closePanel();
+        else if (this._panel) this.closePanel({stay: this._inRoom() && !!this._view?.turned});
         else if (this._menu) this._menu = false;
+        else if (this._roomReturn && this._inRoom()) this._leaveRoom();
         else if (this._picking) this.endPick();
         else return;
         e.stopPropagation();
