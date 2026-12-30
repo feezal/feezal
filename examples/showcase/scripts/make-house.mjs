@@ -185,7 +185,7 @@ const MODELS = {
         return o.text();
     },
     'heat-pump.obj': () => obj().box([0, 0.08, 0], [1, 1, 1], 'case', 'steel').box([0.1, 0.2, 1], [0.6, 0.9, 1.02], 'grille', 'dark').box([0.05, 0, 0.1], [0.95, 0.08, 0.9], 'feet', 'dark').text(),
-    'post-box.obj': () => obj().box([0.4, 0, 0.4], [0.6, 0.7, 0.6], 'post', 'dark').box([0, 0.7, 0], [1, 1, 1], 'case', 'rust').text(),
+    'mail-post.obj': () => obj().box([0.4, 0, 0.4], [0.6, 0.7, 0.6], 'post', 'dark').box([0, 0.7, 0], [1, 1, 1], 'case', 'rust').text(),
 };
 
 // ---------- the plan (centimetres, Sweet Home 3D's coordinates: x right, y down the plan) ----------
@@ -353,7 +353,7 @@ export function homeXml() {
         furniture('bed-kids', u, 'Bed', 'bed-blue.obj', 1035, 640, [95, 200, 50]),
         furniture('desk-kids', u, 'Desk', 'table-oak.obj', 810, 750, [130, 60, 72]),
         furniture('chair-kids', u, 'Chair', 'chair-teal.obj', 810, 690, [42, 42, 80]),
-        furniture('toybox-kids', u, 'Toy box', 'cupboard-red.obj', 600, 745, [70, 50, 45], {angle: -Q}),
+        furniture('toychest-kids', u, 'Toy chest', 'cupboard-red.obj', 600, 745, [70, 50, 45], {angle: -Q}),
         furniture('shelf-kids', u, 'Shelf', 'shelf.obj', 900, 428, [140, 32, 130]),
         ceilingLamp('lamp-kids', u, "Kids' room ceiling lamp", 800, 590),
         // bathroom
@@ -388,7 +388,7 @@ export function homeXml() {
         furniture('planter-2', gd, 'Planter', 'planter.obj', 628, 930, [150, 40, 70], {angle: Q}),
         light('lamp-terrace', gd, 'Terrace lamp', 'wall-lamp.obj', 410, 820, [22, 16, 30], {elevation: 195, color: '00FFE2B8', z: 0.5}),
         furniture('car', gd, 'Car', 'car.obj', 1310, 520, [180, 430, 150]),
-        furniture('post-box', gd, 'Post box', 'post-box.obj', 1150, 290, [35, 25, 110]),
+        furniture('mail-post', gd, 'Mail post', 'mail-post.obj', 1150, 290, [35, 25, 110]),
         furniture('heat-pump', gd, 'Heat pump', 'heat-pump.obj', 980, -50, [110, 45, 95], {angle: Math.PI}),
         furniture('hedge-south', gd, 'Hedge', 'hedge.obj', 420, 1290, [1500, 60, 105]),
         furniture('hedge-west', gd, 'Hedge', 'hedge.obj', -330, 640, [1240, 60, 105], {angle: Q}),

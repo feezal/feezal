@@ -251,6 +251,7 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
     t.set('energy/status/grid/power', Math.round(e.grid * 1000));
     t.set('energy/status/battery/power', Math.round(e.battery * 1000));
     t.set('energy/status/battery/soc', Math.round(e.soc));
+    t.set('energy/status/battery/state', e.battery > 0.02 ? 'charging' : e.battery < -0.02 ? 'discharging' : 'idle');
     t.set('energy/status/heat-pump/power', Math.round(e.heatPump * 1000));
     t.set('energy/status/wallbox/power', Math.round(e.car * 1000));
     t.set('energy/status/wallbox/connected', e.carHome ? 'true' : 'false');
@@ -275,7 +276,7 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
     t.set('energy/status/history/power', {
         series: [
             {name: 'Solar', points: history(energy.series, midnight, p => p.solar)},
-            {name: 'Consumption', points: history(energy.series, midnight, p => p.house + p.car)},
+            {name: 'House', points: history(energy.series, midnight, p => p.house)},
         ],
     });
     t.set('energy/status/history/battery', {series: [{name: 'Battery', points: history(energy.series, midnight, p => p.soc, 3, 0)}]});
@@ -296,6 +297,8 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
     t.set('heating/status/heat-pump/state', e.heatPump > 0 ? 'on' : 'off');
     t.set('heating/status/heat-pump/cop', round(e.heatPump > 0 ? 3.9 + 0.3 * wave(h, 0.6, 25) : 0, 1));
     t.set('heating/status/target', 35);
+    t.set('heating/status/heat-pump/enabled', 'on');
+    t.set('heating/status/boost', 'off');
     t.set('water/status/cistern/level', Math.round(71 - 6 * bump(h, 6.5, 22, 3)));
     t.set('water/status/today', Math.round(clamp((h - 6) * 19, 0, 320) + 24 * bump(h, 6.4, 24, 0.4)));
 
@@ -315,11 +318,10 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
     t.set('weather/status/sunrise', '07:24');
     t.set('weather/status/sunset', '18:09');
     t.set('weather/status/forecast', [
-        {day: 'Thu', condition: 'partly-cloudy', high: 15, low: 7, rain: 10},
-        {day: 'Fri', condition: 'rainy', high: 12, low: 8, rain: 80},
-        {day: 'Sat', condition: 'cloudy', high: 13, low: 6, rain: 30},
-        {day: 'Sun', condition: 'sunny', high: 16, low: 5, rain: 0},
-        {day: 'Mon', condition: 'sunny', high: 17, low: 6, rain: 0},
+        {day: 'Thursday', text: 'Partly cloudy', high: 15, low: 7, rain: 10},
+        {day: 'Friday', text: 'Rain', high: 12, low: 8, rain: 80},
+        {day: 'Saturday', text: 'Cloudy', high: 13, low: 6, rain: 30},
+        {day: 'Sunday', text: 'Sunny', high: 16, low: 5, rain: 0},
     ]);
 
     // rooms
@@ -350,18 +352,19 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
     t.set('home/status/alarm', between(h, 8.2, 15.3) ? 'armed_away' : h >= 22.5 || h < 6.3 ? 'armed_home' : 'disarmed');
 
     // appliances
-    const washing = between(h, 10.2, 11.5), dish = between(h, 19.4, 21.1), drying = between(h, 16.3, 17.7);
+    const washing = between(h, 10.2, 11.5), dish = between(h, 19.4, 21.1), drying = between(h, 16.9, 18.3);
     t.set('home/status/utility/leak', 'off');
     t.set('home/status/utility/washer', washing ? 'on' : 'off');
-    t.set('home/status/utility/washer/remaining', washing ? Math.round((11.5 - h) * 60) : 0);
+    t.set('home/status/utility/washer/remaining', washing ? Math.round((11.5 - h) * 3600) : 0);
     t.set('home/status/utility/dryer', drying ? 'on' : 'off');
-    t.set('home/status/utility/dryer/remaining', drying ? Math.round((17.7 - h) * 60) : 0);
-    t.set('home/status/utility/dryer/progress', drying ? Math.round(((h - 16.3) / 1.4) * 100) : 0);
+    t.set('home/status/utility/dryer/remaining', drying ? Math.round((18.3 - h) * 3600) : 0);
+    t.set('home/status/utility/dryer/progress', drying ? Math.round(((h - 16.9) / 1.4) * 100) : 0);
     t.set('home/status/kitchen/dishwasher', dish ? 'on' : 'off');
     t.set('home/status/kitchen/oven', between(h, 17.0, 18.1) ? 'on' : 'off');
     t.set('home/status/kitchen/oven/temperature', between(h, 17.0, 18.1) ? Math.round(Math.min(200, 24 + (h - 17) * 60 * 9)) : 24);
     t.set('home/status/kitchen/fridge/temperature', round(4.6 + 0.5 * wave(h, 0.4, 41), 1));
     t.set('home/status/living/tv', between(h, 19.6, 22.4) ? 'on' : 'off');
+    t.set('home/status/kitchen/coffee', between(h, 6.5, 7.6) || between(h, 15.2, 15.5) ? 'on' : 'off');
     const vacuum = between(h, 9.5, 10.4) ? 'cleaning' : between(h, 10.4, 10.5) ? 'returning' : 'docked';
     t.set('home/status/vacuum/state', vacuum);
     t.set('home/status/vacuum/battery', vacuum === 'docked' ? Math.round(clamp(52 + (h - 10.5) * 22, 52, 100)) : Math.round(100 - (h - 9.5) * 50));
@@ -371,7 +374,10 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
     t.set('home/status/garden/soil', Math.round(47 + 3 * wave(h, 5, 44)));
     t.set('home/status/garden/light', Math.round(e.solar * 9800));
     t.set('home/status/garden/irrigation', 'off');
-    t.set('home/status/office/plant', {moisture: 38, temperature: 21.2, illuminance: Math.round(180 + e.solar * 900), conductivity: 410});
+    t.set('home/status/office/plant/moisture', Math.round(41 - 3 * wave(h, 6, 45)));
+    t.set('home/status/office/plant/light', Math.round(1700 + e.solar * 5200));
+    t.set('home/status/office/plant/temperature', climateOf('office', h).temperature);
+    t.set('home/status/office/plant/conductivity', 640);
 
     // music: the living room speaker plays from the afternoon on, the kitchen radio is paused
     const playing = between(h, 15.5, 22.3);
@@ -398,7 +404,22 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
     t.set(`${radio}/volume`, 22);
     t.set(`${radio}/mute`, 'false');
 
-    // people (an invented track through Greenwich Park, London — a public place)
+    // the heating plan of the living room, as the schedule editor reads and writes it
+    const weekday = [{from: '06:00', to: '08:30', value: 21.5}, {from: '16:00', to: '22:30', value: 21.5}];
+    const weekend = [{from: '07:30', to: '23:00', value: 21.5}];
+    t.set('heating/status/schedule/living', {
+        type: 'number', default: 18, exceptions: [],
+        week: {mon: weekday, tue: weekday, wed: [{from: '06:00', to: '22:30', value: 21.5}], thu: weekday, fri: [{from: '06:00', to: '08:30', value: 21.5}, {from: '14:00', to: '23:30', value: 22}], sat: weekend, sun: weekend},
+    });
+
+    // where people are: two invented walks in Greenwich Park, London — a public place, nobody's home
+    const walk = (cx, cy, r, phase) => {
+        const a = (h / 24) * 2 * Math.PI * 9 + phase;
+        return {lat: round(cy + r * 0.6 * Math.sin(a), 5), lon: round(cx + r * Math.cos(a), 5)};
+    };
+    const tst = Math.floor(date.getTime() / 1000);
+    t.set('owntracks/alex/phone', {_type: 'location', tid: 'AL', ...walk(-0.0016, 51.4769, 0.0022, 0), tst, batt: 71, acc: 8});
+    t.set('owntracks/sam/phone', {_type: 'location', tid: 'SA', ...walk(0.0034, 51.4792, 0.0016, 2), tst, batt: 54, acc: 12});
     t.set('home/status/people/alex', between(h, 8.2, 16.58) ? 'away' : 'home');
     t.set('home/status/people/sam', between(h, 8.6, 15.3) ? 'away' : 'home');
     t.set('home/status/people/count', (between(h, 8.2, 16.58) ? 0 : 1) + (between(h, 8.6, 15.3) ? 0 : 1) + (between(h, 8.0, 15.4) ? 0 : 1));
@@ -406,6 +427,13 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
     t.set('home/status/time', fmtClock(h));
     t.set('home/status/updated', iso(date));
     return t;
+}
+
+/** A line for the console of the gallery: one reading, as a bridge would log it. */
+export function logLine(date, n) {
+    const topics = [...world(date)].filter(([topic, value]) => typeof value !== 'object' && /temperature|power|humidity|motion|co2|soc/.test(topic) && !topic.includes('today'));
+    const [topic, value] = topics[Math.floor(hash(n, 99) * topics.length)];
+    return `${topic.replace(/^\w+\/status\//, '')} ${value}`;
 }
 
 export {ROOMS, TRACKS, hash, wave, bump, clamp, round, dayOf, energyDay, HOUR};

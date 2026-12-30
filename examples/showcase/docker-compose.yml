@@ -1,0 +1,11 @@
+# feezal with the showcase sites and a broker of its own. See README.md.
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883"]
+    command: ["sh", "-c", "printf 'listener 1883\\nallow_anonymous true\\npersistence false\\n' > /tmp/mosquitto.conf && exec mosquitto -c /tmp/mosquitto.conf"]
+  feezal:
+    image: ghcr.io/feezal/feezal:6.2.0
+    ports: ["3000:3000"]
+    volumes:
+      - ./data:/data

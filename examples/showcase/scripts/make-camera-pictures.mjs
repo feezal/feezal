@@ -13,7 +13,7 @@ import {chromium} from 'playwright';
 
 const threeDir = dirname(createRequire(import.meta.url).resolve('three'));
 const outDir = fileURLToPath(new URL('../global/assets/showcase/cameras/', import.meta.url));
-const STAMP = '2026-10-14 17:20';
+const STAMP = '2026-10-14 17:48';
 
 /** Runs in the page. */
 async function render({scene: sceneName, stamp, seconds}) {
@@ -166,7 +166,7 @@ async function render({scene: sceneName, stamp, seconds}) {
             cyl(0.3, 0.22, 0.5, '#8d5a3c', [x, 0.25, 1.9]);
             add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), mat('#4f7a3a', {flatShading: true})), [x, 0.85, 1.9]);
         }
-        box(0.4, 0.5, 0.3, '#a03b2c', [1.75, 1.05, 12.0]); // letter box on the pillar
+        box(0.4, 0.5, 0.3, '#a03b2c', [1.75, 1.05, 12.0]); // the mail on the pillar
         tree([-7.5, 7], 5.2);
         tree([8.5, 5.5], 4.4, '#5d7f36');
         tree([-11, 21], 6.5, '#46703a');
@@ -275,11 +275,11 @@ async function render({scene: sceneName, stamp, seconds}) {
     const text = (s, x, align) => {
         g.textAlign = align;
         g.fillStyle = '#000b';
-        g.fillText(s, x + 2, 22);
+        g.fillText(s, x + 2, 72);
         g.fillStyle = '#fff';
-        g.fillText(s, x, 20);
+        g.fillText(s, x, 70);
     };
-    text(`${stamp}:${seconds}`, 22, 'left');
+    text(`${stamp}:${seconds}`, 190, 'left'); // inside what is left when a tile crops the picture
     return c.toDataURL('image/jpeg', 0.8);
 }
 

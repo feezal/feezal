@@ -4,6 +4,7 @@
 //
 // Usage: node publish.mjs [--url mqtt://localhost:1883] [--at 2026-10-14T17:20] [--interval 5]
 //   --at        freeze the home at this local time (for the screenshots); without it the clock runs
+//   --speed     with --at: let the clock run from there, this many times faster than real time
 //   --interval  seconds between two rounds (default 5)
 // The local time is the time zone of this process (TZ).
 //
@@ -11,24 +12,30 @@
 // water/, weather/ and lab/.
 import {parseArgs} from 'node:util';
 import mqtt from 'mqtt';
-import {world} from './world.mjs';
+import {world, logLine} from './world.mjs';
 import {lab} from './lab.mjs';
 
-const {values: args} = parseArgs({options: {url: {type: 'string'}, at: {type: 'string'}, interval: {type: 'string'}}});
+const {values: args} = parseArgs({options: {url: {type: 'string'}, at: {type: 'string'}, interval: {type: 'string'}, speed: {type: 'string'}}});
 const url = args.url || process.env.MQTT_URL || 'mqtt://localhost:1883';
-const frozen = args.at ? new Date(args.at) : null;
+const start = args.at ? new Date(args.at) : null;
+const speed = Number(args.speed || 0);
+const started = Date.now();
 const interval = Number(args.interval || 5) * 1000;
-if (frozen && Number.isNaN(frozen.getTime())) throw new Error(`--at ${args.at}: not a date`);
+if (start && Number.isNaN(start.getTime())) throw new Error(`--at ${args.at}: not a date`);
 
 const client = mqtt.connect(url, {clientId: `showcase-publisher-${Math.random().toString(16).slice(2, 8)}`});
 const sent = new Map(); // topic → last payload sent
 const overrides = new Map(); // status topic → payload a dashboard asked for
 let trackOffset = 0;
 
+/** The home's time: the real clock, a frozen moment, or a clock running from there at its own speed. */
+const clock = () => (start ? new Date(start.getTime() + (Date.now() - started) * speed) : new Date());
+let rounds = 0;
+
 const encode = v => (typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 function round() {
-    const now = frozen || new Date();
+    const now = clock();
     const topics = new Map([...world(new Date(now.getTime() + trackOffset * 1000)), ...lab(now)]);
     // the music follows the skipped tracks, everything else the real clock
     if (trackOffset) for (const [topic, value] of world(now)) if (!topic.includes('/speaker/')) topics.set(topic, value);
@@ -39,6 +46,7 @@ function round() {
         sent.set(topic, payload);
         client.publish(topic, payload, {retain: true});
     }
+    client.publish('home/status/log', logLine(now, rounds++));
 }
 
 /** A dashboard's command: `<root>/set/<item>` becomes the state of `<root>/status/<item>`. */
@@ -48,6 +56,7 @@ function command(topic, payload) {
     if (status.endsWith('/speaker/command') || status.endsWith('/radio/command')) {
         const base = status.replace(/\/command$/, '');
         if (payload === 'play' || payload === 'pause' || payload === 'stop') set(`${base}/state`, payload === 'play' ? 'play' : 'pause');
+        if (payload === 'play_pause') set(`${base}/state`, sent.get(`${base}/state`) === 'play' ? 'pause' : 'play');
         if (payload === 'next') trackOffset += 240;
         if (payload === 'previous') trackOffset -= 240;
     } else if (status.endsWith('/brightness')) {
@@ -66,7 +75,7 @@ function command(topic, payload) {
 }
 
 client.on('connect', () => {
-    console.log(`connected to ${url}${frozen ? `, frozen at ${frozen.toString()}` : ''}`);
+    console.log(`connected to ${url}${start ? `, ${speed ? `running ${speed}× from` : 'frozen at'} ${start.toString()}` : ''}`);
     client.subscribe(['home/set/#', 'energy/set/#', 'heating/set/#']);
     client.publish('home/connected', '2', {retain: true});
     client.publish('lab/connected', '2', {retain: true});
