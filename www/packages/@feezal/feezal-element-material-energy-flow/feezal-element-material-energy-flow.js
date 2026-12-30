@@ -178,18 +178,32 @@ class FeezalElementMaterialEnergyFlow extends FeezalElement {
                 opacity="${active ? 1 : 0}"/>`;
     }
 
-    _node(cx, cy, r, icon, label, value, color, isEditor) {
+    /**
+     * One node. Its label (name, value below) goes where no flow line runs:
+     *   below — centred under the circle, for nodes without a line downwards
+     *   right — beside the circle (solar: its line leaves downwards)
+     *   above — above right, clear of the lines leaving to all four sides
+     *           (house with a car below it)
+     * The value takes the theme's text colour, not the node's: yellow and grey
+     * at this size cannot be read on a light ground.
+     */
+    _node(cx, cy, r, icon, label, value, color, place = 'below') {
+        const [x, y, anchor] = {
+            below: [cx, cy + r + 13, 'middle'],
+            right: [cx + r + 8, cy - 2, 'start'],
+            above: [cx + 12, cy - r - 18, 'start'],
+        }[place];
         return svg`
             <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" opacity="0.15"/>
             <circle cx="${cx}" cy="${cy}" r="${r - 4}" fill="${color}" opacity="0.25"/>
             <text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14"
                 font-family="Material Symbols Outlined, Material Icons, sans-serif"
                 fill="${color}">${icon}</text>
-            <text x="${cx}" y="${cy + r + 13}" text-anchor="middle" font-size="9"
+            <text x="${x}" y="${y}" text-anchor="${anchor}" font-size="9"
                 fill="var(--secondary-text-color)">${label}</text>
-            ${!isEditor && value != null ? svg`
-                <text x="${cx}" y="${cy + r + 24}" text-anchor="middle" font-size="8"
-                    font-weight="500" fill="${color}">${fmt(value)}</text>` : ''}`;
+            ${value != null ? svg`
+                <text x="${x}" y="${y + 11}" text-anchor="${anchor}" font-size="10"
+                    font-weight="500" fill="var(--primary-text-color)">${fmt(value)}</text>` : ''}`;
     }
 
     render() {
@@ -229,16 +243,16 @@ class FeezalElementMaterialEnergyFlow extends FeezalElement {
                 ${hasCar ? this._flowLine(cx, cy + nr + 6, cx, carY - nr - 2, CAR_COLOR, chargeFlow, anim) : ''}
 
                 <!-- Nodes -->
-                ${this._node(solarX, solarY, nr, 'wb_sunny', this.pvLabel || 'Solar', solarFlow, SOLAR_COLOR, false)}
-                ${this._node(cx, cy, nr + 4, 'home', this.loadLabel || 'House', loadFlow, LOAD_COLOR, false)}
-                ${this._node(gridX, cy, nr, 'electrical_services', this.gridLabel || 'Grid', this._grid, gridColor, false)}
-                ${hasBatt ? this._node(battX, cy, nr, 'battery_charging_full', this.batteryLabel || 'Battery', battFlow, BATT_COLOR, false) : ''}
-                ${hasCar ? this._node(cx, carY, nr, 'directions_car', this.chargeLabel || 'Car', chargeFlow, CAR_COLOR, false) : ''}
+                ${this._node(solarX, solarY, nr, 'wb_sunny', this.pvLabel || 'Solar', solarFlow, SOLAR_COLOR, 'right')}
+                ${this._node(cx, cy, nr + 4, 'home', this.loadLabel || 'House', loadFlow, LOAD_COLOR, hasCar ? 'above' : 'below')}
+                ${this._node(gridX, cy, nr, 'electrical_services', this.gridLabel || 'Grid', this._grid, gridColor)}
+                ${hasBatt ? this._node(battX, cy, nr, 'battery_charging_full', this.batteryLabel || 'Battery', battFlow, BATT_COLOR) : ''}
+                ${hasCar ? this._node(cx, carY, nr, 'directions_car', this.chargeLabel || 'Car', chargeFlow, CAR_COLOR) : ''}
 
                 <!-- SOC on battery -->
                 ${hasBatt && soc != null ? svg`
-                    <text x="${battX}" y="${cy + nr + 34}" text-anchor="middle" font-size="8"
-                        fill="${BATT_COLOR}" opacity="0.8">${Math.round(soc)}%</text>` : ''}
+                    <text x="${battX}" y="${cy + nr + 35}" text-anchor="middle" font-size="9"
+                        fill="var(--secondary-text-color)">${Math.round(soc)}%</text>` : ''}
             </svg>`;
     }
 }
