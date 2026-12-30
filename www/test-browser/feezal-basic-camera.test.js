@@ -179,3 +179,28 @@ describe('pause-when-hidden (stop the feed off-screen)', () => {
         expect(el.shadowRoot.querySelector('img.feed')).not.toBeNull();
     });
 });
+
+describe('aspect-ratio', () => {
+    // a 160×90 picture in a 310×310 element
+    const PICTURE = `data:image/svg+xml,${encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="red"/></svg>')}`;
+
+    async function camera(attributes) {
+        const el = await mount('feezal-element-basic-camera', {type: 'image', src: PICTURE, ...attributes});
+        el.style.cssText = 'position:absolute;top:0;left:0;width:310px;height:310px;';
+        const img = el.shadowRoot.querySelector('img.feed');
+        await img.decode();
+        return img.getBoundingClientRect();
+    }
+
+    it('empty: the picture fills the element', async () => {
+        const box = await camera({'object-fit': 'cover'});
+        expect([box.width, box.height]).toEqual([310, 310]);
+    });
+
+    it('set: the picture keeps the ratio', async () => {
+        const box = await camera({'object-fit': 'cover', 'aspect-ratio': '16/9'});
+        expect(box.width).toBe(310);
+        expect(box.height).toBeCloseTo(310 * 9 / 16, 0);
+    });
+});

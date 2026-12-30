@@ -160,7 +160,10 @@ class FeezalElementBasicCamera extends FeezalElement {
             width: 100%; flex: 1; min-height: 0; display: block;
             object-fit: var(--_fit, contain);
         }
-        :host([aspect-ratio]) .stage img.feed, :host([aspect-ratio]) .stage video.feed {
+        /* The property reflects, so an empty aspect-ratio="" sits on every
+           camera — it means "fill the element" and must not match here. */
+        :host([aspect-ratio]:not([aspect-ratio=""])) .stage img.feed,
+        :host([aspect-ratio]:not([aspect-ratio=""])) .stage video.feed {
             flex: none; aspect-ratio: var(--_ar, auto); height: auto; margin: auto 0;
         }
         .placeholder {
