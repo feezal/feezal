@@ -93,10 +93,15 @@ class FeezalSite extends LitElement {
            WITHOUT position:fixed and without background-attachment:fixed, the
            property iOS does not honour. Viewer only; the editor keeps its
            checkerboard (U61 — the same overflow, seen from the editor side). */
+        /* !important: the theme class sits on this host too, and a theme with
+           a background of its own (the glass wallpaper) would otherwise win
+           over :host — with the view silenced below, its gradient would be
+           gone. */
         :host(.feezal-viewer[gradient-bg]) {
-            background-attachment: scroll;
-            background-size: cover;
-            background-repeat: no-repeat;
+            background: var(--feezal-canvas-bg) !important;
+            background-attachment: scroll !important;
+            background-size: cover !important;
+            background-repeat: no-repeat !important;
         }
         /* The band itself. The !important is required: the value it overrides
            is an INLINE style on the view (written by the background style
@@ -562,14 +567,20 @@ class FeezalSite extends LitElement {
             // never fired on a real site, so the whole gradient path below sat
             // inert — B62's fix could not engage. Read the COMPUTED image,
             // which sees every authoring form.
+            // The gradient-bg flag silences the views' own background-image
+            // (see the styles), so with it still set from the last run the
+            // computed image is always 'none' and the flag would flip on every
+            // sync. Read the view without it.
+            if (!feezal.isEditor) this.removeAttribute('gradient-bg');
             const computed = getComputedStyle(currentView);
             const computedImage = computed.backgroundImage && computed.backgroundImage !== 'none'
                 ? computed.backgroundImage
                 : '';
+            const viewColor = computedImage ? computed.backgroundColor : '';
             const inlineBg = currentView.style.background || currentView.style.backgroundColor || '';
             // Value precedence is unchanged for the inline case; the computed
             // image is only a fallback, so nothing that worked before moves.
-            const bg = inlineBg || computedImage;
+            let bg = inlineBg || computedImage;
             if (bg) {
                 this.style.setProperty('--feezal-canvas-bg', bg);
             } else {
@@ -585,6 +596,15 @@ class FeezalSite extends LitElement {
             // through.
             const gradient = /gradient\(/i.test(computedImage || bg);
             if (!feezal.isEditor) this.toggleAttribute('gradient-bg', gradient);
+            // From here on the site paints the gradient, so the value must work
+            // on the site: an inline colour next to a background-image, or a
+            // var() that only the view defines, would leave it without one.
+            // Then take what the view computed. (Not always: the inline form
+            // keeps following a theme's variables when the theme changes.)
+            if (gradient && !feezal.isEditor && !/gradient\(/i.test(getComputedStyle(this).backgroundImage)) {
+                bg = `${computedImage || bg} ${viewColor}`.trim();
+                this.style.setProperty('--feezal-canvas-bg', bg);
+            }
 
             // Viewer: mirror the view background to the document so the iOS
             // status-bar area (black-translucent + viewport-fit=cover) and

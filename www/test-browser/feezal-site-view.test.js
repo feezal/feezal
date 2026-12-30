@@ -3,9 +3,10 @@
  * that happy-dom can't verify: ::slotted() styling, view switching with the
  * Lit lifecycle, URL-hash sync and the MutationObserver background sync.
  */
-import {describe, it, expect, beforeEach, vi} from 'vitest';
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import '../src/feezal-site.js';
 import '../src/feezal-view.js';
+import '../packages/@feezal/feezal-theme-glass/feezal-theme-glass.js';
 import {setupFeezal} from './helpers.js';
 
 let feezal;
@@ -150,6 +151,78 @@ describe('canvas background sync', () => {
         await vi.waitFor(() => {
             expect(site.style.getPropertyValue('--feezal-canvas-bg')).toContain('rgb(4, 5, 6)');
         });
+    });
+});
+
+describe('a gradient behind a theme that has a background of its own', () => {
+    const BLUE = 'linear-gradient(rgb(0, 0, 100), rgb(0, 0, 200))';
+    const RED = 'radial-gradient(1100px 700px at 50% 58%, rgb(100, 0, 0), rgb(200, 0, 0))';
+
+    /** Two views under the glass theme, whose wallpaper sits on the site element. */
+    async function glassSite(first, second) {
+        const site = document.createElement('feezal-site');
+        site.className = 'feezal-theme-glass';
+        feezal.views = ['one', 'two'].map(makeView);
+        feezal.views[0].style.cssText = first;
+        feezal.views[1].style.cssText = second;
+        site.append(...feezal.views);
+        document.body.append(site);
+        await site.updateComplete;
+        return site;
+    }
+    const painted = site => getComputedStyle(site).backgroundImage;
+    const settle = () => new Promise(r => setTimeout(r, 20));
+
+    afterEach(() => {
+        for (const el of [document.documentElement, document.body]) el.style.background = '';
+        document.body.className = '';
+    });
+
+    it('the view\'s gradient is painted, not the wallpaper', async () => {
+        const site = await glassSite(`background-image: ${BLUE}`, '');
+        expect(painted(site)).toBe(BLUE);
+        expect(getComputedStyle(feezal.views[0]).backgroundImage).toBe('none');
+    });
+
+    it('it stays through every further sync and every view switch', async () => {
+        const site = await glassSite(`background-image: ${BLUE}`, `background-image: ${RED}`);
+        for (const [view, gradient] of [['two', 'radial-gradient'], ['one', 'linear-gradient'], ['two', 'radial-gradient']]) {
+            site.view = view;
+            await site.updateComplete;
+            expect(painted(site), view).toContain(gradient);
+            for (const width of ['99%', '100%']) {
+                feezal.views.find(v => v.getAttribute('name') === view).style.width = width;
+                await settle();
+                expect(painted(site), `${view} after a style change`).toContain(gradient);
+            }
+        }
+    });
+
+    it('a view without a background shows the wallpaper again', async () => {
+        const site = await glassSite(`background-image: ${BLUE}`, '');
+        site.view = 'two';
+        await site.updateComplete;
+        expect(painted(site)).toContain('data:image/svg+xml');
+        expect(site.hasAttribute('gradient-bg')).toBe(false);
+    });
+
+    it('works with a colour next to the gradient and with a variable of the view', async () => {
+        const site = await glassSite(`background-color: rgb(1, 2, 3); background-image: ${BLUE}`,
+            `--mine: ${BLUE}; background: var(--mine)`);
+        expect(painted(site)).toBe(BLUE);
+        expect(getComputedStyle(site).backgroundColor).toBe('rgb(1, 2, 3)');
+        site.view = 'two';
+        await site.updateComplete;
+        expect(painted(site)).toBe(BLUE);
+    });
+
+    it('a variable of the theme keeps following the theme', async () => {
+        const site = await glassSite('background: var(--from-theme)', '');
+        site.style.setProperty('--from-theme', BLUE);
+        site._syncViewBackground();
+        expect(painted(site)).toBe(BLUE);
+        site.style.setProperty('--from-theme', RED);
+        expect(painted(site)).toContain('radial-gradient');
     });
 });
 
