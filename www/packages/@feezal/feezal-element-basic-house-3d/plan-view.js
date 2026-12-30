@@ -11,7 +11,7 @@ import {FN, roomTints, nodesOf, isLight, lightState} from './bindings.js';
 import {storeyBounds} from './runtime/plan.js';
 import {roomFloor} from './runtime/floors.js';
 import {autoLook} from './format.js';
-import {daysText, isBags, hasLabel, gather, ringShare} from './collection.js';
+import {daysText, isBags, hasLabel, gather, ringShare, word} from './collection.js';
 
 const CM = 100; // the plan is drawn in centimetres: some browsers clamp font sizes below a pixel
 
@@ -201,15 +201,21 @@ export function storeyPlan(o) {
                 ${filled > 0 ? svg`<rect class="fill" x="${-fp.w / 2}" y="${fp.d / 2 - fp.d * filled}" width="${fp.w}" height="${fp.d * filled}"></rect>` : nothing}`;
             return pieceG(p, cls, fp.transform, mark, attrs);
         })}
-        ${picked ? nothing : dueLabels(pieces.filter(p => bins.has(p.id)), p => ({name: bins.get(p.id).label || p.name || 'Bin', st: states.get(bins.get(p.id).id)}), {font: scale > 0 ? 14 / scale : font, interactive, tab, overview: o.overview})}
+        ${picked ? nothing : dueLabels(pieces.filter(p => bins.has(p.id)), p => ({name: bins.get(p.id).label || p.name || word('bin'), st: states.get(bins.get(p.id).id)}), {font: scale > 0 ? 14 / scale : font, interactive, tab, overview: o.overview, vb})}
     </svg>`;
 }
 
-/** The labels of the bins that are due soon, on their symbols; those that would cover each other are gathered to one. */
-function dueLabels(pieces, of, {font, interactive, tab, overview}) {
+/**
+ * The labels of the bins that are due soon: one bin's on its symbol; those that would cover each other are gathered to one,
+ * which stands above the symbols and leaves them to be seen.
+ */
+function dueLabels(pieces, of, {font, interactive, tab, overview, vb}) {
+    // the upper edge of a symbol, turned as it is
+    const reach = p => (Math.abs(Math.sin(p.angle || 0)) * (p.size?.[0] || 0) + Math.abs(Math.cos(p.angle || 0)) * (p.size?.[2] || 0)) / 2;
+    const inside = l => (l.w < vb[2] ? Math.max(vb[0] + l.w / 2, Math.min(vb[0] + vb[2] - l.w / 2, l.x)) : l.x);
     const items = pieces.map(p => ({p, ...of(p)})).filter(({p, st}) => hasLabel(st, {overview, bags: isBags(p)}))
-        .map(({p, st, name}) => ({id: p.id, name, days: st.days, x: p.position[0] * CM, y: p.position[2] * CM + font}));
-    return gather(items, {font, gap: font / 4}).map(l => {
+        .map(({p, st, name}) => ({id: p.id, name, days: st.days, x: p.position[0] * CM, y: p.position[2] * CM + font, above: (p.position[2] - reach(p)) * CM - font / 3}));
+    return gather(items, {font, gap: font / 4}).map(l => ({...l, x: inside(l)})).map(l => {
         let y = l.y - l.h + font * 0.25;
         const bare = l.rows.length === 1 && l.rows[0].ring && !l.rows[0].text;
         const label = l.rows.map(r => `${[...new Set(l.items.filter(i => i.days === r.days).map(i => i.name))].join(' + ')}: ${daysText(r.days)}`).join('; ');

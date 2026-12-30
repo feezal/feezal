@@ -9,7 +9,7 @@ import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText,
     stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS, suits} from './bindings.js';
 import {readPlan, fetchModel, webgl2Available} from './runtime/plan.js';
 import {planView, stateText} from './plan-view.js';
-import {dateText, daysText, isBags, CYCLE, COLLECTION_TIME} from './collection.js';
+import {dateText, daysText, word, isBags, CYCLE, COLLECTION_TIME} from './collection.js';
 import {FLOOR_KINDS, FLOOR_TONES, parseFloors, formatFloors, parseChoice, formatChoice, roomFloor} from './runtime/floors.js';
 
 /**
@@ -498,6 +498,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         this._onDevice = () => this._applyDevice();
         this._dayTimer = null; // a refuse bin's label changes at midnight, without a message
         this._dayKey = '';
+        this._onLocale = () => this._live.some(d => d.fn === FN.collection) && this._queueStates(); // their labels are words
         this._onSeen = () => document.visibilityState === 'visible' && this._checkDay();
         // the editor ends the interactive mode (Escape, another selection)
         this.addEventListener('feezal-interactive-end', () => {
@@ -619,6 +620,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         super.connectedCallback();
         globalThis.addEventListener?.(DEVICE_EVENT, this._onDevice);
         document.addEventListener('visibilitychange', this._onSeen);
+        document.addEventListener('feezal-locale-change', this._onLocale);
         if (this.hasUpdated) this._ensureView();
         this._wireBindings();
     }
@@ -627,6 +629,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         super.disconnectedCallback();
         globalThis.removeEventListener?.(DEVICE_EVENT, this._onDevice);
         document.removeEventListener('visibilitychange', this._onSeen);
+        document.removeEventListener('feezal-locale-change', this._onLocale);
         this.cameraEdit = false;
         this.endPick();
         this._unwireBindings();
@@ -1249,7 +1252,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (!body || !p) return;
         const list = p.piece ? [...new Set(p.pieces.flatMap(piece => this._devicesAt({piece})))] : this._devicesAt({room: p.room});
         // a plain row says what it said when it was made: a date that changes makes it anew
-        const dates = list.filter(d => d.fn === FN.collection).map(d => `|${d.id}:${d.state.day}:${d.state.days}`).join('');
+        const dates = list.filter(d => d.fn === FN.collection).map(d => `|${d.id}:${d.state.day}:${d.state.days}:${currentLocale()}`).join('');
         const key = `${p.room}|${p.pieces.join()}|${this.bindings}${dates}`;
         if (body.dataset.key === key) return;
         body.dataset.key = key;
@@ -1302,7 +1305,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (d.fn === FN.collection) {
             const {day, days} = d.state;
             row.classList.add('collection');
-            state.textContent = day === null ? 'No collection known' : `${dateText(day, currentLocale())} (${daysText(days)})`;
+            state.textContent = day === null ? word('unknown') : `${dateText(day)} (${daysText(days)})`;
         }
         row.append(label, state);
         if (d.tapAction) {

@@ -16,7 +16,7 @@ import {readPlan} from '../packages/@feezal/feezal-element-basic-house-3d/runtim
 import {storeyPlan, planView, stateText} from '../packages/@feezal/feezal-element-basic-house-3d/plan-view.js';
 import {parseBindings, serializeBindings, DeviceBinding, suits, functionOf, FN} from '../packages/@feezal/feezal-element-basic-house-3d/bindings.js';
 import {
-    parseCollection, parseTime, collectionState, nextChange, dayOf, dateText, daysText, isBags, hasLabel, labelRows, gather, ringShare,
+    parseCollection, parseTime, collectionState, nextChange, dayOf, dateText, daysText, word, isBags, hasLabel, labelRows, labelSize, gather, ringShare,
 } from '../packages/@feezal/feezal-element-basic-house-3d/collection.js';
 
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
@@ -105,8 +105,23 @@ describe('days left', () => {
         expect(next(at(2027, 0, 6, 6, 0))).toEqual(at(2027, 0, 7));
     });
 
-    it('in words, the date in the viewer’s locale', () => {
-        expect([null, 0, 1, 2].map(daysText)).toEqual(['no date', 'today', 'tomorrow', 'in 2 days']);
+    it.each([
+        ['en-US', ['no date', 'today', 'tomorrow', 'in 2 days', 'in 3 days'], 'No collection known'],
+        ['de-AT', ['kein Termin', 'heute', 'morgen', 'übermorgen', 'in 3 Tagen'], 'Keine Abholung bekannt'],
+        ['fr', ['no date', 'aujourd’hui', 'demain', 'après-demain', 'dans 3 jours'], 'No collection known'], // English where the browser has no words
+        ['not a locale', ['no date', 'today', 'tomorrow', 'in 2 days', 'in 3 days'], 'No collection known'],
+    ])('in words, in the language of the site: %s', (locale, days, unknown) => {
+        const words = () => [null, 0, 1, 2, 3].map(d => daysText(d));
+        expect([null, 0, 1, 2, 3].map(d => daysText(d, locale))).toEqual(days);
+        vi.stubGlobal('feezal', {locale});
+        try {
+            expect([words(), word('unknown')]).toEqual([days, unknown]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('the date in the language of the site', () => {
         expect(dateText(day(2027, 1, 5), 'de-DE')).toBe('Dienstag, 5. Januar 2027');
         expect(dateText(day(2027, 1, 5), 'en-US')).toBe('Tuesday, January 5, 2027');
         expect(dateText(day(2027, 1, 5), 'not a locale')).toContain('2027');
@@ -181,6 +196,13 @@ describe('labels', () => {
         expect(near[0]).toMatchObject({x: 20, y: 100});
         const three = gather([it2('Residual waste', 1, 0), it2('Organic waste', 1, 40), it2('Paper', 1, 160)], {font: 14});
         expect(three.map(l => l.items.length)).toEqual([3]);
+    });
+
+    it('have room for longer words, and for wider letters', () => {
+        const width = text => labelSize([{days: 1, ring: false, text}], 14)[0];
+        expect(width('après-demain')).toBeGreaterThan(width('morgen') + 30);
+        expect(width('завтра')).toBeGreaterThan(width('morgen'));
+        expect(width('明日明日')).toBeGreaterThan(width('abcd') + 15);
     });
 
     it('from three days before; in the whole house for today and tomorrow; for bags once they are out', () => {
@@ -485,6 +507,21 @@ describe('the floor plan', () => {
         expect(labels(host)).toEqual(['residual + organic: tomorrow']);
         expect(JSON.parse(host.querySelector('.due-label').dataset.due)).toEqual([BIN.residual, BIN.organic]);
         expect(host.querySelector('.due-label text').textContent).toBe('residual + organic, tomorrow');
+    });
+
+    it('a label of several stands above the symbols, inside the picture; one bin’s own stays on it', () => {
+        const host = draw({residual: 1, organic: 1});
+        const top = Math.min(...plan.levels.flatMap(l => l.pieces).filter(p => [BIN.residual, BIN.organic].includes(p.id)).map(p => p.position[2] - Math.max(p.size[0], p.size[2]) / 2)) * 100;
+        const box = h => {
+            const r = h.querySelector('.due-label rect'), g = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(h.querySelector('.due-label').getAttribute('transform') || '') || [0, 0, 0];
+            const [x, y, w, t] = ['x', 'y', 'width', 'height'].map(k => Number(r.getAttribute(k)));
+            return {left: x + Number(g[1]), right: x + Number(g[1]) + w, bottom: y + Number(g[2]) + t};
+        };
+        const b = box(host), vb = host.querySelector('svg').getAttribute('viewBox').split(' ').map(Number);
+        expect(b.bottom).toBeLessThanOrEqual(top + 25);
+        expect(b.left).toBeGreaterThanOrEqual(vb[0] - 0.01);
+        expect(b.right).toBeLessThanOrEqual(vb[0] + vb[2] + 0.01);
+        expect(box(draw({residual: 1})).bottom).toBeGreaterThan(top);
     });
 
     it('has bags only while they are out, in the editor always', () => {

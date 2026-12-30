@@ -292,6 +292,7 @@ export class HouseView {
         this.labels.place();
         this.frames++;
         if (more) this.requestRender();
+        else this.labels.settle();
     }
 
     // ---------- options ----------
@@ -1589,21 +1590,7 @@ export class HouseView {
         const targets = this.info.meshes.filter(m => m.mesh.visible && (m.role !== 'glass' || m.piece) && this._shown(m.mesh)).map(m => m.mesh);
         if (this._slope) targets.push(this._slope);
         const panes = (this.stateLayer?.overlays || []).filter(o => o.isMesh && o.userData.pieceId && this._shown(o));
-        // the parts of walls, doors and windows cut away in a room view are not there to be hit
-        const CUT_ROLES = new Set(['wall', 'opening', 'glass']);
-        const hit = ray.intersectObjects([...targets, ...panes], false).find(h => {
-            const rec = this.info.meshes.find(x => x.mesh === h.object);
-            // nor is the part of a roof that a storey view took away
-            if (rec?.roof) {
-                const s = this.info.storeys[rec.storey], u = s?.roofU;
-                const span = h.object.geometry.attributes.fzRoof;
-                if (span) {
-                    if (u?.fzRoofOn.value && h.point.y - s.offset > this._roofCutAt(s, [span.getX(h.face.a), span.getY(h.face.a)])) return false;
-                } else if (u?.fzRoofOn.value && h.point.y > u.fzRoofY.value) return false;
-            }
-            if (this._cutH === null) return true;
-            return !((rec ? CUT_ROLES.has(rec.role) : h.object.name.startsWith('pane:')) && this._isCut(h.point));
-        });
+        const hit = ray.intersectObjects([...targets, ...panes], false).find(h => this._drawnAt(h));
         // a solid ground hides the cellar beside its opening
         const ground = this._natural?.ground?.userData.solid ? ray.intersectObject(this._natural.ground, false)[0] : null;
         if (!hit || (ground && ground.distance < hit.distance - 0.02)) return {storey: null, piece: null, room: null};
@@ -1621,6 +1608,31 @@ export class HouseView {
         const point = hit.point.toArray();
         const room = layer && level ? layer.roomAt(level, point, s?.offset || 0) : null;
         return {storey: s ? s.id : null, level, kind: m?.kind ?? pieceInfo?.kind ?? null, point, piece, room};
+    }
+
+    /** Is what a ray met drawn there, or cut away in this view? */
+    _drawnAt(h) {
+        // the parts of walls, doors and windows cut away in a room view are not there to be hit
+        const CUT_ROLES = new Set(['wall', 'opening', 'glass']);
+        const rec = this.info.meshes.find(x => x.mesh === h.object);
+        // nor is the part of a roof that a storey view took away
+        if (rec?.roof) {
+            const s = this.info.storeys[rec.storey], u = s?.roofU;
+            const span = h.object.geometry.attributes.fzRoof;
+            if (span) {
+                if (u?.fzRoofOn.value && h.point.y - s.offset > this._roofCutAt(s, [span.getX(h.face.a), span.getY(h.face.a)])) return false;
+            } else if (u?.fzRoofOn.value && h.point.y > u.fzRoofY.value) return false;
+        }
+        if (this._cutH === null) return true;
+        return !((rec ? CUT_ROLES.has(rec.role) : h.object.name.startsWith('pane:')) && this._isCut(h.point));
+    }
+
+    /** Does the building stand between the camera and a point (world coordinates)? One ray; glass is see-through. */
+    hiddenByHouse(p) {
+        const from = this.camera.position, to = new Vector3(...p), dir = to.clone().sub(from), far = dir.length();
+        const ray = new Raycaster(from.clone(), dir.normalize(), 0, Math.max(0, far - 0.05));
+        const house = this.info.meshes.filter(m => isStructure(m.role) && m.mesh.visible && this._shown(m.mesh)).map(m => m.mesh);
+        return ray.intersectObjects(house, false).some(h => this._drawnAt(h));
     }
 
     _shown(o) {

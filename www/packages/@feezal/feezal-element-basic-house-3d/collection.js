@@ -5,6 +5,8 @@
 // A day is a number here: the days since 1970-01-01 of a calendar date, whatever the time zone. So a difference of two is
 // a number of midnights, also across a change to or from daylight-saving time.
 
+import {currentLocale, resolveLocaleChain} from '@feezal/feezal-element/feezal-locale.js';
+
 const DAY_MS = 86400000;
 /** Up to here a number is a count of days left (27 years) … */
 const MOST_DAYS = 9999;
@@ -88,18 +90,36 @@ export function nextChange(day, {time} = {}, now = new Date()) {
     return out > now.getTime() ? Math.min(out, midnight) : midnight;
 }
 
-/** The days left in words. */
-export const daysText = days => (days === null || days === undefined ? 'no date' : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`);
+// ---------- words, in the language of the site ----------
 
-/** The date of a day in a locale, e.g. "Tuesday, January 5, 2027". */
-export function dateText(day, locale) {
-    const o = {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'};
+// What the browser has no words for; another language gets the English ones. The days ("tomorrow", "in 3 days") and the
+// date come from Intl, in every language.
+const WORDS = {
+    en: {none: 'no date', unknown: 'No collection known', bin: 'Bin'},
+    de: {none: 'kein Termin', unknown: 'Keine Abholung bekannt', bin: 'Tonne'},
+};
+
+/** A word of WORDS: 'none', 'unknown', 'bin'. */
+export const word = (key, locale = currentLocale()) => WORDS[resolveLocaleChain(locale).find(l => WORDS[l])][key];
+
+/** An Intl formatter for a locale, for English where nobody knows the locale. */
+function formatter(Kind, locale, options) {
     try {
-        return new Intl.DateTimeFormat(locale || undefined, o).format(day * DAY_MS);
+        return new Kind(locale, options);
     } catch {
-        return new Intl.DateTimeFormat('en', o).format(day * DAY_MS); // a locale nobody knows
+        return new Kind('en', options);
     }
 }
+
+/** The days left in words: "today", "tomorrow", "in 3 days". */
+export function daysText(days, locale = currentLocale()) {
+    if (days === null || days === undefined) return word('none', locale);
+    return formatter(Intl.RelativeTimeFormat, locale, {numeric: 'auto'}).format(days, 'day');
+}
+
+/** The date of a day, e.g. "Tuesday, January 5, 2027". */
+export const dateText = (day, locale = currentLocale()) =>
+    formatter(Intl.DateTimeFormat, locale, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}).format(day * DAY_MS);
 
 /** Is a piece bags put out for the collection, and no bin that stands there? (Files before `bag`: by the catalogue.) */
 export const isBags = piece => piece?.waste?.bag === true || (piece?.waste?.bag === undefined && piece?.catalogId === 'SourHouse3D#yellow-bag');
@@ -131,15 +151,19 @@ export function labelRows(items) {
     });
 }
 
+/** About how wide a text is, in em: bold letters, wider ones outside the Latin alphabet, square ones in East Asia. */
+const widthOf = text => [...text].reduce((w, c) => w + (c >= '\u2e80' ? 1.05 : c >= '\u0370' ? 0.72 : 0.62), 0);
+
 /** The size of a label at a font size: a close guess, for laying them out without asking the page. */
 export function labelSize(rows, font) {
-    const width = r => (r.ring ? 2.1 : 0) + (r.text ? r.text.length * 0.62 + (r.ring ? 0.4 : 0) : 0);
+    const width = r => (r.ring ? 2.1 : 0) + (r.text ? widthOf(r.text) + (r.ring ? 0.4 : 0) : 0);
     const bare = rows.length === 1 && rows[0].ring && !rows[0].text; // the ring is the label
     return bare ? [2.1 * font, 2.1 * font] : [(Math.max(...rows.map(width)) + 1.5) * font, (rows.reduce((h, r) => h + (r.ring ? 2.2 : 1.5), 0) + 0.5) * font];
 }
 
 /**
- * Put the labels of some bins ({name, days, x, y}: the point above each, y down) so that none covers another: labels that
+ * Put the labels of some bins ({name, days, x, y}: the point above each, y down; `above`: where a label of several ends
+ * instead, clear of them) so that none covers another: labels that
  * would are gathered to one, over the middle of its bins. `font`: their font size; `gap`: the least space between two.
  * Returns [{items, rows, x, y (the middle of its lower edge), w, h}].
  */
@@ -147,7 +171,7 @@ export function gather(items, {font, gap = 4}) {
     const label = list => {
         const rows = labelRows(list);
         const [w, h] = labelSize(rows, font);
-        return {items: list, rows, w, h, x: list.reduce((s, i) => s + i.x, 0) / list.length, y: Math.min(...list.map(i => i.y))};
+        return {items: list, rows, w, h, x: list.reduce((s, i) => s + i.x, 0) / list.length, y: Math.min(...list.map(i => (list.length > 1 && i.above) || i.y))};
     };
     const out = items.map(i => label([i]));
     const covers = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap && a.y - a.h - gap < b.y && b.y - b.h - gap < a.y;

@@ -35,6 +35,30 @@ export class Labels {
         this.box = null; // made with the first label: a house without one has nothing over its picture
         this.shown = []; // what gather() laid out last
         this._buttons = new Map(); // key → button
+        this._behind = new Set(); // bins the house stands in front of
+        this._from = ''; // from where that was looked at
+    }
+
+    /**
+     * The camera rests: which bins does the house hide? One ray a bin, and only when the camera, the storeys or the bins
+     * are not those of the last look; while the camera moves the labels stay as they are.
+     */
+    settle() {
+        const {view} = this, items = view.stateLayer?.bins.labels || [];
+        if (!items.length) return;
+        const overview = view.state === 'house';
+        const due = items.filter(i => hasLabel(i, {overview}));
+        const from = JSON.stringify([view.camera.position.toArray(), view.state, view.opts.outdoor, view.opts.furniture, due.map(i => i.id)]);
+        if (from === this._from) return;
+        this._from = from;
+        const at = it => [it.at[0], it.at[1] + (view.info.storeys[view.stateLayer._storeyOf(it.level)]?.offset || 0), it.at[2]];
+        this._behind = new Set(due.filter(it => view.hiddenByHouse(at(it))).map(i => i.id));
+        this.place();
+    }
+
+    _forget() {
+        this._behind.clear();
+        this._from = '';
     }
 
     /** Put the labels where their bins are in the picture now. */
@@ -44,12 +68,13 @@ export class Labels {
         const {view} = this;
         const w = view.container.clientWidth, h = view.container.clientHeight;
         const overview = view.state === 'house';
+        if (view.controls?.autoRotate) this._forget(); // it never rests
         const v = new Vector3(), up = new Vector3(), points = [];
         let scale = 0; // px a metre at the nearest bin
         for (const it of items) {
             const s = view.info.storeys[view.stateLayer._storeyOf(it.level)];
             const {furniture, outdoor} = view.opts;
-            if (!hasLabel(it, {overview}) || !s || s.opacity < 0.5 || !furniture || (it.kind === KIND.outdoor && !outdoor)) continue;
+            if (!hasLabel(it, {overview}) || this._behind.has(it.id) || !s || s.opacity < 0.5 || !furniture || (it.kind === KIND.outdoor && !outdoor)) continue;
             v.set(it.at[0], it.at[1] + s.offset, it.at[2]);
             up.copy(v).setY(v.y + 1).project(view.camera);
             v.project(view.camera);
@@ -85,9 +110,11 @@ export class Labels {
                 this._buttons.set(key, b);
             }
             b.pieces = l.items.map(i => i.id);
-            const text = JSON.stringify([l.rows, l.items.map(i => i.name)]);
+            const said = l.rows.map(r => `${[...new Set(l.items.filter(i => i.days === r.days).map(i => i.name))].join(' + ')}: ${daysText(r.days)}`).join('; ');
+            const text = JSON.stringify([l.rows, said]);
             if (b.dataset.rows !== text) {
                 b.dataset.rows = text;
+                b.setAttribute('aria-label', said);
                 this._write(b, l);
             }
             // within the picture as far as its size is known
@@ -101,10 +128,9 @@ export class Labels {
         }
     }
 
-    _write(b, {rows, items}) {
+    _write(b, {rows}) {
         const bare = rows.length === 1 && rows[0].ring && !rows[0].text;
         b.className = ['due', bare ? 'bare' : '', rows[0].days <= 1 ? 'soon' : ''].filter(Boolean).join(' ');
-        b.setAttribute('aria-label', rows.map(r => `${[...new Set(items.filter(i => i.days === r.days).map(i => i.name))].join(' + ')}: ${daysText(r.days)}`).join('; '));
         b.replaceChildren(...rows.map(r => {
             const row = document.createElement('span');
             if (r.ring) row.append(ring(r.days));
@@ -117,6 +143,7 @@ export class Labels {
         this.box?.remove();
         this.box = null;
         this._buttons.clear();
+        this._forget();
         this.shown = [];
     }
 }

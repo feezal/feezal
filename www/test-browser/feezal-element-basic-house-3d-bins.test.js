@@ -30,6 +30,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
     setupFeezal();
+    window.feezal.locale = 'en';
     localStorage.removeItem('feezal-house-3d-quality');
     vi.useFakeTimers({toFake: ['Date'], now: NOON});
     matchMedia = window.matchMedia;
@@ -182,18 +183,49 @@ describe.runIf(hasWebgl2)('refuse bins', () => {
     it('two side by side have one label; a tap on it opens both with their dates', async () => {
         window.feezal.locale = 'de-DE';
         await show({organic: 1, paper: 1, residual: 9});
-        expect(labels()).toEqual(['organic + paper: tomorrow']);
+        expect(labels()).toEqual(['organic + paper: morgen']);
         const b = el.renderRoot.querySelector('.due');
-        expect(b.textContent).toBe('organic + paper, tomorrow');
+        expect(b.textContent).toBe('organic + paper, morgen');
         expect(parseFloat(getComputedStyle(b).fontSize)).toBeGreaterThanOrEqual(14);
         b.click();
         await el.updateComplete;
         expect(el.renderRoot.querySelector('.panel h2').textContent).toBe('organic + paper');
         const rows = [...el.renderRoot.querySelectorAll('.panel .row')].map(r => r.textContent);
-        expect(rows).toEqual(['organicMittwoch, 6. Januar 2027 (tomorrow)', 'paperMittwoch, 6. Januar 2027 (tomorrow)']);
+        expect(rows).toEqual(['organicMittwoch, 6. Januar 2027 (morgen)', 'paperMittwoch, 6. Januar 2027 (morgen)']);
         // the open panel follows
         say('paper', '');
-        await until(() => el.renderRoot.querySelector('.panel').textContent.includes('No collection known'));
+        await until(() => el.renderRoot.querySelector('.panel').textContent.includes('Keine Abholung bekannt'));
+    });
+
+    it('a new language of the site is a new label at once, also in what a ring says', async () => {
+        await show({paper: 3, residual: 1});
+        const speak = async locale => {
+            window.feezal.locale = locale;
+            document.dispatchEvent(new CustomEvent('feezal-locale-change'));
+            await quiet();
+            return labels().join('; ');
+        };
+        expect(labels().join('; ')).toMatch(/tomorrow.*in 3 days|in 3 days.*tomorrow/);
+        expect(await speak('de')).toMatch(/morgen.*in 3 Tagen|in 3 Tagen.*morgen/);
+        expect(await speak('fr')).toMatch(/demain.*dans 3 jours|dans 3 jours.*demain/);
+    });
+
+    it('a label is not shown through the house; it is looked at once, when the camera rests', async () => {
+        const view = await show({paper: 1}, {}, false);
+        const look = async position => {
+            view._jumpTo({position, target: [2.5, 0.5, 9.5], fov: 32});
+            await quiet();
+            return labels();
+        };
+        expect(await look([2.5, 3, 20])).toEqual(['paper: tomorrow']);
+        expect(await look([2.5, 1.2, -14])).toEqual([]);
+        const rays = vi.spyOn(view, 'hiddenByHouse'), n = el.framesDrawn;
+        view.requestRender();
+        await wait(1000);
+        expect(rays).not.toHaveBeenCalled();
+        expect(el.framesDrawn - n).toBe(1);
+        expect(await look([2.5, 3, 20])).toEqual(['paper: tomorrow']);
+        expect(rays).toHaveBeenCalledTimes(1);
     });
 
     it('a tap on a bin opens its date; the whole house has labels for today and tomorrow only', async () => {

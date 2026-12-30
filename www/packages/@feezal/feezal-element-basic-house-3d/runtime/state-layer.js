@@ -20,6 +20,7 @@ import {hasPicture, visiblePicture, pictureGeometry, pictureTexture} from './pro
 import {TIERS} from './tiers.js';
 import {partOf, rangesIn, sameParts} from './parts.js';
 import {Bins} from './bins.js';
+import {word} from '../collection.js';
 import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
@@ -351,7 +352,7 @@ export class StateLayer {
                     for (const piece of pieces) this._cover(piece, st.position, lowered, d.fn === FN.garage, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
                     break;
                 case FN.collection:
-                    for (const piece of pieces) bins.push({piece, st, name: d.label || piece.name || 'Bin'});
+                    for (const piece of pieces) bins.push({piece, st, name: d.label || piece.name || word('bin')});
                     break;
                 default:
             }
