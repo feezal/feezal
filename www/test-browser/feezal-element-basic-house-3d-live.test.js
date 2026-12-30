@@ -14,6 +14,7 @@ import '@feezal/feezal-element-glass-light';
 import {importSh3d} from '@feezal/feezal-element-basic-house-3d/import/import.js';
 import {serializeBindings} from '@feezal/feezal-element-basic-house-3d/bindings.js';
 import {syntheticHome} from '../test/fixtures/house-3d/homes.js';
+import {NATURAL} from '@feezal/feezal-element-basic-house-3d/runtime/natural.js';
 import {setupFeezal, until} from './helpers.js';
 import '../src/feezal-search-select.js';
 
@@ -169,6 +170,16 @@ describe.runIf(hasWebgl2)('bindings drive the house', () => {
         expect(pane).toBeTruthy();
         const window = layer().index.piece('window-upper');
         expect(pane.geometry.parameters.height).toBeCloseTo(window.size[1] * 0.75, 3);
+        // in its own colour in every look, also in those that take the colours from the model (a pane has none: black)
+        for (const look of ['clay', 'colors', 'natural']) {
+            el.setAttribute('look', look);
+            await el.updateComplete;
+            await frame();
+            const {material, geometry} = overlays('pane:window-upper')[0];
+            expect(material.color.getHex()).not.toBe(0);
+            expect(material.vertexColors && !geometry.attributes.color).toBe(false);
+            if (look === 'natural') expect(`#${material.color.getHexString()}`).toBe(NATURAL.blind); // not the theme's
+        }
         await deliver('test/blind/pos', '100');
         expect(overlays('pane:').length).toBe(0);
         await deliver('test/tv', 'ON');

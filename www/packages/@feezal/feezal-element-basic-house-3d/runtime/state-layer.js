@@ -13,6 +13,7 @@ import {
 import {KIND} from '../format.js';
 import {roomTriangles, edgeDistance, trianglesDistance} from './surfaces.js';
 import {hasCurtain, curtainPlane, curtainGeometry, roofPane} from './shutter.js';
+import {NATURAL} from './natural.js';
 import {motionOf, drawnState, setRest, turnAt, applyMotion} from './motion.js';
 import {withMoves} from './moving.js';
 import {hasPicture, visiblePicture, pictureGeometry, pictureTexture} from './projection.js';
@@ -292,7 +293,7 @@ export class StateLayer {
             warm: color(k.warm, '#f44336'),
             warning: color(k.warning, '#ff9800'),
             error: color(k.error, '#f44336'),
-            blind: color(k.opening, '#8796a8').multiplyScalar(0.8),
+            blind: this.view._look() === 'natural' ? new Color(NATURAL.blind) : color(k.opening, '#8796a8').multiplyScalar(0.8),
         };
         this.C = C;
         const wasDriven = this._driven;
@@ -784,6 +785,7 @@ export class StateLayer {
         const mesh = new Mesh(new BoxGeometry(w, height, 0.03), this.view._ownMaterial(this._storeyOf(piece.level), `blind:${c.getHexString()}`, () => {
             const mat = this.view._roleMaterial(null, 'opening').clone();
             mat.color.copy(c);
+            mat.vertexColors = false; // a box has none, and in the looks with the model's colours it would be black
             return mat;
         }));
         mesh.position.set(x + n[0] * side, y + h - height / 2, z + n[1] * side);
@@ -800,10 +802,17 @@ export class StateLayer {
         this._overlays.push({object: mesh, storey: this._storeyOf(piece.level), solid: true});
     }
 
-    /** The overlays' opacity follows their storey's fade; called by the view with each storey's opacity. */
-    fade(storey, opacity) {
+    /**
+     * The overlays' opacity follows their storey's fade; called by the view with each storey's opacity and the place its
+     * meshes have in the drawing order while it fades (else 0): blinds are drawn with the walls, the rest after the glass.
+     */
+    fade(storey, opacity, order = 0) {
+        for (const {mesh} of this._shutters.values()) if (this._storeyOf(this.index.piece(mesh.userData.pieceId)?.level) === storey) mesh.renderOrder = order && order + 2;
         for (const o of this._overlays) {
-            if (o.storey !== storey || o.solid) continue;
+            if (o.storey !== storey) continue;
+            o.object.userData.drawn ??= o.object.renderOrder;
+            o.object.renderOrder = o.solid ? order && order + 2 : o.object.userData.drawn + (order && order + 5);
+            if (o.solid) continue;
             o.object.material.opacity = (o.object.userData.baseOpacity ?? 1) * opacity;
             o.object.visible = opacity > 0.01 && !o.object.userData.off;
         }

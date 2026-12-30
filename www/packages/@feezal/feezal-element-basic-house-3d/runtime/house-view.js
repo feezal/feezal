@@ -38,6 +38,14 @@ const ROLE_OF_KIND = {
     [KIND.door]: 'opening', [KIND.window]: 'opening', [KIND.leaf]: 'opening',
 };
 
+/**
+ * What is drawn first of a storey that fades. The camera is always above it, so what lies higher or stands upright comes
+ * before the floors, and its glass last: together with the depth they write, only the front of the storey is seen — the
+ * floors and the slab would else be painted over the walls and the roof, and give way to them only when it stands.
+ */
+const FADE_RANK = {roof: 0, furniture: 1, opening: 1, light: 1, wall: 2, floor: 3, ceiling: 3, slab: 4, glass: 5};
+const fadeOrder = storey => 10 * (storey + 1); // a storey after the one below, which is seen through it
+
 const TAP_SLOP = 8; // px
 const TAP_TIME = 600; // ms
 const SWING_MS = 900;
@@ -1169,9 +1177,13 @@ export class HouseView {
                     m.needsUpdate = true;
                 }
                 m.opacity = base * s.opacity;
-                m.depthWrite = role !== 'glass' && !fading;
+                m.depthWrite = role !== 'glass';
             }
-            this.stateLayer?.fade(i, s.opacity);
+            if (fading || s.fading) {
+                for (const m of this.info.meshes) if (m.storey === i) m.mesh.renderOrder = fading ? fadeOrder(i) + (FADE_RANK[m.role.split(':')[0]] ?? 1) : 0;
+            }
+            s.fading = fading;
+            this.stateLayer?.fade(i, s.opacity, fading ? fadeOrder(i) : 0);
             // The roofs of the storey looked into, and of the storeys below that reach up into it, come down to a rim
             // just above where they start: the rooms under the slopes are open, and one still sees where the slope
             // begins. They come down while the camera swings in and rise again as it swings out.

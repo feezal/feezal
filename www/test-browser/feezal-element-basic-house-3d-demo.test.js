@@ -91,6 +91,38 @@ describe('the demo house', () => {
         expect(el._view.state).toBe('upper');
     });
 
+    it.runIf(hasWebgl2)('a storey that fades in shows its front: no floor or furniture through its walls', async () => {
+        await show({look: 'colors', sun: 'fixed'});
+        const view = el._view;
+        const picture = () => {
+            view.renderer.render(view.scene, view.camera);
+            const gl = view.renderer.getContext();
+            const out = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+            gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, out);
+            return out;
+        };
+        view._frame = function () { // only the pictures taken here
+            this._raf = 0;
+        };
+        view.setState('ground', {animate: false});
+        view.setState('house');
+        const {t0, dur, to} = view.anim;
+        view._stepAnim(t0 + dur * 0.89); // nearly there: a few centimetres up, nearly opaque
+        const {opacity} = view.info.storeys[1];
+        expect(opacity).toBeGreaterThan(0.98);
+        expect(opacity).toBeLessThan(0.999);
+        view._jumpTo(to); // the same camera for both pictures
+        const fading = picture();
+        view._stepAnim(t0 + dur);
+        const stands = picture();
+        let other = 0;
+        for (let i = 0; i < stands.length; i += 4) if ([0, 1, 2].some(k => Math.abs(stands[i + k] - fading[i + k]) > 40)) other++;
+        // edges move by a pixel; what shines through covers whole pieces of the picture
+        expect(other / (stands.length / 4)).toBeLessThan(0.012);
+        // and once it stands the drawing order is what it was
+        expect(view.info.meshes.every(m => m.mesh.renderOrder === 0)).toBe(true);
+    });
+
     it.runIf(hasWebgl2)('3D: the whole state vocabulary on its pieces', async () => {
         await show();
         const layer = () => el._view.stateLayer;

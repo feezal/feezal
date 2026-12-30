@@ -26,6 +26,7 @@ export const NATURAL = Object.freeze({
     ceiling: '#f6f3ee',
     slab: '#a59d92',
     ground: '#b4bd9f',
+    blind: '#b4b7ba', // a lowered blind whose file gives it no colour
     sun: '#fff0d8',
     sky: '#dfeaf8',
     bounce: '#d8d0c4',
