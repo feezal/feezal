@@ -210,7 +210,8 @@ class FeezalElementPanelGauge extends FeezalElement {
             this.__angle = target;
         }
         // Re-apply after every render — the template recreates the needle
-        // node without its rotation attribute.
+        // node without its rotation attribute. Only reached with a value:
+        // before the first one there is no angle to write.
         this._applyNeedle();
         if (Math.abs(target - this.__angle) > 0.01 && !this.__raf) {
             this.__lastT = performance.now();
@@ -303,10 +304,6 @@ class FeezalElementPanelGauge extends FeezalElement {
                         font-family="ui-monospace, monospace">${readout}</text>` : ''}
             </svg>
             ${this.label ? html`<div class="label">${this.label}</div>` : ''}`;
-    }
-
-    firstUpdated() {
-        this._applyNeedle();
     }
 }
 

@@ -197,6 +197,16 @@ describe('panel-gauge', () => {
         expect(el.shadowRoot.querySelector('.readout')).toBeNull();
     });
 
+    it('writes no rotation before the first value', async () => {
+        // rotate(null 50 52) is not a transform: the browser logged an error per gauge at load.
+        const el = await mount('feezal-element-panel-gauge', {subscribe: 'stat/first', min: '0', max: '100'});
+        const needle = el.shadowRoot.querySelector('.needle');
+        expect(needle.getAttribute('transform')).toBeNull();
+        feezal.connection.deliver('stat/first', '50');
+        await el.updateComplete;
+        expect(needle.getAttribute('transform')).toBe('rotate(270 50 52)');
+    });
+
     it('the needle spring animates toward a new value', async () => {
         const el = await mount('feezal-element-panel-gauge', {subscribe: 'stat/p', min: '0', max: '100'});
         feezal.connection.deliver('stat/p', '0');
