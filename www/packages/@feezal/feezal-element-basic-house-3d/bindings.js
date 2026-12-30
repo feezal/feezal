@@ -25,6 +25,7 @@ import {CoverController} from '@feezal/feezal-controller-cover';
 import {LockController} from '@feezal/feezal-controller-lock';
 import {SensorController} from '@feezal/feezal-controller-sensor';
 import {ClimateController} from '@feezal/feezal-controller-climate';
+import {parseCollection, collectionState, nextChange} from './collection.js';
 
 /** The functions a binding can have, and what each shows in 3D. */
 export const FN = Object.freeze({
@@ -36,6 +37,7 @@ export const FN = Object.freeze({
     lock: 'lock', // a door lock: coloured when unlocked or jammed; acts only after a confirmation
     presence: 'presence', // motion, occupancy, presence of a room
     temperature: 'temperature', // a room's temperature (a sensor, or a thermostat's actual temperature)
+    collection: 'collection', // a refuse bin: how full it is drawn says how near its collection is (see below)
     device: 'device', // anything else: shown in the room panel only
 });
 
@@ -83,8 +85,19 @@ export const NODE_KINDS = Object.freeze({
     [FN.lock]: ['door'],
     [FN.presence]: [],
     [FN.temperature]: [],
+    [FN.collection]: ['furniture'],
     [FN.device]: ['furniture', 'light'],
 });
+
+// The function `collection` — when a refuse bin is collected next. Its attributes:
+//   subscribe         one topic: the date of the next collection as YYYY-MM-DD, an ISO timestamp, epoch milliseconds, or
+//                     the number of days left (parseCollection in collection.js tells them apart). Empty: none is known.
+//                     A date in the past is as good as none.
+//   message-property  where the value is in a JSON message; without it `val`, `state` or `value` of an object is read
+//   cycle             days from one collection to the next, for the level (default 14)
+//   collection-time   the time of the day the lorry comes (default 6:00): bags are put out 24 hours before
+// A piece the house file calls a bin (`waste`, format.js) is offered it first in the inspector, any other furniture can
+// have it by hand.
 
 // Furniture that moves (`moves`, runtime/moving.js) can be driven by what drives a window: a curtain or a screen by a
 // cover, a wardrobe door or a drawer by a contact.
@@ -446,6 +459,9 @@ export class DeviceBinding {
                 if (def.component === 'climate' || def.component === 'water_heater') this.ctl = new ClimateController(h);
                 else h.addController({hostConnected: () => this._wireValue()});
                 break;
+            case FN.collection:
+                h.addController({hostConnected: () => this._wireCollection()});
+                break;
             default:
                 h.addController({hostConnected: () => this._wireSwitch()});
         }
@@ -489,6 +505,28 @@ export class DeviceBinding {
         });
     }
 
+    _wireCollection() {
+        const h = this.host;
+        const topic = h.getAttribute('subscribe');
+        if (!topic) return;
+        h.addSubscription(topic, msg => {
+            // days left count from when they were set: a retained message may be older than the page
+            const ts = Number(msg?.payload?.ts);
+            this.value = {day: parseCollection(this._read(msg), ts > 1e11 ? new Date(ts) : new Date())};
+            h.requestUpdate();
+        });
+    }
+
+    /** What the attributes of a collection say about time. */
+    get _collection() {
+        return {cycle: this.host.getAttribute('cycle'), time: this.host.getAttribute('collection-time')};
+    }
+
+    /** When the state changes by itself next (ms since the epoch), or null: only that of a collection does. */
+    get nextChange() {
+        return this.def.fn === FN.collection ? nextChange(this.value?.day ?? null, this._collection) : null;
+    }
+
     /**
      * The value of a message for a plain switch or number: at `message-property` when set; without one, a JSON
      * object's `val`, `state` or `value` (hm2mqtt publishes {"val": true, "ts": …}; bindings stamped from an entity
@@ -522,6 +560,8 @@ export class DeviceBinding {
                 return {active: !!c.active};
             case FN.temperature:
                 return {value: c ? num(c.actual) : this.value};
+            case FN.collection:
+                return {heard: this.value !== null, ...collectionState(this.value?.day ?? null, this._collection)};
             default:
                 return {on: !!this.value, known: this.value !== null};
         }
