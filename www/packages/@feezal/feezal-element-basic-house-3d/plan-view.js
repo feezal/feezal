@@ -7,7 +7,7 @@
 // Rooms and bound pieces are buttons (focusable, Enter/Space act like a tap, Shift+Enter like a long press); the
 // element handles the events (data-room, data-piece, data-storey).
 import {html, svg, nothing} from 'lit';
-import {FN, roomTints, nodesOf, isLight, lightState} from './bindings.js';
+import {FN, roomTints, nodesOf, isLight, lightState, isAwning, awningOut} from './bindings.js';
 import {storeyBounds} from './runtime/plan.js';
 import {roomFloor} from './runtime/floors.js';
 import {autoLook} from './format.js';
@@ -47,8 +47,9 @@ export function tintFill(t, colors = {}) {
     return {fill: 'var(--feezal-house-3d-accent-color)', opacity: 0.35};
 }
 
-/** A device's state in words (the plan's labels and the room panel's plain rows). */
-export function stateText(fn, st) {
+/** A device's state in words (the plan's labels and the room panel's plain rows). `awning`: it moves one, which counts from in to out. */
+export function stateText(fn, st, awning = false) {
+    if (awning) return awningOut(st) === null ? '' : awningOut(st) > 0 ? `out ${awningOut(st)} %` : 'in';
     switch (fn) {
         case FN.light:
             return st.on ? `on${st.level < 1 ? ` ${Math.round(st.level * 100)} %` : ''}` : 'off';
@@ -83,6 +84,14 @@ function footprint(p) {
     return {transform: `translate(${x * CM} ${z * CM}) rotate(${deg})`, w: Math.max(w, 0.05) * CM, d: Math.max(d, 0.05) * CM};
 }
 
+/** Where an awning lies in its footprint at `out` (0 … 1), in the footprint's own axes: {y, d}. */
+function awningExtent(p, fp, out) {
+    const [x, , z] = Array.isArray(p.awning.travel) ? p.awning.travel : [0, 0, 0], a = p.angle || 0;
+    const way = (z * Math.cos(a) - x * Math.sin(a)) * CM; // along the footprint's depth
+    const d = Math.max(0.05 * CM, fp.d - Math.abs(way) * (1 - Math.max(0, Math.min(1, out))));
+    return {y: way < 0 ? fp.d / 2 - d : -fp.d / 2, d};
+}
+
 /**
  * The plan of one storey as an SVG.
  * o: {plan, storey (index), defs, states (Map id → state), layer, range, colors, interactive, labels, size: [w, h] px,
@@ -96,7 +105,10 @@ export function storeyPlan(o) {
     // refuse bins stand in the garden, which the plan leaves out — but not those whose collection is known of
     const bins = new Map(); // piece id → its device
     for (const d of defs) if (d.fn === FN.collection) for (const n of nodesOf(d)) if (!bins.has(n)) bins.set(n, d);
-    const b = storeyBounds(plan, storey, levels.flatMap(l => l.pieces).filter(p => bins.has(p.id)));
+    // … and not an awning with a device
+    const awnings = new Set(defs.filter(d => d.fn === FN.blind).flatMap(nodesOf).filter(n => isAwning(plan.index.piece(n))));
+    const garden = p => bins.has(p.id) || awnings.has(p.id);
+    const b = storeyBounds(plan, storey, levels.flatMap(l => l.pieces).filter(garden));
     if (!b) return html`<div class="plan-empty">This storey has no rooms.</div>`;
     const m = 0.4;
     const span = Math.max(b[2] - b[0], b[3] - b[1], 1);
@@ -106,7 +118,7 @@ export function storeyPlan(o) {
     const font = scale > 0 ? Math.min(12 / scale, (span * CM) / 8) : Math.max(18, Math.min(45, (span * CM) / 22));
     // the garden lies under the house: outdoor areas first, the larger ones below
     const rooms = levels.flatMap(l => l.rooms).sort((x, y) => Number(!!y.outdoor) - Number(!!x.outdoor) || (x.outdoor ? (y.area || 0) - (x.area || 0) : 0));
-    const pieces = levels.flatMap(l => l.pieces).filter(p => p.group !== 'outdoor' || bins.has(p.id))
+    const pieces = levels.flatMap(l => l.pieces).filter(p => p.group !== 'outdoor' || garden(p))
         // bags that are not out are not there (in the editor: faint)
         .filter(p => o.faint || picked || !bins.has(p.id) || !isBags(p) || states.get(bins.get(p.id).id)?.out);
     const tints = roomTints(defs, states, plan.index, {layer: o.layer, range: o.range});
@@ -146,7 +158,7 @@ export function storeyPlan(o) {
     };
     const pieceLabel = (p, ds) => {
         const name = ds[0]?.label || p.name || p.kind;
-        const words = ds.map(d => stateText(d.fn, states.get(d.id) || {})).filter(Boolean);
+        const words = ds.map(d => stateText(d.fn, states.get(d.id) || {}, awnings.has(p.id) && d.fn === FN.blind)).filter(Boolean);
         return `${name}${words.length ? `: ${words.join(', ')}` : ''}`;
     };
     return html`<svg class="plan-svg ${picked ? 'picking' : ''}" viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="${plan.storeys[storey]?.name || 'Storey'}">
@@ -189,6 +201,14 @@ export function storeyPlan(o) {
             }
             if (!bound && !attrs) return svg`<rect class="furniture" transform="${fp.transform}" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>`;
             if ((st.switch || st.device)?.on) cls.push('on');
+            if (awnings.has(p.id)) {
+                // as far as it is out, from the wall; the line is where it ends when all is out
+                const {y, d} = awningExtent(p, fp, (awningOut(st.blind) ?? (p.awning.state ?? 0) * 100) / 100);
+                cls.push('awning');
+                mark = svg`<rect class="reach" x="${-fp.w / 2}" y="${-fp.d / 2}" width="${fp.w}" height="${fp.d}"></rect>
+                    <rect class="mark" x="${-fp.w / 2}" y="${y}" width="${fp.w}" height="${d}"></rect>`;
+                return pieceG(p, cls, fp.transform, mark, attrs);
+            }
             const due = st.collection;
             if (due && isBags(p) && !due.out) cls.push('away');
             // a bin fills from its front to its back as its collection comes nearer

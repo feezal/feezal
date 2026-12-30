@@ -6,7 +6,7 @@ import {LitElement} from 'lit';
 import {keyed} from 'lit/directives/keyed.js';
 import {tierShadows, runProbe} from './runtime/tiers.js';
 import {parseBindings, serializeBindings, DeviceBinding, summarize, summaryText, parseRange, devicesOfRoom, FN, autoBind, bindEntity,
-    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS, suits} from './bindings.js';
+    stampToAttrs, candidateNodes, proposeNode, nextDeviceId, entityArea, functionOf, nodesOf, setNodes, pieceOwner, NODE_KINDS, suits, isAwning, drivesAwning} from './bindings.js';
 import {readPlan, fetchModel, webgl2Available} from './runtime/plan.js';
 import {planView, stateText} from './plan-view.js';
 import {dateText, daysText, word, isBags, CYCLE, COLLECTION_TIME} from './collection.js';
@@ -395,6 +395,8 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         .plan-svg .piece.open .mark, .plan-svg .piece.on:not(.light) .mark { fill: var(--feezal-house-3d-accent-color); }
         .plan-svg .piece.unlocked .mark { stroke: var(--warning-color); stroke-width: 3px; }
         .plan-svg .piece.jammed .mark { stroke: var(--error-color); stroke-width: 3px; }
+        .plan-svg .awning .reach { fill: none; stroke: var(--feezal-house-3d-opening-color); stroke-width: 1px; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+        .plan-svg .piece.awning .mark { fill-opacity: 0.75; }
         .plan-svg .blind { fill: var(--feezal-house-3d-opening-color); }
         .plan-svg .bound, .plan-svg .room[role="button"] { cursor: pointer; }
         .plan-svg [tabindex="0"]:focus { outline: none; }
@@ -982,7 +984,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (actionable.length) {
             const d = actionable[0];
             if (d.tapAction === 'confirm') this.askFirst(d);
-            else d.toggle();
+            else d.toggle(this._index);
             return;
         }
         if (on.length) {
@@ -1301,7 +1303,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         label.textContent = d.def.label || d.def.fn;
         const state = document.createElement('span');
         state.className = 'state';
-        state.textContent = stateText(d.fn, d.state);
+        state.textContent = stateText(d.fn, d.state, drivesAwning(d.def, this._index));
         if (d.fn === FN.collection) {
             const {day, days} = d.state;
             row.classList.add('collection');
@@ -1311,7 +1313,7 @@ class FeezalElementBasicHouse3d extends FeezalElement {
         if (d.tapAction) {
             const b = document.createElement('button');
             b.textContent = d.tapAction === 'confirm' ? d.confirmText().action : 'Toggle';
-            b.addEventListener('click', () => (d.tapAction === 'confirm' ? this.askFirst(d) : d.toggle()));
+            b.addEventListener('click', () => (d.tapAction === 'confirm' ? this.askFirst(d) : d.toggle(this._index)));
             row.append(b);
         }
         return row;
@@ -1536,7 +1538,7 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
         .floor > sl-select.tone { flex: 0 0 112px; }
         details > summary { cursor: pointer; font-size: 11px; opacity: 0.75; padding: 2px 0; }
         details > .floor { padding-top: 4px; }
-        .bin { display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; }
+        .bin, .awning { display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; }
         .proposal { border: 1px solid var(--feezal-border, #e0e0e0); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
         .proposal .room-name { display: flex; gap: 6px; align-items: center; }
         .proposal label { display: flex; gap: 6px; align-items: center; }
@@ -1953,8 +1955,70 @@ class FeezalElementBasicHouse3dInspector extends LitElement {
                         }}"></feezal-search-select>` : ''}
                 </div>`;
             })}
+            ${this._renderAwnings(index, b)}
             ${this._renderBins(index, b)}
             <div class="hint">Devices can always be added by hand (type to filter by name, id, area or kind). "Match" proposes, for review, each room the discovery area of the same name and the area's devices on the lamps, doors and windows of the room (a lamp to the lamp, a window contact to the window, …), the rest on the room as a whole; only what is left ticked is bound, and "Undo" takes it back. A device may drive several pieces (one light for all the lamps of a room): add them with "+ piece" (fitting pieces first) or tap them in the house with "Pick in the house" (Esc or Done ends it); × takes one off. The room panel shows the devices as cards of the chosen family, or the chosen view instead. Bindings use the ids of the plan, so a re-import keeps them.</div>`;
+    }
+
+    /**
+     * Awnings: they hang outside, so no room lists them. Each takes a discovered cover, those that say they are an awning
+     * first; which end "open" is can be turned round.
+     */
+    _renderAwnings(index, b) {
+        const awnings = index.pieces.filter(isAwning);
+        if (!awnings.length) return '';
+        const tools = this._tools();
+        const bound = new Set(b.devices.map(d => d.discovery).filter(Boolean));
+        const covers = (this._entities || []).filter(e => functionOf(e) === FN.blind && !bound.has(e.discovery_id)).map(e => {
+            const own = (e.config?.device_class || e.deviceClass) === 'awning';
+            return {value: e.discovery_id, label: tools?.label(e) || e.name || e.discovery_id, detail: entityArea(e) || e.discovery_id, group: own ? 'Awnings' : 'Other covers', own};
+        }).sort((x, y) => y.own - x.own || x.label.localeCompare(y.label));
+        return html`<div class="room awnings">
+            <div class="room-name">Awnings</div>
+            ${awnings.map(p => {
+                const d = b.devices.find(x => x.fn === FN.blind && nodesOf(x).includes(p.id));
+                return html`<div class="awning" data-piece="${p.id}">
+                    <div class="row"><span class="name">${p.name || p.id}${d ? html` <span class="fn">${d.label || d.id}</span>` : ''}</span>
+                        ${d ? html`<sl-button size="small" title="Take ${d.label || d.id} off" @click="${() => this._unbindAwning(p.id, d.id)}">Remove</sl-button>` : ''}</div>
+                    ${d ? html`<sl-checkbox size="small" .checked="${'invert' in d.attrs}" @sl-change="${e => this._turnAwning(d.id, e.target.checked)}">"Open" and 100 % are in</sl-checkbox>`
+                        : html`<feezal-search-select class="cover" placeholder="${this._entities ? 'Choose its cover …' : 'Loading the discovered devices …'}" label="Cover of ${p.name || p.id}" .options="${covers}" .value="${''}"
+                            @feezal-change="${e => {
+                                if (e.detail.value) this._bindAwning(p, e.detail.value);
+                                e.target.value = '';
+                            }}"></feezal-search-select>`}
+                </div>`;
+            })}
+            <div class="hint">An awning goes out and in with a cover: 100 % and "open" are out, unless the switch turns that round. A tap on it moves it, a long press shows its card with the slider.</div>
+        </div>`;
+    }
+
+    _bindAwning(piece, discoveryId) {
+        const e = (this._entities || []).find(x => x.discovery_id === discoveryId);
+        const tools = this._tools();
+        if (!e || !tools) return;
+        this._bindError = '';
+        this._saveBindings(b => {
+            const def = bindEntity(e, {room: piece.room || null, nodes: [piece.id], family: this._attr('panel-family') || 'glass', id: nextDeviceId(b)}, tools);
+            if (def) b.devices.push(def);
+            else this._bindError = 'No card family has an element for this device.';
+        });
+    }
+
+    /** Take the awning off its cover; a cover that moves nothing else and belongs to no room goes with it. */
+    _unbindAwning(pieceId, deviceId) {
+        this._saveBindings(b => {
+            const d = b.devices.find(x => x.id === deviceId);
+            setNodes(d, nodesOf(d).filter(n => n !== pieceId));
+            if (!nodesOf(d).length && !d.room) b.devices = b.devices.filter(x => x !== d);
+        });
+    }
+
+    _turnAwning(deviceId, on) {
+        this._saveBindings(b => {
+            const {attrs} = b.devices.find(x => x.id === deviceId);
+            if (on) attrs.invert = '';
+            else delete attrs.invert;
+        });
     }
 
     /** Refuse bins: those of the house file first, each with its topic; any other furniture can be made one. */

@@ -11,3 +11,5 @@
 - `pictures.js`: a room with pictures on its walls — a GLB with images inside, made of plain colours. Written here.
 - `bins.glb`: a small house with three refuse bins and a heap of yellow bags in its garden, exported from SourHouse3D
   (*3D house for feezal*). Made for these tests, from the models its catalogue generates.
+- `awning-0.glb`, `awning-40.glb`, `awning-100.glb`: the same small house with an awning over its terrace door, drawn 0, 40 and
+  100 % out; exported and made like `bins.glb`. Every export has ids of its own.

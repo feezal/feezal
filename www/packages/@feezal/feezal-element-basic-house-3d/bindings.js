@@ -32,7 +32,7 @@ export const FN = Object.freeze({
     light: 'light', // the lamp glows, its room takes the tint, a pool of light on the floor
     switch: 'switch', // a switched device: the piece glows when on (a TV, a speaker)
     contact: 'contact', // a door or window: the leaf turns, or tilts
-    blind: 'blind', // a pane over the window, lowered by the position
+    blind: 'blind', // a pane over the window, lowered by the position; an awning goes out and in with it (see isAwning)
     garage: 'garage', // a garage door or gate: a pane like a blind; acts only after a confirmation
     lock: 'lock', // a door lock: coloured when unlocked or jammed; acts only after a confirmation
     presence: 'presence', // motion, occupancy, presence of a room
@@ -102,6 +102,19 @@ export const NODE_KINDS = Object.freeze({
 // Furniture that moves (`moves`, runtime/moving.js) can be driven by what drives a window: a curtain or a screen by a
 // cover, a wardrobe door or a drawer by a contact.
 const CLOTH = new Set(['roll', 'gather']);
+
+// An awning in front of the house (`awning`, runtime/awning.js) follows a cover like a blind: 0 … 100 % is in … out, and
+// "open" brings it out. The covers' own attribute `invert` turns that round for a device whose 100 % — and "open" — is in:
+// the card in the details shows the same number then. (An awning is not `shutter.kind: 'awning'`, the cloth blind of a window.)
+
+/** Does the file say how this piece goes out and in? */
+export const isAwning = piece => !!piece?.awning && typeof piece.awning === 'object';
+
+/** How far out a cover's state has an awning (0 … 100), or null. */
+export const awningOut = st => (Number.isFinite(st?.position) ? (st.invert ? 100 - st.position : st.position) : null);
+
+/** Is it an awning that a binding moves? */
+export const drivesAwning = (def, index) => def.fn === FN.blind && nodesOf(def).some(n => isAwning(index?.piece(n)));
 
 /** Can a device of this function drive this piece: by its kind, or because it moves that way? */
 export function suits(piece, fn) {
@@ -317,6 +330,14 @@ export function candidateNodes(index, roomId, fn) {
  */
 export function proposeNode(index, roomId, fn, label, taken = new Set(), deviceClass = '') {
     let list = candidateNodes(index, roomId, fn).filter(p => !taken.has(p.id));
+    // an awning goes to the awning: of this room, else to one in front of the house — but the cloth blind of a window here
+    // may be meant as well, then the name decides
+    if (fn === FN.blind && deviceClass === 'awning') {
+        const awnings = index.pieces.filter(p => isAwning(p) && !taken.has(p.id) && (!p.room || p.room === roomId))
+            .map(p => ({p, s: nameScore(label, p.name) + (p.room ? 100 : 0)})).sort((a, b) => b.s - a.s);
+        const cloth = list.some(p => p.shutter?.kind === 'awning');
+        if (awnings.length && (!cloth || awnings[0].s > 0)) return awnings[0].p.id;
+    }
     // furniture that moves only where the device means it — by its name (the room's aside) or as a curtain — or where a
     // cover has nothing else left: a room with a window and a curtain in front of it still gives its blind the window
     const moving = list.filter(p => !NODE_KINDS[fn].includes(p.kind));
@@ -553,7 +574,7 @@ export class DeviceBinding {
                 return {contact: c.state};
             case FN.blind:
             case FN.garage:
-                return {position: c.position, moving: !!c.moving};
+                return {position: c.position, moving: !!c.moving, ...(this.def.fn === FN.blind && this.inverted ? {invert: true} : {})};
             case FN.lock:
                 return {lock: c.state, moving: !!c.moving};
             case FN.presence:
@@ -565,6 +586,11 @@ export class DeviceBinding {
             default:
                 return {on: !!this.value, known: this.value !== null};
         }
+    }
+
+    /** Does the device count the other way round (`invert`, a boolean attribute of the covers' cards)? */
+    get inverted() {
+        return this.host.hasAttribute('invert');
     }
 
     /** Is the device "on" for the summary: a lamp or a switched device that is on. */
@@ -593,8 +619,8 @@ export class DeviceBinding {
         return open ? {question: `Close ${name}?`, action: 'Close'} : {question: `Open ${name}?`, action: 'Open'};
     }
 
-    /** Toggle (lights, switches, blinds), or carry out the confirmed action (locks, garage doors). */
-    toggle() {
+    /** Toggle (lights, switches, blinds), or carry out the confirmed action (locks, garage doors). `index`: the house's, to know an awning by. */
+    toggle(index = null) {
         if (globalThis.feezal?.isEditor) return;
         const c = this.ctl;
         switch (this.def.fn) {
@@ -604,7 +630,10 @@ export class DeviceBinding {
             case FN.blind:
             case FN.garage:
                 if (c.moving) c.stop();
-                else if ((c.position ?? 0) > 0) c.down();
+                else if (this.inverted && drivesAwning(this.def, index)) {
+                    if ((awningOut(this.state) ?? 0) > 0) c.up(); // its "open" is in
+                    else c.down();
+                } else if ((c.position ?? 0) > 0) c.down();
                 else c.up();
                 break;
             case FN.lock:

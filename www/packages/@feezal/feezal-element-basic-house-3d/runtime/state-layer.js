@@ -20,8 +20,9 @@ import {hasPicture, visiblePicture, pictureGeometry, pictureTexture} from './pro
 import {TIERS} from './tiers.js';
 import {partOf, rangesIn, sameParts} from './parts.js';
 import {Bins} from './bins.js';
+import {Awning} from './awning.js';
 import {word} from '../collection.js';
-import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState} from '../bindings.js';
+import {buildIndex, pointInPolygon, roomTints, FN, nodesOf, isLight, lightState, isAwning, awningOut} from '../bindings.js';
 
 const TILT = (12 * Math.PI) / 180;
 const LEAF_MS = 450; // a door or window turning to its new state
@@ -140,6 +141,7 @@ export class StateLayer {
         this.pieceNodes = new Map(); // piece id → {merged: node, extras, level}
         this.doorNodes = new Map(); // piece id → door/window node
         this.movers = new Map(); // piece id → its moving nodes (furniture that moves)
+        this.limbs = new Map(); // piece id → the halves of an awning's arms: they move with it, by no motion of their own
         const levels = [];
         view.root.traverse(o => {
             const ud = o.userData || {};
@@ -152,7 +154,11 @@ export class StateLayer {
             for (const c of node.children) {
                 const ud = c.userData || {};
                 for (const m of c.children) {
-                    if (m.userData?.kind !== KIND.moving || !m.userData.piece || !motionOf(m)) continue;
+                    if (m.userData?.kind !== KIND.moving || !m.userData.piece) continue;
+                    if (!motionOf(m)) {
+                        if (m.userData.part === 'arm') this.limbs.set(m.userData.piece, [...(this.limbs.get(m.userData.piece) || []), m]);
+                        continue;
+                    }
                     parts.push(m.userData);
                     this.movers.set(m.userData.piece, [...(this.movers.get(m.userData.piece) || []), m]);
                 }
@@ -180,6 +186,7 @@ export class StateLayer {
         this._pictures = []; // {piece, mesh, light}: what the projectors that are on throw
         this._restLeaves();
         this._restMovers();
+        this.awnings = new Map(); // piece id → Awning: made when a device moves it
         this.bins = new Bins(this); // refuse bins that know when they are collected
         this.highlightId = null; // the room with the keyboard focus
         this.focusId = null; // the room the camera looks into
@@ -207,6 +214,7 @@ export class StateLayer {
                 n.traverse(o => o.isMesh && (o.userData.pieceId = id)); // a click on it is one on the piece
             }
         }
+        for (const [id, nodes] of this.limbs) for (const n of nodes) n.traverse(o => o.isMesh && (o.userData.pieceId = id));
     }
 
     // ---------- pieces of their own ----------
@@ -238,7 +246,7 @@ export class StateLayer {
             }
         }
         // its moving parts are meshes of their own already
-        for (const n of this.movers.get(id) || []) {
+        for (const n of [...(this.movers.get(id) || []), ...(this.limbs.get(id) || [])]) {
             n.traverse(o => {
                 if (!o.isMesh) return;
                 const rec = this.view.info.meshes.find(x => x.mesh === o);
@@ -314,6 +322,7 @@ export class StateLayer {
         }
         const throwing = new Set(); // the projectors that are on
         const bins = []; // {piece, st, name}: what a collection is known of
+        this._placed = new Set(); // awnings whose position is known
         const lowered = new Map(); // piece id → how far its device has let the shutter down (0…1)
         const view = this.view;
         // a lamp two devices drive (a relay and the bulb behind it) glows when either is on: the ones that are on last
@@ -349,7 +358,7 @@ export class StateLayer {
                     break;
                 case FN.blind:
                 case FN.garage:
-                    for (const piece of pieces) this._cover(piece, st.position, lowered, d.fn === FN.garage, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
+                    for (const piece of pieces) this._cover(piece, isAwning(piece) ? awningOut(st) : st.position, lowered, d.fn === FN.garage, d.fn === FN.garage ? C.blind.clone().lerp(C.accent, 0.2) : C.blind);
                     break;
                 case FN.collection:
                     for (const piece of pieces) bins.push({piece, st, name: d.label || piece.name || word('bin')});
@@ -357,6 +366,7 @@ export class StateLayer {
                 default:
             }
         }
+        this._awningShadows();
         // what no device moves any more goes back to where it is drawn
         for (const node of wasDriven) if (!this._driven.has(node)) this._move(node, drawnState(node), LEAF_MS);
         // shutters the file knows: where their device has them, without one as drawn
@@ -496,9 +506,32 @@ export class StateLayer {
         return node ? node.children.filter(c => c.userData?.kind === KIND.leaf) : [];
     }
 
+    /** The parts of a piece that move, each by its own state; an awning as one: its parts have to stay joined. */
+    _moversOf(piece) {
+        const nodes = this.movers.get(piece.id) || [];
+        if (!nodes.length || !isAwning(piece)) return nodes;
+        if (!this.awnings.has(piece.id)) this.awnings.set(piece.id, new Awning(piece, nodes, this.limbs.get(piece.id) || []));
+        return [this.awnings.get(piece.id)];
+    }
+
+    /** An awning that a device has out throws its shadow; as drawn it has none, like all furniture. */
+    _awningShadows() {
+        for (const [id, awning] of this.awnings) {
+            const cast = this._driven.has(awning) && this._placed.has(id);
+            if (cast === !!awning.casts) continue;
+            awning.casts = cast;
+            for (const m of this.pieceMeshes(id)) {
+                const rec = this.view.info.meshes.find(x => x.mesh === m);
+                if (rec) rec.casts = cast;
+                m.castShadow = cast && this.view.shadowsOn;
+            }
+            this.view._shadowDirty = true;
+        }
+    }
+
     /** What of a piece moves the way the file says when a device with a position drives it: leaves, parts of furniture. */
     _drivenLeaves(piece, garage) {
-        if (this.movers.has(piece.id)) return this.movers.get(piece.id);
+        if (this.movers.has(piece.id)) return this._moversOf(piece);
         const leaves = this._leafNodes(piece).filter(motionOf);
         // a blind on a door that slides or swings up drives the door itself; on a hinged door or a window it is a blind
         const itself = garage || (piece.kind === 'door' && !hasCurtain(piece) && leaves.some(l => motionOf(l).type !== 'hinge'));
@@ -538,7 +571,7 @@ export class StateLayer {
             }
             this._turn(leaf, goal);
         }
-        if (!placed) for (const part of this.movers.get(piece.id) || []) this._drive(part, contactPose(part, state));
+        if (!placed) for (const part of this._moversOf(piece)) this._drive(part, contactPose(part, state));
         this._tintLeaves(piece, state === 'open' || state === 'tilted' ? accent : null);
     }
 
@@ -570,7 +603,7 @@ export class StateLayer {
 
     /** Move a node to `state`: like _turn, animated except for its first state and with reduced motion. */
     _move(node, state, ms) {
-        const ud = node.userData, m = motionOf(node);
+        const ud = node.userData, m = ud.motion;
         if (m.type === 'hinge') {
             this._turn(node, ud.motionRest.quaternion.clone().multiply(turnAt(m, state)));
             ud.motionState = state;
@@ -584,12 +617,21 @@ export class StateLayer {
             ud.leafSeen = true;
             ud.leafAnim = null;
             this._moving.delete(node);
-            applyMotion(node, state);
+            this._pose(node, state);
             return;
         }
         ud.leafAnim = {start: ud.motionState, state, ms, t0: performance.now()};
         this._moving.add(node);
         this.view.requestRender();
+    }
+
+    _pose(node, state) {
+        if (!node.pose) {
+            applyMotion(node, state);
+            return;
+        }
+        node.pose(state);
+        this.view._shadowDirty = true; // the shadow of an awning goes with it
     }
 
     /** Is a door or window still turning, a bin still emptying? */
@@ -605,7 +647,7 @@ export class StateLayer {
             const t = Math.min(1, Math.max(0, (now - a.t0) / (a.ms || LEAF_MS)));
             const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
             if (a.to) leaf.quaternion.slerpQuaternions(a.from, a.to, e);
-            else applyMotion(leaf, a.start + (a.state - a.start) * e);
+            else this._pose(leaf, a.start + (a.state - a.start) * e);
             if (leaf.userData.motion?.type === 'roll') rolled = true;
             if (t >= 1) {
                 leaf.userData.leafAnim = null;
@@ -697,8 +739,10 @@ export class StateLayer {
      */
     _cover(piece, position, lowered, garage, c) {
         const known = position !== null && position !== undefined;
+        if (known && isAwning(piece)) this._placed.add(piece.id);
         const leaves = this._drivenLeaves(piece, garage);
         if (leaves.length) for (const l of leaves) this._drive(l, known ? position / 100 : drawnState(l), MOVE_MS);
+        else if (isAwning(piece)) return; // a file that does not say how it moves
         else if (!hasCurtain(piece)) this._pane(piece, position, c);
         else if (known) lowered.set(piece.id, 1 - Math.max(0, Math.min(100, position)) / 100);
     }

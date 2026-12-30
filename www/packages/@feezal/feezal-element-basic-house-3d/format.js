@@ -39,6 +39,13 @@
 //                               pose of its state. Besides a leaf's motions:
 //                                 {type: 'roll', by}           wound up by `by` (a screen); the mesh has a morph target, its
 //                                 {type: 'gather', axis, to}   gathered to the share `to` of its width (a curtain); weight = state
+//                             an awning with folding arms (optional, SourHouse3D; it moves since element version 0.10.0, a cover's
+//                             binding does it: runtime/awning.js): `awning: {state, travel, arms: [{shoulder, hand, elbow,
+//                             length}]}` on its piece. state 0 in … 1 out, as drawn; travel: the way of the front bar from in to
+//                             out; shoulder and hand (when the bar is in) of an arm, absolute, the side its elbow goes to and
+//                             the length of each half. Its nodes: the bar, a `slide` with the awning's state; the cloth, a
+//                             `roll` whose state is 1 − state; the halves of the arms, {part: 'arm', arm, half} without
+//                             a motion: half 0 stands at the shoulder, half 1 at the elbow as drawn
 //                             a piece that throws a picture: `projector: {screen (the id of the piece it lands on, null: a wall),
 //                             picture: {position (its middle), size [width, height], angle}, lens, throw, distance}`; the
 //                             screen's piece: `screen: {position, size, projectors: [ids]}`, its white area let down

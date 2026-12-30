@@ -429,7 +429,7 @@ export class HouseView {
         }
         if (this.info) {
             for (const m of this.info.meshes) {
-                m.mesh.castShadow = on && this.info.mode === 'house' && isStructure(m.role);
+                m.mesh.castShadow = on && this.info.mode === 'house' && (isStructure(m.role) || !!m.casts);
                 m.mesh.receiveShadow = on;
             }
             if (this._natural?.ground) this._natural.ground.receiveShadow = on;
