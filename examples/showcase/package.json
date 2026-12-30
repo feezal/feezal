@@ -1,0 +1,21 @@
+{
+  "name": "feezal-showcase",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tools for the showcase dashboards: demo data publisher, house import, screenshots",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "publish-data": "node scripts/publish.mjs",
+    "house": "node scripts/import-house.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "animation": "node scripts/house-animation.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "mqtt": "^5.14.0",
+    "playwright": "^1.66.1",
+    "sharp": "^0.34.0",
+    "three": "^0.188.0"
+  }
+}

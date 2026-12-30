@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" fill="#f2e9dc"/>
+<g fill="none" stroke="#1f5f5b" stroke-width="3" opacity=".9">
+<path d="M-20 420 C80 360 150 470 260 410 S440 300 620 380"/><path d="M-20 380 C90 320 160 430 270 370 S450 262 620 338"/><path d="M-20 340 C100 280 170 392 280 332 S460 224 620 296"/><path d="M-20 300 C110 240 180 352 290 292 S470 186 620 254"/><path d="M-20 260 C120 200 190 312 300 252 S480 148 620 212"/><path d="M-20 460 C70 400 140 512 250 450 S430 338 620 422"/><path d="M-20 500 C60 440 130 552 240 490 S420 376 620 464"/>
+</g>
+<circle cx="408" cy="236" r="46" fill="#e4572e"/>
+<circle cx="408" cy="236" r="14" fill="#f2e9dc"/>
+<path d="M150 150 l26 60 l-26 -14 l-26 14 z" fill="#1f5f5b"/>
+<text x="40" y="548" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="30" fill="#1b2a2f">ATLAS OF SMALL PLACES</text>
+<text x="40" y="576" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#1b2a2f" letter-spacing="4">MIRA TOLLAND</text>
+</svg>

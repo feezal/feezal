@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7b267"/><stop offset=".45" stop-color="#f4845f"/><stop offset="1" stop-color="#7b2d5b"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27476e"/><stop offset="1" stop-color="#0d1b2a"/></linearGradient>
+</defs>
+<rect width="600" height="600" fill="url(#sky)"/>
+<circle cx="300" cy="330" r="92" fill="#ffe8b8"/>
+<rect y="350" width="600" height="250" fill="url(#sea)"/>
+<g fill="#ffe8b8" opacity=".75"><rect x="236" y="372" width="128" height="7" rx="3.5"/><rect x="258" y="396" width="84" height="6" rx="3"/><rect x="222" y="421" width="156" height="6" rx="3"/><rect x="270" y="447" width="60" height="5" rx="2.5"/><rect x="246" y="473" width="108" height="5" rx="2.5"/></g>
+<path d="M0 350 L70 322 L120 338 L190 300 L240 350 Z" fill="#3d1f47"/><path d="M420 350 L470 318 L520 334 L600 296 L600 350 Z" fill="#3d1f47"/>
+<text x="40" y="70" font-family="Georgia, 'Times New Roman', serif" font-size="34" fill="#3d1f47" letter-spacing="1">Low Tide Letters</text>
+<text x="40" y="104" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#3d1f47" letter-spacing="5">QUIET HARBOUR</text>
+</svg>

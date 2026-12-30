@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" fill="#0b3954"/>
+<g fill="none" stroke="#bfd7ea" stroke-width="14" stroke-linecap="round"><path d="M210 250 a130 130 0 0 1 180 0"/><path d="M160 200 a200 200 0 0 1 280 0" opacity=".7"/><path d="M110 150 a270 270 0 0 1 380 0" opacity=".4"/></g>
+<circle cx="300" cy="320" r="34" fill="#ff6663"/>
+<rect x="290" y="340" width="20" height="120" fill="#ff6663"/>
+<text x="300" y="520" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="44" fill="#fefffe">HARBOUR RADIO</text>
+<text x="300" y="556" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="24" fill="#bfd7ea" letter-spacing="8">104.2</text>
+</svg>

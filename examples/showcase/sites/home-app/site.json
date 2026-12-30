@@ -1,0 +1,12 @@
+{
+  "viewer": {
+    "theme": "feezal-theme-glass",
+    "themeOverrides": {},
+    "pwa": false
+  },
+  "connection": {
+    "backend": "mqtt",
+    "uri": "mqtt://mqtt:1883",
+    "viaServer": true
+  }
+}
