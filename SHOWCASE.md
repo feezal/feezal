@@ -49,17 +49,17 @@ A tap switches; most tiles flip to a back side with the details. The camera is t
 
 ## Many elements on one page
 
-![A light page of cards: an energy flow diagram and chart, thermostats and a forecast, a map, an instrument panel, appliances, a media player and a terminal](docs/showcase/gallery.webp)
+![A light page of cards: an energy chart and gauges, thermostats and a forecast, a map, an instrument panel, appliances, a media player and a terminal](docs/showcase/gallery.webp)
 
-A tour through the other families on the Nord Light theme: the energy flow diagram and tank (Material), ring gauges,
-thermostats, robot vacuum, media player, light and plant (Circle), a chart and bars from the HUD family, a table, a
-countdown, animated cards (Fancy), an instrument board with needle gauges, a seven-segment display, lamps, a knob and
+A tour through the other families on the Nord Light theme: a chart and bars from the HUD family, gauges,
+thermostats, robot vacuum, media player and light (Circle), a tank (Material), a table, a countdown, animated cards
+(Fancy), an instrument board with needle gauges, a seven-segment display, lamps, a knob and
 switches (Panel), a map (Material; map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors)
 and a terminal with a log of what arrives on the broker (TUI).
 
 ## How these were made
 
 Nothing in the pictures is edited: they are screenshots of the viewer, taken by a script at twice the resolution, with
-the publisher frozen at the same moment of its day. The house is written in code and imported with feezal's own
+the publisher frozen at one moment of its day (the house a little later, after sunset). The house is written in code and imported with feezal's own
 importer, the camera pictures are rendered scenes, the album covers are drawings, the names are made up. See
 [examples/showcase/README.md](examples/showcase/README.md) for how to run the sites yourself.

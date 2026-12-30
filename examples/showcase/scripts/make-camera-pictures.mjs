@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders the pictures the camera elements of the showcase show: three invented outdoor scenes (front door, terrace,
 // driveway), built from simple shapes with three.js in a headless browser and finished the way a surveillance
-// camera's picture looks — wide angle, a little noise, a vignette, name and time burnt in. No photograph, no real
+// camera's picture looks — wide angle, a little noise, a vignette. No photograph, no real
 // place.
 //
 // Usage: node make-camera-pictures.mjs   (writes ../global/assets/showcase/cameras/*.jpg)
@@ -13,10 +13,9 @@ import {chromium} from 'playwright';
 
 const threeDir = dirname(createRequire(import.meta.url).resolve('three'));
 const outDir = fileURLToPath(new URL('../global/assets/showcase/cameras/', import.meta.url));
-const STAMP = '2026-10-14 17:48';
 
 /** Runs in the page. */
-async function render({scene: sceneName, stamp, seconds}) {
+async function render({scene: sceneName}) {
     const THREE = await import('http://three.local/three.module.js');
     const W = 1280, H = 720;
     let seed = sceneName.length * 977;
@@ -270,16 +269,6 @@ async function render({scene: sceneName, stamp, seconds}) {
         img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
     }
     g.putImageData(img, 0, 0);
-    g.font = '600 24px "DejaVu Sans Mono", "Liberation Mono", monospace';
-    g.textBaseline = 'top';
-    const text = (s, x, align) => {
-        g.textAlign = align;
-        g.fillStyle = '#000b';
-        g.fillText(s, x + 2, 72);
-        g.fillStyle = '#fff';
-        g.fillText(s, x, 70);
-    };
-    text(`${stamp}:${seconds}`, 190, 'left'); // inside what is left when a tile crops the picture
     return c.toDataURL('image/jpeg', 0.8);
 }
 
@@ -292,8 +281,8 @@ await page.route('http://three.local/**', route => {
 await page.route('http://three.local/', route => route.fulfill({contentType: 'text/html', body: '<!doctype html><title>cameras</title>'}));
 await page.goto('http://three.local/');
 page.on('console', m => m.type() === 'error' && console.log(m.text()));
-for (const [scene, seconds] of [['front-door', '07'], ['terrace', '04'], ['driveway', '09']]) {
-    const url = await page.evaluate(render, {scene, stamp: STAMP, seconds});
+for (const scene of ['front-door', 'terrace', 'driveway']) {
+    const url = await page.evaluate(render, {scene});
     const file = join(outDir, `${scene}.jpg`);
     writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
     console.log(file);

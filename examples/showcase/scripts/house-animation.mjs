@@ -80,13 +80,23 @@ await arrive();
 await frames(34);
 await send('living/blind/position', 30);
 await arrive();
-await frames(38);
-await page.keyboard.press('Escape'); // the cards close
+await frames(32);
+await page.keyboard.press('Escape'); // the cards close, the view is the storey again
+await frames(34);
+await page.mouse.move(cx, cy);
+await page.mouse.down();
+for (let i = 1; i <= 40; i++) { // lower the camera, so that the upper storey comes back seen from the side
+    const t = i / 40, ease = t * t * (3 - 2 * t);
+    await page.mouse.move(cx, cy - 78 * ease);
+    await frames(1);
+}
+await page.mouse.up();
+await frames(8);
 await bar('House').click();
-await frames(48); // back to the whole house
+await frames(46); // the upper storey comes down again
 await reset();
 await arrive();
-await frames(36);
+await frames(30);
 
 console.log(`${n} frames in ${dir}`);
 await browser.close();

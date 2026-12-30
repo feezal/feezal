@@ -284,7 +284,7 @@ export function world(date, {assets = '/assets/global/showcase'} = {}) {
         {name: 'Wallbox', value: round(e.car, 2), unit: 'kW'},
         {name: 'Heat pump', value: round(e.heatPump, 2), unit: 'kW'},
         {name: 'Kitchen', value: round(1.9 * bump(h, 17.0, 18.1, 0.12) + 0.09, 2), unit: 'kW'},
-        {name: 'Lights and media', value: round(0.35 * bump(h, 17.5, 23, 0.4) + 0.04, 2), unit: 'kW'},
+        {name: 'Lights', value: round(0.35 * bump(h, 17.5, 23, 0.4) + 0.04, 2), unit: 'kW'},
         {name: 'Standby', value: 0.11, unit: 'kW'},
     ]);
 

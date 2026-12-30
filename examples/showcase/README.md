@@ -50,8 +50,10 @@ npx playwright install chromium
 FEEZAL_URL=http://localhost:3000 MQTT_URL=mqtt://localhost:1883 node scripts/screenshots.mjs
 ```
 
-Stop the live publisher first: the script starts its own, frozen at 17:48 on an October evening, for every picture.
-It writes `docs/showcase/*.webp`. The glass sites follow the browser's light or dark mode; the script asks for dark
+Stop the live publisher first: the script starts its own, frozen at 17:48 on an October evening (18:12 for the house), for every picture.
+It writes `docs/showcase/*.webp`. The Metro theme asks for Segoe UI; where that font is missing, map the name to a
+similar free one (Open Sans, Selawik) with fontconfig before taking the Metro picture, or it falls back to the
+system's default. The glass sites follow the browser's light or dark mode; the script asks for dark
 on the house and light on the app.
 
 The animation is recorded frame by frame with the page's clock under control, because headless WebGL draws slower
