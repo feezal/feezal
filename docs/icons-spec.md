@@ -29,6 +29,8 @@ knx-uf:sunblind        → the "knx-uf" set
 
 The set prefix is your registered set name. Bare names always resolve to the built-in Material set, so installing icon packages never changes existing sites.
 
+The built-in set is Google's *Material Icons*, not the newer *Material Symbols*: names that only exist there (`floor_lamp`, `table_lamp`, `outdoor_lamp`, …) have no glyph and render blank. The editor's icon picker lists exactly the names the font has; `mdi:floor-lamp` and the like come with an icon package.
+
 ## 3. The `registerIcons()` contract
 
 Your entry module registers the set at import time:
